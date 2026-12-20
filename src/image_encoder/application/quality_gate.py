@@ -404,11 +404,20 @@ def _attach_perceptual_diagnostics(
     diag = provider.last_diagnostics
     if diag.warnings:
         res.warnings.extend(f"perceptual:{w}" for w in diag.warnings)
+    if diag.rejection_reasons:
+        res.warnings.extend(f"perceptual_rejected:{r}" for r in diag.rejection_reasons)
+    icc_status = diag.icc_comparison.get("status")
+    if icc_status and icc_status not in ("equal", "both_absent"):
+        res.warnings.append(f"perceptual_icc:{icc_status}")
     if diag.unavailable_metrics:
         res.warnings.append(f"perceptual_unavailable:{','.join(diag.unavailable_metrics)}")
     res.data["perceptual_diagnostics"] = {
         "measurement_domain": diag.measurement_domain,
         "color_normalization": diag.color_normalization,
+        "input_domain": diag.input_domain,
+        "applied_transforms": diag.applied_transforms,
+        "icc_comparison": diag.icc_comparison,
+        "rejection_reasons": diag.rejection_reasons,
         "available_filters": diag.available_filters,
         "unavailable_metrics": diag.unavailable_metrics,
         "warnings": diag.warnings,
@@ -418,4 +427,6 @@ def _attach_perceptual_diagnostics(
         "ffmpeg_sha256": diag.ffmpeg_sha256,
         "ffprobe_version": diag.ffprobe_version,
         "ffprobe_sha256": diag.ffprobe_sha256,
+        "exiftool_version": diag.exiftool_version,
+        "exiftool_sha256": diag.exiftool_sha256,
     }

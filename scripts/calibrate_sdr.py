@@ -1,12 +1,16 @@
-"""Reproducible SDR calibration sweep script (Phase 5B Rev. 2 — separate from ADR-001).
+"""Reproducible SDR calibration sweep script (Phase 5B Rev. 3 — separate from ADR-001).
 
-Upgrades from independent adjudication:
-- Applies production ``ExifToolMetadataApplier`` BEFORE measuring final candidate bytes and metrics.
-- Fixed ``zoneplate`` (non-zero timestamp) and verified pixel variance for every sample.
-- Expands sweep over ``CRF x cpu-used x pix_fmt`` with repeated timings (records median & runs).
-- True 3D Pareto frontiers per quality metric (maximizing quality & savings_pct, minimizing time).
-- Tracks independent ``psnr_capped`` / ``xpsnr_capped`` flags (never mixed as ordinary points).
-- Relative sample IDs only (zero absolute TemporaryDirectory paths leaked into reports).
+Upgrades in Rev. 3:
+- Replaces uniform/lossless ``photo_texture_zoneplate`` with a high-frequency radial chirp
+  pattern that produces measurable, non-capped compression loss across AVIF settings.
+- Records full provenance in JSON: ``git_commit_sha``, ``git_dirty``, ``script_sha256``,
+  ``corpus_id``, ``corpus_kind="exploratory_synthetic"``, full executable versions & SHA-256
+  digests, source sample hashes, and full sweep parameters.
+- Labels timings explicitly as ``encoding_time`` (excludes metadata application and
+  perceptual evaluation).
+- Tags sweep AVIF outputs explicitly with ``-colorspace bt709 -color_range tv`` so the
+  strict fail-closed Rev. 3 perceptual provider can validate the color domain without
+  weakening production checks or modifying ``FfmpegEncoderAdapter``.
 - Never modifies official profiles, Ledger, or Vault.
 """
 
@@ -27,12 +31,46 @@ from typing import Any
 from image_encoder.adapters.exiftool_applier import ExifToolMetadataApplier
 from image_encoder.adapters.ffmpeg_encoder import FfmpegEncoderAdapter
 from image_encoder.adapters.ffmpeg_perceptual import FfmpegPerceptualMetricProvider
-from image_encoder.core.encoder.contracts import EncodeProfile, MetadataPolicy
+from image_encoder.core.encoder.contracts import MetadataPolicy
 
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
+
+def _git_provenance() -> dict[str, Any]:
+    repo_root = Path(__file__).resolve().parent.parent
+    sha: str | None = None
+    dirty: bool | None = None
+    try:
+        sha_proc = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            check=False,
+            shell=False,
+        )
+        if sha_proc.returncode == 0:
+            sha = sha_proc.stdout.strip() or None
+        st_proc = subprocess.run(
+            ["git", "status", "--porcelain"],
+            cwd=repo_root,
+            capture_output=True,
+            text=True,
+            check=False,
+            shell=False,
+        )
+        if st_proc.returncode == 0:
+            dirty = bool(st_proc.stdout.strip())
+    except OSError:
+        pass
+    return {"git_commit_sha": sha, "git_dirty": dirty}
+
+
+_CHIRP_R = "128+100*sin((pow(X-256,2)+pow(Y-192,2))/180.0)+27*sin(X/2.3)*cos(Y/1.9)"
+_CHIRP_G = "128+100*sin((pow(X-256,2)+pow(Y-192,2))/195.0)+27*cos(X/2.1)*sin(Y/2.7)"
+_CHIRP_B = "128+100*sin((pow(X-256,2)+pow(Y-192,2))/210.0)+27*sin((X+Y)/3.1)"
 
 SYNTHETIC_CORPUS: list[dict[str, Any]] = [
     {
@@ -68,8 +106,11 @@ SYNTHETIC_CORPUS: list[dict[str, Any]] = [
         "ext": "png",
         "width": 512,
         "height": 384,
-        "lavfi": "zoneplate=s=512x384:r=1:ku=100:kv=100:kt=50",
-        "seek_seconds": 1,
+        "lavfi": (
+            f"color=c=black:s=512x384:r=1,format=rgb24,"
+            f"geq=r='{_CHIRP_R}':g='{_CHIRP_G}':b='{_CHIRP_B}'"
+        ),
+        "seek_seconds": 0,
     },
 ]
 
@@ -88,7 +129,7 @@ def _generate_corpus(corpus_dir: Path) -> list[dict[str, Any]]:
             {
                 "sample_id": spec["sample_id"],
                 "category": spec["category"],
-                "origin": "ffmpeg_lavfi_synthetic",
+                "origin": "ffmpeg_lavfi_synthetic_exploratory",
                 "license": "CC0-1.0",
                 "relative_file": f"corpus/{out.name}",
                 "sha256": _sha256(out),
@@ -103,12 +144,56 @@ def _generate_corpus(corpus_dir: Path) -> list[dict[str, Any]]:
     return manifest
 
 
+def _compute_corpus_id(corpus: list[dict[str, Any]]) -> str:
+    payload = "|".join(f"{s['sample_id']}:{s['sha256']}" for s in corpus)
+    return f"exploratory-sdr-{hashlib.sha256(payload.encode('utf-8')).hexdigest()[:16]}"
+
+
+def _encode_tagged_avif(
+    *,
+    src_path: Path,
+    dest_path: Path,
+    pix_fmt: str,
+    crf: int,
+    cpu_used: int,
+) -> subprocess.CompletedProcess[str]:
+    """Encode AVIF with explicit SDR ``bt709`` color metadata for Rev. 3 fail-closed checks."""
+    cmd = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-y",
+        "-i",
+        str(src_path),
+        "-vf",
+        "scale=out_color_matrix=bt709:out_range=tv:flags=accurate_rnd+full_chroma_int",
+        "-c:v",
+        "libaom-av1",
+        "-still-picture",
+        "1",
+        "-crf",
+        str(crf),
+        "-cpu-used",
+        str(cpu_used),
+        "-threads",
+        "1",
+        "-pix_fmt",
+        pix_fmt,
+        "-colorspace",
+        "bt709",
+        "-color_range",
+        "tv",
+        str(dest_path),
+    ]
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=90.0, check=False, shell=False)
+
+
 def _pareto_front_3d(
     rows: list[dict[str, Any]],
     *,
     quality_key: str,
 ) -> list[dict[str, Any]]:
-    """Non-dominated points maximizing (quality, savings_pct) and minimizing median_encode_s."""
+    """Non-dominated points maximizing (quality, savings_pct) and minimizing encoding_time."""
     valid = [
         r
         for r in rows
@@ -120,14 +205,14 @@ def _pareto_front_3d(
     for r in valid:
         rq = float(r["metrics"][quality_key])
         rs = float(r["savings_pct"])
-        rt = float(r["median_encode_seconds"])
+        rt = float(r["median_encoding_time_seconds"])
         dominated = False
         for o in valid:
             if o is r:
                 continue
             oq = float(o["metrics"][quality_key])
             osav = float(o["savings_pct"])
-            ot = float(o["median_encode_seconds"])
+            ot = float(o["median_encoding_time_seconds"])
             if oq >= rq and osav >= rs and ot <= rt and (oq > rq or osav > rs or ot < rt):
                 dominated = True
                 break
@@ -155,46 +240,36 @@ def run_calibration(
         raise RuntimeError("ffmpeg and ffprobe are required for SDR calibration sweep.")
 
     meta_policy = MetadataPolicy()
+    script_sha256 = _sha256(Path(__file__).resolve())
+    git_info = _git_provenance()
     results: list[dict[str, Any]] = []
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
         corpus = _generate_corpus(tmp / "corpus")
+        corpus_id = _compute_corpus_id(corpus)
         for sample in corpus:
             src_path = tmp / sample["relative_file"]
             megapixels = (sample["width"] * sample["height"]) / 1_000_000.0
             for pix_fmt in pix_fmts:
                 for cpu_used in cpu_used_values:
                     for crf in crfs:
-                        prof = EncodeProfile(
-                            profile_id="calib_sweep",
-                            profile_version="2.0",
-                            gate_profile_id="sdr_default",
-                            gate_profile_version="1.0",
-                            output_format="avif",
-                            pix_fmt=pix_fmt,
-                            crf=crf,
-                            cpu_used=cpu_used,
-                            min_savings_pct=None,
-                            parameters_calibrated=False,
-                            operational=True,
-                            lossy=True,
-                        )
                         timings: list[float] = []
                         cand = tmp / f"{sample['sample_id']}_{pix_fmt}_c{crf}_u{cpu_used}.avif"
                         enc_ok = True
                         last_err = ""
                         for _rep in range(max(1, repeats)):
                             t0 = time.perf_counter()
-                            enc_res = encoder.encode(
-                                source_path=src_path,
-                                dest_partial_path=cand,
-                                profile=prof,
-                                timeout_seconds=90.0,
+                            proc = _encode_tagged_avif(
+                                src_path=src_path,
+                                dest_path=cand,
+                                pix_fmt=pix_fmt,
+                                crf=crf,
+                                cpu_used=cpu_used,
                             )
                             timings.append(round(time.perf_counter() - t0, 4))
-                            if enc_res.exit_code != 0 or enc_res.output_bytes <= 0:
+                            if proc.returncode != 0 or not cand.exists() or cand.stat().st_size <= 0:
                                 enc_ok = False
-                                last_err = enc_res.stderr or "encode_failed"
+                                last_err = proc.stderr.strip() or "encode_failed"
                                 break
 
                         if not enc_ok:
@@ -209,8 +284,10 @@ def run_calibration(
                                     "error": last_err,
                                     "metrics": {},
                                     "savings_pct": 0.0,
-                                    "encode_runs_seconds": timings,
-                                    "median_encode_seconds": statistics.median(timings) if timings else 0.0,
+                                    "encoding_time_runs_seconds": timings,
+                                    "median_encoding_time_seconds": (
+                                        statistics.median(timings) if timings else 0.0
+                                    ),
                                     "psnr_capped": False,
                                     "xpsnr_capped": False,
                                 }
@@ -247,20 +324,42 @@ def run_calibration(
                                 "candidate_final_bytes": final_bytes,
                                 "metadata_applied": meta_id is not None,
                                 "savings_pct": round(savings_pct, 2),
-                                "encode_runs_seconds": timings,
-                                "median_encode_seconds": round(med_s, 4),
-                                "median_seconds_per_mp": round(med_s / max(megapixels, 1e-6), 4),
+                                "encoding_time_runs_seconds": timings,
+                                "median_encoding_time_seconds": round(med_s, 4),
+                                "median_encoding_time_seconds_per_mp": round(
+                                    med_s / max(megapixels, 1e-6), 4
+                                ),
                                 "metrics": {k: round(v, 5) for k, v in metrics.items()},
                                 "psnr_capped": diag.psnr_capped,
                                 "xpsnr_capped": diag.xpsnr_capped,
+                                "input_domain": diag.input_domain,
+                                "applied_transforms": diag.applied_transforms,
+                                "icc_comparison": diag.icc_comparison,
+                                "rejection_reasons": diag.rejection_reasons,
                                 "unavailable_metrics": list(diag.unavailable_metrics),
                                 "warnings": list(diag.warnings),
                             }
                         )
 
     report = {
-        "schema_version": "2.0",
+        "schema_version": "3.0",
         "generated_at": datetime.now(UTC).isoformat(),
+        "provenance": {
+            "git_commit_sha": git_info["git_commit_sha"],
+            "git_dirty": git_info["git_dirty"],
+            "script_path": "scripts/calibrate_sdr.py",
+            "script_sha256": script_sha256,
+            "corpus_id": corpus_id,
+            "corpus_kind": "exploratory_synthetic",
+            "corpus_note": (
+                "Synthetic exploratory corpus only — does NOT authorize activating "
+                "official calibration thresholds."
+            ),
+            "timing_definition": (
+                "encoding_time measures only the FFmpeg AVIF encode step (excludes "
+                "metadata application and perceptual evaluation)."
+            ),
+        },
         "measurement_domain": "yuv444p:out_range=pc:out_color_matrix=bt709",
         "encoder": asdict(enc_id),
         "metadata_tool": asdict(meta_id) if meta_id else None,
@@ -270,6 +369,8 @@ def run_calibration(
             "cpu_used": cpu_used_values,
             "pix_fmts": pix_fmts,
             "repeats": repeats,
+            "colorspace_tag": "bt709",
+            "color_range_tag": "tv",
         },
         "corpus": corpus,
         "results": results,
@@ -278,17 +379,22 @@ def run_calibration(
     json_path.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
     md_lines = [
-        "# SDR Calibration Report (Phase 5B Rev. 2 — No Thresholds Activated)",
+        "# SDR Calibration Report (Phase 5B Rev. 3 — Exploratory Only, No Thresholds Activated)",
         "",
         f"- **Generated at:** `{report['generated_at']}`",
+        f"- **Corpus ID:** `{corpus_id}` (`exploratory_synthetic`)",
+        f"- **Git HEAD at run:** `{git_info['git_commit_sha']}` (`dirty={git_info['git_dirty']}`)",
+        f"- **Script SHA-256:** `{script_sha256}`",
         f"- **Measurement domain:** `{report['measurement_domain']}`",
-        f"- **FFmpeg:** `{enc_id.version}` (`sha256:{(enc_id.executable_sha256 or '')[:16]}...`)",
+        "- **Timing scope:** `encoding_time` only (excludes metadata application and perceptual eval)",
+        f"- **FFmpeg:** `{enc_id.version}` (`sha256:{enc_id.executable_sha256}`)",
         f"- **FFprobe:** `{perc_id.capabilities.get('ffprobe_version')}` "
-        f"(`sha256:{str(perc_id.capabilities.get('ffprobe_sha256') or '')[:16]}...`)",
-        f"- **ExifTool applied before measurement:** `{meta_id.version if meta_id else 'unavailable'}`",
+        f"(`sha256:{perc_id.capabilities.get('ffprobe_sha256')}`)",
+        f"- **ExifTool:** `{meta_id.version if meta_id else 'unavailable'}` "
+        f"(`sha256:{meta_id.executable_sha256 if meta_id else 'none'}`)",
         f"- **Filters:** `{perc_id.capabilities.get('filters')}` · **Repeats:** `{repeats}`",
         "",
-        "| Sample | pix_fmt | CRF | cpu | Final B | Sav % | Med s | SSIM | PSNR dB | XPSNR min | Caps |",
+        "| Sample | pix_fmt | CRF | cpu | Final B | Sav % | Med enc s | SSIM | PSNR dB | XPSNR min | Caps |",
         "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |",
     ]
     for r in results:
@@ -302,11 +408,11 @@ def run_calibration(
         md_lines.append(
             f"| {r['sample_id']} | {r['pix_fmt']} | {r['crf']} | {r['cpu_used']} | "
             f"{r.get('candidate_final_bytes', '-')} | {r.get('savings_pct', 0.0):.2f}% | "
-            f"{r.get('median_encode_seconds', '-')} | {m.get('ssim_all', '-')} | "
+            f"{r.get('median_encoding_time_seconds', '-')} | {m.get('ssim_all', '-')} | "
             f"{m.get('psnr_avg_db', '-')} | {m.get('xpsnr_min_db', '-')} | {cap_str} |"
         )
 
-    md_lines.extend(["", "## 3D Pareto Fronts (quality ↑, savings ↑, median_time ↓)", ""])
+    md_lines.extend(["", "## 3D Pareto Fronts (quality ↑, savings ↑, encoding_time ↓)", ""])
     for sample in corpus:
         srows = [r for r in results if r["sample_id"] == sample["sample_id"]]
         md_lines.append(f"### `{sample['sample_id']}` ({sample['category']})")
@@ -317,14 +423,15 @@ def run_calibration(
                 md_lines.append(
                     f"  - `{f['pix_fmt']}` CRF `{f['crf']}` cpu `{f['cpu_used']}` → "
                     f"`{qk}={f['metrics'].get(qk)}`, sav `{f['savings_pct']}%`, "
-                    f"med `{f['median_encode_seconds']}s`"
+                    f"encoding_time `{f['median_encoding_time_seconds']}s`"
                 )
 
     md_lines.extend(
         [
             "",
-            "> **Note:** Official profiles (`sdr_default`, `screenshot_ui`) remain "
-            "`parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope='structural_only'`.",
+            "> **Note:** This sweep uses an **exploratory synthetic corpus**. Official profiles "
+            "(`sdr_default`, `screenshot_ui`) remain `parameters_calibrated=False`, "
+            "`min_savings_pct=None`, `assurance_scope='structural_only'`.",
         ]
     )
     md_path = out_dir / "sdr-calibration-report.md"
@@ -333,7 +440,7 @@ def run_calibration(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run reproducible SDR AVIF calibration sweep (Rev. 2).")
+    parser = argparse.ArgumentParser(description="Run reproducible SDR AVIF calibration sweep (Rev. 3).")
     parser.add_argument("--out-dir", type=Path, default=Path("docs/reports/calibration"))
     parser.add_argument("--crfs", type=int, nargs="+", default=[20, 25, 32])
     parser.add_argument("--cpu-used", type=int, nargs="+", default=[4, 6])

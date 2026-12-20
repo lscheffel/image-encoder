@@ -1,123 +1,157 @@
-# SDR Calibration Report (Phase 5B Rev. 2 — No Thresholds Activated)
+# SDR Calibration Report (Phase 5B Rev. 3 — Exploratory Only, No Thresholds Activated)
 
-- **Generated at:** `2026-12-20T18:47:07.914890+00:00`
+- **Generated at:** `2026-12-20T19:41:07.058583+00:00`
+- **Corpus ID:** `exploratory-sdr-8280d67014aea511` (`exploratory_synthetic`)
+- **Git HEAD at run:** `646114296ab2581f037c8e079109f7f6d46951f8` (`dirty=True`)
+- **Script SHA-256:** `faa15e802a038138da4804de9b73cc301ad0f8f715584763e7521ef89dbdd96e`
 - **Measurement domain:** `yuv444p:out_range=pc:out_color_matrix=bt709`
-- **FFmpeg:** `7.1.6-0+deb13u1` (`sha256:51ed6e2755d9e0a9...`)
-- **FFprobe:** `7.1.6-0+deb13u1` (`sha256:026397cbb06826b4...`)
-- **ExifTool applied before measurement:** `13.25`
+- **Timing scope:** `encoding_time` only (excludes metadata application and perceptual eval)
+- **FFmpeg:** `7.1.6-0+deb13u1` (`sha256:51ed6e2755d9e0a99607670e0783784be02bde417c933e7fc41ec5693b450983`)
+- **FFprobe:** `7.1.6-0+deb13u1` (`sha256:026397cbb06826b42acfaf121526b77b4b08645ef4dd394a43ac0d0b8233f5b1`)
+- **ExifTool:** `13.25` (`sha256:aad164d81c96fe255fcc617532613b3288ba6ea2d607c58142ffbdfe408a02c4`)
 - **Filters:** `{'ssim': True, 'psnr': True, 'xpsnr': True}` · **Repeats:** `2`
 
-| Sample | pix_fmt | CRF | cpu | Final B | Sav % | Med s | SSIM | PSNR dB | XPSNR min | Caps |
+| Sample | pix_fmt | CRF | cpu | Final B | Sav % | Med enc s | SSIM | PSNR dB | XPSNR min | Caps |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
-| photo_gradient_noise | yuv420p | 20 | 4 | 4897 | 81.57% | 1.0675 | 0.91963 | 33.79214 | 35.345 | - |
-| photo_gradient_noise | yuv420p | 25 | 4 | 4228 | 84.09% | 0.9831 | 0.91877 | 33.73095 | 35.338 | - |
-| photo_gradient_noise | yuv420p | 32 | 4 | 3376 | 87.29% | 0.8283 | 0.91748 | 33.53947 | 35.1986 | - |
-| photo_gradient_noise | yuv420p | 20 | 6 | 5211 | 80.39% | 0.624 | 0.91985 | 33.79911 | 35.3585 | - |
-| photo_gradient_noise | yuv420p | 25 | 6 | 4358 | 83.60% | 0.5939 | 0.919 | 33.70696 | 35.3117 | - |
-| photo_gradient_noise | yuv420p | 32 | 6 | 3411 | 87.16% | 0.5702 | 0.91714 | 33.50136 | 35.1768 | - |
-| photo_gradient_noise | yuv444p | 20 | 4 | 6316 | 76.23% | 1.2604 | 0.94687 | 50.02425 | 53.3089 | - |
-| photo_gradient_noise | yuv444p | 25 | 4 | 5669 | 78.66% | 1.4088 | 0.94649 | 49.04198 | 52.6751 | - |
-| photo_gradient_noise | yuv444p | 32 | 4 | 4561 | 82.83% | 2.0126 | 0.94581 | 46.61875 | 49.9735 | - |
-| photo_gradient_noise | yuv444p | 20 | 6 | 6536 | 75.40% | 1.2671 | 0.94683 | 50.0101 | 53.1545 | - |
-| photo_gradient_noise | yuv444p | 25 | 6 | 5836 | 78.03% | 2.6139 | 0.94663 | 48.90351 | 52.475 | - |
-| photo_gradient_noise | yuv444p | 32 | 6 | 4736 | 82.17% | 1.047 | 0.94574 | 46.58219 | 49.9604 | - |
-| photo_smpte_bars | yuv420p | 20 | 4 | 663 | 89.29% | 0.9069 | 0.97659 | 39.12568 | 38.1089 | - |
-| photo_smpte_bars | yuv420p | 25 | 4 | 606 | 90.21% | 0.8568 | 0.97684 | 39.22042 | 38.1273 | - |
-| photo_smpte_bars | yuv420p | 32 | 4 | 559 | 90.97% | 1.1599 | 0.97664 | 39.27186 | 38.0816 | - |
-| photo_smpte_bars | yuv420p | 20 | 6 | 728 | 88.24% | 0.6653 | 0.97665 | 39.14266 | 37.9497 | - |
-| photo_smpte_bars | yuv420p | 25 | 6 | 662 | 89.31% | 0.7369 | 0.97682 | 39.18974 | 37.9901 | - |
-| photo_smpte_bars | yuv420p | 32 | 6 | 626 | 89.89% | 0.8398 | 0.97667 | 39.25456 | 37.9004 | - |
-| photo_smpte_bars | yuv444p | 20 | 4 | 549 | 91.14% | 0.9819 | 0.99989 | 54.42566 | 51.7329 | - |
-| photo_smpte_bars | yuv444p | 25 | 4 | 547 | 91.17% | 1.0945 | 0.99985 | 54.41564 | 51.4616 | - |
-| photo_smpte_bars | yuv444p | 32 | 4 | 544 | 91.22% | 1.1209 | 0.9981 | 54.36089 | 50.2316 | - |
-| photo_smpte_bars | yuv444p | 20 | 6 | 637 | 89.71% | 0.7078 | 0.99989 | 54.4337 | 51.887 | - |
-| photo_smpte_bars | yuv444p | 25 | 6 | 638 | 89.70% | 0.8146 | 0.99944 | 54.42165 | 51.8328 | - |
-| photo_smpte_bars | yuv444p | 32 | 6 | 635 | 89.75% | 1.1251 | 0.99989 | 54.4337 | 51.887 | - |
-| ui_sharp_lines | yuv420p | 20 | 4 | 770 | 87.83% | 1.0864 | 0.98508 | 41.21037 | 41.0731 | - |
-| ui_sharp_lines | yuv420p | 25 | 4 | 683 | 89.20% | 1.4811 | 0.98508 | 41.1977 | 41.0814 | - |
-| ui_sharp_lines | yuv420p | 32 | 4 | 590 | 90.67% | 1.1194 | 0.98463 | 41.51426 | 40.9876 | - |
-| ui_sharp_lines | yuv420p | 20 | 6 | 850 | 86.56% | 1.0589 | 0.98499 | 41.17712 | 41.0637 | - |
-| ui_sharp_lines | yuv420p | 25 | 6 | 796 | 87.42% | 1.5942 | 0.98508 | 41.12709 | 41.0988 | - |
-| ui_sharp_lines | yuv420p | 32 | 6 | 664 | 89.50% | 1.0473 | 0.98492 | 41.54686 | 41.1413 | - |
-| ui_sharp_lines | yuv444p | 20 | 4 | 798 | 87.39% | 0.9808 | 0.99614 | 53.71855 | 46.3087 | - |
-| ui_sharp_lines | yuv444p | 25 | 4 | 750 | 88.14% | 0.9575 | 0.99615 | 53.45681 | 45.8382 | - |
-| ui_sharp_lines | yuv444p | 32 | 4 | 675 | 89.33% | 1.1475 | 0.99543 | 53.03657 | 45.8156 | - |
-| ui_sharp_lines | yuv444p | 20 | 6 | 1130 | 82.14% | 0.8016 | 0.99618 | 53.86244 | 46.2965 | - |
-| ui_sharp_lines | yuv444p | 25 | 6 | 961 | 84.81% | 1.2575 | 0.99579 | 53.43059 | 45.6645 | - |
-| ui_sharp_lines | yuv444p | 32 | 6 | 830 | 86.88% | 0.9721 | 0.99553 | 52.92039 | 45.2987 | - |
-| photo_texture_zoneplate | yuv420p | 20 | 4 | 331 | 77.20% | 0.3881 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv420p | 25 | 4 | 331 | 77.20% | 0.4834 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv420p | 32 | 4 | 332 | 77.13% | 0.456 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv420p | 20 | 6 | 331 | 77.20% | 0.463 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv420p | 25 | 6 | 331 | 77.20% | 0.496 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv420p | 32 | 6 | 334 | 77.00% | 0.3109 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv444p | 20 | 4 | 331 | 77.20% | 0.3942 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv444p | 25 | 4 | 331 | 77.20% | 0.5962 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv444p | 32 | 4 | 332 | 77.13% | 1.5377 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv444p | 20 | 6 | 331 | 77.20% | 1.3436 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv444p | 25 | 6 | 331 | 77.20% | 1.1953 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
-| photo_texture_zoneplate | yuv444p | 32 | 6 | 333 | 77.07% | 1.4064 | 1.0 | 99.99 | 99.99 | PSNR_CAP,XPSNR_CAP |
+| photo_gradient_noise | yuv420p | 20 | 4 | 4796 | 81.95% | 1.4413 | 0.95657 | 33.60403 | 34.7525 | - |
+| photo_gradient_noise | yuv420p | 25 | 4 | 4139 | 84.42% | 1.5663 | 0.95693 | 33.58934 | 34.7611 | - |
+| photo_gradient_noise | yuv420p | 32 | 4 | 3307 | 87.55% | 2.5177 | 0.95352 | 33.5314 | 34.7309 | - |
+| photo_gradient_noise | yuv420p | 20 | 6 | 4917 | 81.49% | 0.9307 | 0.95636 | 33.61515 | 34.7869 | - |
+| photo_gradient_noise | yuv420p | 25 | 6 | 4221 | 84.11% | 0.815 | 0.95613 | 33.55254 | 34.7346 | - |
+| photo_gradient_noise | yuv420p | 32 | 6 | 3388 | 87.25% | 0.7851 | 0.95453 | 33.40633 | 34.6127 | - |
+| photo_gradient_noise | yuv444p | 20 | 4 | 6811 | 74.36% | 1.5635 | 0.98847 | 48.90062 | 49.6109 | - |
+| photo_gradient_noise | yuv444p | 25 | 4 | 6037 | 77.28% | 1.3652 | 0.98781 | 47.87864 | 49.0612 | - |
+| photo_gradient_noise | yuv444p | 32 | 4 | 4827 | 81.83% | 1.4295 | 0.98725 | 45.97388 | 47.9265 | - |
+| photo_gradient_noise | yuv444p | 20 | 6 | 6890 | 74.07% | 0.694 | 0.98813 | 48.70592 | 49.5228 | - |
+| photo_gradient_noise | yuv444p | 25 | 6 | 6070 | 77.15% | 0.7092 | 0.98758 | 47.73177 | 49.1647 | - |
+| photo_gradient_noise | yuv444p | 32 | 6 | 5008 | 81.15% | 0.9831 | 0.98707 | 45.93145 | 48.0485 | - |
+| photo_smpte_bars | yuv420p | 20 | 4 | 668 | 89.21% | 0.9596 | 0.97696 | 38.66817 | 37.5831 | - |
+| photo_smpte_bars | yuv420p | 25 | 4 | 621 | 89.97% | 1.1733 | 0.97714 | 38.71549 | 37.6216 | - |
+| photo_smpte_bars | yuv420p | 32 | 4 | 566 | 90.86% | 0.796 | 0.97705 | 38.78345 | 37.6378 | - |
+| photo_smpte_bars | yuv420p | 20 | 6 | 720 | 88.37% | 0.5651 | 0.97703 | 38.67968 | 37.5839 | - |
+| photo_smpte_bars | yuv420p | 25 | 6 | 667 | 89.23% | 0.5725 | 0.9772 | 38.72484 | 37.6368 | - |
+| photo_smpte_bars | yuv420p | 32 | 6 | 654 | 89.44% | 0.5476 | 0.97685 | 38.74401 | 37.67 | - |
+| photo_smpte_bars | yuv444p | 20 | 4 | 552 | 91.09% | 0.7989 | 0.99992 | 53.97593 | 54.0913 | - |
+| photo_smpte_bars | yuv444p | 25 | 4 | 551 | 91.10% | 0.6181 | 0.99989 | 53.96688 | 54.0913 | - |
+| photo_smpte_bars | yuv444p | 32 | 4 | 550 | 91.12% | 0.9325 | 0.99811 | 53.86702 | 52.6707 | - |
+| photo_smpte_bars | yuv444p | 20 | 6 | 641 | 89.65% | 0.8123 | 0.99993 | 53.98317 | 54.0913 | - |
+| photo_smpte_bars | yuv444p | 25 | 6 | 641 | 89.65% | 1.1382 | 0.99947 | 53.97231 | 54.0913 | - |
+| photo_smpte_bars | yuv444p | 32 | 6 | 662 | 89.31% | 0.6904 | 0.99925 | 53.09493 | 52.8207 | - |
+| ui_sharp_lines | yuv420p | 20 | 4 | 781 | 87.65% | 1.2425 | 0.98523 | 41.16656 | 40.4576 | - |
+| ui_sharp_lines | yuv420p | 25 | 4 | 680 | 89.25% | 0.5781 | 0.98487 | 41.20291 | 40.6138 | - |
+| ui_sharp_lines | yuv420p | 32 | 4 | 629 | 90.06% | 0.7103 | 0.98377 | 41.36249 | 40.5817 | - |
+| ui_sharp_lines | yuv420p | 20 | 6 | 819 | 87.05% | 0.4748 | 0.98538 | 41.22213 | 40.5305 | - |
+| ui_sharp_lines | yuv420p | 25 | 6 | 754 | 88.08% | 0.5659 | 0.98487 | 41.17101 | 40.6289 | - |
+| ui_sharp_lines | yuv420p | 32 | 6 | 688 | 89.12% | 0.4258 | 0.98385 | 41.39653 | 40.276 | - |
+| ui_sharp_lines | yuv444p | 20 | 4 | 807 | 87.24% | 0.9723 | 0.99547 | 52.83932 | 45.6128 | - |
+| ui_sharp_lines | yuv444p | 25 | 4 | 728 | 88.49% | 0.7781 | 0.99542 | 52.46769 | 44.5304 | - |
+| ui_sharp_lines | yuv444p | 32 | 4 | 687 | 89.14% | 0.8451 | 0.99489 | 51.89481 | 44.6922 | - |
+| ui_sharp_lines | yuv444p | 20 | 6 | 1146 | 81.88% | 0.5558 | 0.99604 | 52.93292 | 45.7478 | - |
+| ui_sharp_lines | yuv444p | 25 | 6 | 971 | 84.65% | 0.5391 | 0.99558 | 52.54899 | 44.4439 | - |
+| ui_sharp_lines | yuv444p | 32 | 6 | 842 | 86.69% | 0.6435 | 0.99422 | 51.92659 | 44.5784 | - |
+| photo_texture_zoneplate | yuv420p | 20 | 4 | 49389 | 91.64% | 1.4089 | 0.69564 | 18.72778 | 24.7612 | - |
+| photo_texture_zoneplate | yuv420p | 25 | 4 | 42166 | 92.86% | 1.8782 | 0.69387 | 18.70737 | 24.7442 | - |
+| photo_texture_zoneplate | yuv420p | 32 | 4 | 31044 | 94.74% | 4.4832 | 0.68675 | 18.6417 | 24.6918 | - |
+| photo_texture_zoneplate | yuv420p | 20 | 6 | 49505 | 91.62% | 2.5737 | 0.69541 | 18.7269 | 24.7609 | - |
+| photo_texture_zoneplate | yuv420p | 25 | 6 | 42191 | 92.86% | 0.5959 | 0.69384 | 18.70752 | 24.7435 | - |
+| photo_texture_zoneplate | yuv420p | 32 | 6 | 30913 | 94.76% | 0.6146 | 0.68685 | 18.63938 | 24.691 | - |
+| photo_texture_zoneplate | yuv444p | 20 | 4 | 84745 | 85.65% | 7.1036 | 0.99772 | 39.84347 | 47.2643 | - |
+| photo_texture_zoneplate | yuv444p | 25 | 4 | 72518 | 87.72% | 3.9284 | 0.99655 | 37.92762 | 45.4009 | - |
+| photo_texture_zoneplate | yuv444p | 32 | 4 | 54084 | 90.84% | 2.099 | 0.99334 | 34.93828 | 42.4363 | - |
+| photo_texture_zoneplate | yuv444p | 20 | 6 | 90107 | 84.74% | 0.8482 | 0.99765 | 39.63805 | 47.0465 | - |
+| photo_texture_zoneplate | yuv444p | 25 | 6 | 77384 | 86.90% | 0.8066 | 0.99644 | 37.75308 | 45.2446 | - |
+| photo_texture_zoneplate | yuv444p | 32 | 6 | 57702 | 90.23% | 0.8545 | 0.99296 | 34.64411 | 42.0849 | - |
 
-## 3D Pareto Fronts (quality ↑, savings ↑, median_time ↓)
+## 3D Pareto Fronts (quality ↑, savings ↑, encoding_time ↓)
 
 ### `photo_gradient_noise` (photo_gradient)
-- **By `ssim_all` (10 non-dominated):**
-  - `yuv420p` CRF `32` cpu `4` → `ssim_all=0.91748`, sav `87.29%`, med `0.8283s`
-  - `yuv420p` CRF `32` cpu `6` → `ssim_all=0.91714`, sav `87.16%`, med `0.5702s`
-  - `yuv420p` CRF `25` cpu `4` → `ssim_all=0.91877`, sav `84.09%`, med `0.9831s`
-  - `yuv420p` CRF `25` cpu `6` → `ssim_all=0.919`, sav `83.6%`, med `0.5939s`
-  - `yuv444p` CRF `32` cpu `4` → `ssim_all=0.94581`, sav `82.83%`, med `2.0126s`
-  - `yuv444p` CRF `32` cpu `6` → `ssim_all=0.94574`, sav `82.17%`, med `1.047s`
-  - `yuv420p` CRF `20` cpu `6` → `ssim_all=0.91985`, sav `80.39%`, med `0.624s`
-  - `yuv444p` CRF `25` cpu `4` → `ssim_all=0.94649`, sav `78.66%`, med `1.4088s`
-  - `yuv444p` CRF `25` cpu `6` → `ssim_all=0.94663`, sav `78.03%`, med `2.6139s`
-  - `yuv444p` CRF `20` cpu `4` → `ssim_all=0.94687`, sav `76.23%`, med `1.2604s`
-- **By `xpsnr_min_db` (9 non-dominated):**
-  - `yuv420p` CRF `32` cpu `4` → `xpsnr_min_db=35.1986`, sav `87.29%`, med `0.8283s`
-  - `yuv420p` CRF `32` cpu `6` → `xpsnr_min_db=35.1768`, sav `87.16%`, med `0.5702s`
-  - `yuv420p` CRF `25` cpu `4` → `xpsnr_min_db=35.338`, sav `84.09%`, med `0.9831s`
-  - `yuv420p` CRF `25` cpu `6` → `xpsnr_min_db=35.3117`, sav `83.6%`, med `0.5939s`
-  - `yuv444p` CRF `32` cpu `4` → `xpsnr_min_db=49.9735`, sav `82.83%`, med `2.0126s`
-  - `yuv444p` CRF `32` cpu `6` → `xpsnr_min_db=49.9604`, sav `82.17%`, med `1.047s`
-  - `yuv420p` CRF `20` cpu `6` → `xpsnr_min_db=35.3585`, sav `80.39%`, med `0.624s`
-  - `yuv444p` CRF `25` cpu `4` → `xpsnr_min_db=52.6751`, sav `78.66%`, med `1.4088s`
-  - `yuv444p` CRF `20` cpu `4` → `xpsnr_min_db=53.3089`, sav `76.23%`, med `1.2604s`
+- **By `ssim_all` (12 non-dominated):**
+  - `yuv420p` CRF `32` cpu `4` → `ssim_all=0.95352`, sav `87.55%`, encoding_time `2.5177s`
+  - `yuv420p` CRF `32` cpu `6` → `ssim_all=0.95453`, sav `87.25%`, encoding_time `0.7851s`
+  - `yuv420p` CRF `25` cpu `4` → `ssim_all=0.95693`, sav `84.42%`, encoding_time `1.5663s`
+  - `yuv420p` CRF `25` cpu `6` → `ssim_all=0.95613`, sav `84.11%`, encoding_time `0.815s`
+  - `yuv420p` CRF `20` cpu `4` → `ssim_all=0.95657`, sav `81.95%`, encoding_time `1.4413s`
+  - `yuv444p` CRF `32` cpu `4` → `ssim_all=0.98725`, sav `81.83%`, encoding_time `1.4295s`
+  - `yuv420p` CRF `20` cpu `6` → `ssim_all=0.95636`, sav `81.49%`, encoding_time `0.9307s`
+  - `yuv444p` CRF `32` cpu `6` → `ssim_all=0.98707`, sav `81.15%`, encoding_time `0.9831s`
+  - `yuv444p` CRF `25` cpu `4` → `ssim_all=0.98781`, sav `77.28%`, encoding_time `1.3652s`
+  - `yuv444p` CRF `25` cpu `6` → `ssim_all=0.98758`, sav `77.15%`, encoding_time `0.7092s`
+  - `yuv444p` CRF `20` cpu `4` → `ssim_all=0.98847`, sav `74.36%`, encoding_time `1.5635s`
+  - `yuv444p` CRF `20` cpu `6` → `ssim_all=0.98813`, sav `74.07%`, encoding_time `0.694s`
+- **By `xpsnr_min_db` (12 non-dominated):**
+  - `yuv420p` CRF `32` cpu `4` → `xpsnr_min_db=34.7309`, sav `87.55%`, encoding_time `2.5177s`
+  - `yuv420p` CRF `32` cpu `6` → `xpsnr_min_db=34.6127`, sav `87.25%`, encoding_time `0.7851s`
+  - `yuv420p` CRF `25` cpu `4` → `xpsnr_min_db=34.7611`, sav `84.42%`, encoding_time `1.5663s`
+  - `yuv420p` CRF `25` cpu `6` → `xpsnr_min_db=34.7346`, sav `84.11%`, encoding_time `0.815s`
+  - `yuv420p` CRF `20` cpu `4` → `xpsnr_min_db=34.7525`, sav `81.95%`, encoding_time `1.4413s`
+  - `yuv444p` CRF `32` cpu `4` → `xpsnr_min_db=47.9265`, sav `81.83%`, encoding_time `1.4295s`
+  - `yuv420p` CRF `20` cpu `6` → `xpsnr_min_db=34.7869`, sav `81.49%`, encoding_time `0.9307s`
+  - `yuv444p` CRF `32` cpu `6` → `xpsnr_min_db=48.0485`, sav `81.15%`, encoding_time `0.9831s`
+  - `yuv444p` CRF `25` cpu `4` → `xpsnr_min_db=49.0612`, sav `77.28%`, encoding_time `1.3652s`
+  - `yuv444p` CRF `25` cpu `6` → `xpsnr_min_db=49.1647`, sav `77.15%`, encoding_time `0.7092s`
+  - `yuv444p` CRF `20` cpu `4` → `xpsnr_min_db=49.6109`, sav `74.36%`, encoding_time `1.5635s`
+  - `yuv444p` CRF `20` cpu `6` → `xpsnr_min_db=49.5228`, sav `74.07%`, encoding_time `0.694s`
 ### `photo_smpte_bars` (photo_color)
 - **By `ssim_all` (7 non-dominated):**
-  - `yuv444p` CRF `32` cpu `4` → `ssim_all=0.9981`, sav `91.22%`, med `1.1209s`
-  - `yuv444p` CRF `25` cpu `4` → `ssim_all=0.99985`, sav `91.17%`, med `1.0945s`
-  - `yuv444p` CRF `20` cpu `4` → `ssim_all=0.99989`, sav `91.14%`, med `0.9819s`
-  - `yuv420p` CRF `25` cpu `4` → `ssim_all=0.97684`, sav `90.21%`, med `0.8568s`
-  - `yuv420p` CRF `32` cpu `6` → `ssim_all=0.97667`, sav `89.89%`, med `0.8398s`
-  - `yuv444p` CRF `20` cpu `6` → `ssim_all=0.99989`, sav `89.71%`, med `0.7078s`
-  - `yuv420p` CRF `20` cpu `6` → `ssim_all=0.97665`, sav `88.24%`, med `0.6653s`
-- **By `xpsnr_min_db` (8 non-dominated):**
-  - `yuv444p` CRF `32` cpu `4` → `xpsnr_min_db=50.2316`, sav `91.22%`, med `1.1209s`
-  - `yuv444p` CRF `25` cpu `4` → `xpsnr_min_db=51.4616`, sav `91.17%`, med `1.0945s`
-  - `yuv444p` CRF `20` cpu `4` → `xpsnr_min_db=51.7329`, sav `91.14%`, med `0.9819s`
-  - `yuv420p` CRF `25` cpu `4` → `xpsnr_min_db=38.1273`, sav `90.21%`, med `0.8568s`
-  - `yuv420p` CRF `32` cpu `6` → `xpsnr_min_db=37.9004`, sav `89.89%`, med `0.8398s`
-  - `yuv444p` CRF `32` cpu `6` → `xpsnr_min_db=51.887`, sav `89.75%`, med `1.1251s`
-  - `yuv444p` CRF `20` cpu `6` → `xpsnr_min_db=51.887`, sav `89.71%`, med `0.7078s`
-  - `yuv420p` CRF `20` cpu `6` → `xpsnr_min_db=37.9497`, sav `88.24%`, med `0.6653s`
+  - `yuv444p` CRF `32` cpu `4` → `ssim_all=0.99811`, sav `91.12%`, encoding_time `0.9325s`
+  - `yuv444p` CRF `25` cpu `4` → `ssim_all=0.99989`, sav `91.1%`, encoding_time `0.6181s`
+  - `yuv444p` CRF `20` cpu `4` → `ssim_all=0.99992`, sav `91.09%`, encoding_time `0.7989s`
+  - `yuv444p` CRF `20` cpu `6` → `ssim_all=0.99993`, sav `89.65%`, encoding_time `0.8123s`
+  - `yuv420p` CRF `32` cpu `6` → `ssim_all=0.97685`, sav `89.44%`, encoding_time `0.5476s`
+  - `yuv420p` CRF `25` cpu `6` → `ssim_all=0.9772`, sav `89.23%`, encoding_time `0.5725s`
+  - `yuv420p` CRF `20` cpu `6` → `ssim_all=0.97703`, sav `88.37%`, encoding_time `0.5651s`
+- **By `xpsnr_min_db` (3 non-dominated):**
+  - `yuv444p` CRF `32` cpu `4` → `xpsnr_min_db=52.6707`, sav `91.12%`, encoding_time `0.9325s`
+  - `yuv444p` CRF `25` cpu `4` → `xpsnr_min_db=54.0913`, sav `91.1%`, encoding_time `0.6181s`
+  - `yuv420p` CRF `32` cpu `6` → `xpsnr_min_db=37.67`, sav `89.44%`, encoding_time `0.5476s`
 ### `ui_sharp_lines` (screenshot_ui)
-- **By `ssim_all` (5 non-dominated):**
-  - `yuv420p` CRF `32` cpu `4` → `ssim_all=0.98463`, sav `90.67%`, med `1.1194s`
-  - `yuv420p` CRF `32` cpu `6` → `ssim_all=0.98492`, sav `89.5%`, med `1.0473s`
-  - `yuv444p` CRF `32` cpu `4` → `ssim_all=0.99543`, sav `89.33%`, med `1.1475s`
-  - `yuv444p` CRF `25` cpu `4` → `ssim_all=0.99615`, sav `88.14%`, med `0.9575s`
-  - `yuv444p` CRF `20` cpu `6` → `ssim_all=0.99618`, sav `82.14%`, med `0.8016s`
-- **By `xpsnr_min_db` (6 non-dominated):**
-  - `yuv420p` CRF `32` cpu `4` → `xpsnr_min_db=40.9876`, sav `90.67%`, med `1.1194s`
-  - `yuv420p` CRF `32` cpu `6` → `xpsnr_min_db=41.1413`, sav `89.5%`, med `1.0473s`
-  - `yuv444p` CRF `32` cpu `4` → `xpsnr_min_db=45.8156`, sav `89.33%`, med `1.1475s`
-  - `yuv444p` CRF `25` cpu `4` → `xpsnr_min_db=45.8382`, sav `88.14%`, med `0.9575s`
-  - `yuv444p` CRF `20` cpu `4` → `xpsnr_min_db=46.3087`, sav `87.39%`, med `0.9808s`
-  - `yuv444p` CRF `20` cpu `6` → `xpsnr_min_db=46.2965`, sav `82.14%`, med `0.8016s`
+- **By `ssim_all` (11 non-dominated):**
+  - `yuv420p` CRF `32` cpu `4` → `ssim_all=0.98377`, sav `90.06%`, encoding_time `0.7103s`
+  - `yuv420p` CRF `25` cpu `4` → `ssim_all=0.98487`, sav `89.25%`, encoding_time `0.5781s`
+  - `yuv444p` CRF `32` cpu `4` → `ssim_all=0.99489`, sav `89.14%`, encoding_time `0.8451s`
+  - `yuv420p` CRF `32` cpu `6` → `ssim_all=0.98385`, sav `89.12%`, encoding_time `0.4258s`
+  - `yuv444p` CRF `25` cpu `4` → `ssim_all=0.99542`, sav `88.49%`, encoding_time `0.7781s`
+  - `yuv420p` CRF `25` cpu `6` → `ssim_all=0.98487`, sav `88.08%`, encoding_time `0.5659s`
+  - `yuv444p` CRF `20` cpu `4` → `ssim_all=0.99547`, sav `87.24%`, encoding_time `0.9723s`
+  - `yuv420p` CRF `20` cpu `6` → `ssim_all=0.98538`, sav `87.05%`, encoding_time `0.4748s`
+  - `yuv444p` CRF `32` cpu `6` → `ssim_all=0.99422`, sav `86.69%`, encoding_time `0.6435s`
+  - `yuv444p` CRF `25` cpu `6` → `ssim_all=0.99558`, sav `84.65%`, encoding_time `0.5391s`
+  - `yuv444p` CRF `20` cpu `6` → `ssim_all=0.99604`, sav `81.88%`, encoding_time `0.5558s`
+- **By `xpsnr_min_db` (11 non-dominated):**
+  - `yuv420p` CRF `32` cpu `4` → `xpsnr_min_db=40.5817`, sav `90.06%`, encoding_time `0.7103s`
+  - `yuv420p` CRF `25` cpu `4` → `xpsnr_min_db=40.6138`, sav `89.25%`, encoding_time `0.5781s`
+  - `yuv444p` CRF `32` cpu `4` → `xpsnr_min_db=44.6922`, sav `89.14%`, encoding_time `0.8451s`
+  - `yuv420p` CRF `32` cpu `6` → `xpsnr_min_db=40.276`, sav `89.12%`, encoding_time `0.4258s`
+  - `yuv444p` CRF `25` cpu `4` → `xpsnr_min_db=44.5304`, sav `88.49%`, encoding_time `0.7781s`
+  - `yuv420p` CRF `25` cpu `6` → `xpsnr_min_db=40.6289`, sav `88.08%`, encoding_time `0.5659s`
+  - `yuv444p` CRF `20` cpu `4` → `xpsnr_min_db=45.6128`, sav `87.24%`, encoding_time `0.9723s`
+  - `yuv420p` CRF `20` cpu `6` → `xpsnr_min_db=40.5305`, sav `87.05%`, encoding_time `0.4748s`
+  - `yuv444p` CRF `32` cpu `6` → `xpsnr_min_db=44.5784`, sav `86.69%`, encoding_time `0.6435s`
+  - `yuv444p` CRF `25` cpu `6` → `xpsnr_min_db=44.4439`, sav `84.65%`, encoding_time `0.5391s`
+  - `yuv444p` CRF `20` cpu `6` → `xpsnr_min_db=45.7478`, sav `81.88%`, encoding_time `0.5558s`
 ### `photo_texture_zoneplate` (photo_texture)
-- **By `ssim_all` (2 non-dominated):**
-  - `yuv420p` CRF `20` cpu `4` → `ssim_all=1.0`, sav `77.2%`, med `0.3881s`
-  - `yuv420p` CRF `32` cpu `6` → `ssim_all=1.0`, sav `77.0%`, med `0.3109s`
-- **By `xpsnr_min_db` (0 non-dominated):**
+- **By `ssim_all` (10 non-dominated):**
+  - `yuv420p` CRF `32` cpu `6` → `ssim_all=0.68685`, sav `94.76%`, encoding_time `0.6146s`
+  - `yuv420p` CRF `25` cpu `4` → `ssim_all=0.69387`, sav `92.86%`, encoding_time `1.8782s`
+  - `yuv420p` CRF `25` cpu `6` → `ssim_all=0.69384`, sav `92.86%`, encoding_time `0.5959s`
+  - `yuv420p` CRF `20` cpu `4` → `ssim_all=0.69564`, sav `91.64%`, encoding_time `1.4089s`
+  - `yuv444p` CRF `32` cpu `4` → `ssim_all=0.99334`, sav `90.84%`, encoding_time `2.099s`
+  - `yuv444p` CRF `32` cpu `6` → `ssim_all=0.99296`, sav `90.23%`, encoding_time `0.8545s`
+  - `yuv444p` CRF `25` cpu `4` → `ssim_all=0.99655`, sav `87.72%`, encoding_time `3.9284s`
+  - `yuv444p` CRF `25` cpu `6` → `ssim_all=0.99644`, sav `86.9%`, encoding_time `0.8066s`
+  - `yuv444p` CRF `20` cpu `4` → `ssim_all=0.99772`, sav `85.65%`, encoding_time `7.1036s`
+  - `yuv444p` CRF `20` cpu `6` → `ssim_all=0.99765`, sav `84.74%`, encoding_time `0.8482s`
+- **By `xpsnr_min_db` (11 non-dominated):**
+  - `yuv420p` CRF `32` cpu `6` → `xpsnr_min_db=24.691`, sav `94.76%`, encoding_time `0.6146s`
+  - `yuv420p` CRF `32` cpu `4` → `xpsnr_min_db=24.6918`, sav `94.74%`, encoding_time `4.4832s`
+  - `yuv420p` CRF `25` cpu `4` → `xpsnr_min_db=24.7442`, sav `92.86%`, encoding_time `1.8782s`
+  - `yuv420p` CRF `25` cpu `6` → `xpsnr_min_db=24.7435`, sav `92.86%`, encoding_time `0.5959s`
+  - `yuv420p` CRF `20` cpu `4` → `xpsnr_min_db=24.7612`, sav `91.64%`, encoding_time `1.4089s`
+  - `yuv444p` CRF `32` cpu `4` → `xpsnr_min_db=42.4363`, sav `90.84%`, encoding_time `2.099s`
+  - `yuv444p` CRF `32` cpu `6` → `xpsnr_min_db=42.0849`, sav `90.23%`, encoding_time `0.8545s`
+  - `yuv444p` CRF `25` cpu `4` → `xpsnr_min_db=45.4009`, sav `87.72%`, encoding_time `3.9284s`
+  - `yuv444p` CRF `25` cpu `6` → `xpsnr_min_db=45.2446`, sav `86.9%`, encoding_time `0.8066s`
+  - `yuv444p` CRF `20` cpu `4` → `xpsnr_min_db=47.2643`, sav `85.65%`, encoding_time `7.1036s`
+  - `yuv444p` CRF `20` cpu `6` → `xpsnr_min_db=47.0465`, sav `84.74%`, encoding_time `0.8482s`
 
-> **Note:** Official profiles (`sdr_default`, `screenshot_ui`) remain `parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope='structural_only'`.
+> **Note:** This sweep uses an **exploratory synthetic corpus**. Official profiles (`sdr_default`, `screenshot_ui`) remain `parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope='structural_only'`.

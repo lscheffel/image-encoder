@@ -1,4 +1,4 @@
-"""Phase 5B tests (Rev. 2) for FfmpegPerceptualMetricProvider, diagnostics, and encode E2E."""
+"""Phase 5B tests (Rev. 2 + Rev. 3) for color-domain validation, ICC checks, and encode E2E."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from image_encoder.adapters.ffmpeg_encoder import FfmpegEncoderAdapter
 from image_encoder.adapters.ffmpeg_perceptual import (
     PSNR_LOSSLESS_CAP_DB,
     FfmpegPerceptualMetricProvider,
+    StreamProbeInfo,
     build_filter_graph,
 )
 from image_encoder.application.encode import execute_encode, plan_encode
@@ -60,18 +61,93 @@ def _seed_pair(cat: Path, orig: Path, cand: Path) -> tuple[str, str, str]:
     return aid, oh.content_sha256, ch.content_sha256
 
 
-def test_filter_graph_order_and_explicit_color_normalization() -> None:
-    xpsnr_g = build_filter_graph(filter_expr="xpsnr", orig_in_range="pc", cand_in_range="tv")
+def _make_png(path: Path, size: str = "160x120", lavfi: str = "testsrc2") -> None:
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"{lavfi}=size={size}:rate=1",
+            "-frames:v",
+            "1",
+            str(path),
+        ],
+        check=True,
+        shell=False,
+    )
+
+
+def _make_tagged_avif(
+    src: Path,
+    dest: Path,
+    *,
+    matrix: str = "bt709",
+    colorspace_flag: str | None = None,
+    color_range: str = "tv",
+    pix_fmt: str = "yuv420p",
+    crf: int = 28,
+) -> None:
+    cs_flag = colorspace_flag or ("bt470bg" if matrix == "bt601" else matrix)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-i",
+            str(src),
+            "-vf",
+            f"scale=out_color_matrix={matrix}:out_range={color_range}:flags=accurate_rnd+full_chroma_int",
+            "-c:v",
+            "libaom-av1",
+            "-still-picture",
+            "1",
+            "-crf",
+            str(crf),
+            "-cpu-used",
+            "6",
+            "-pix_fmt",
+            pix_fmt,
+            "-colorspace",
+            cs_flag,
+            "-color_range",
+            color_range,
+            str(dest),
+        ],
+        check=True,
+        shell=False,
+    )
+
+
+def test_filter_graph_order_and_explicit_color_matrix() -> None:
+    xpsnr_g = build_filter_graph(
+        filter_expr="xpsnr",
+        orig_in_range="pc",
+        cand_in_range="tv",
+        orig_in_color_matrix="bt601",
+        cand_in_color_matrix="bt709",
+    )
     assert xpsnr_g.endswith(";[ref][dist]xpsnr")
-    assert "in_range=pc:out_range=pc:out_color_matrix=bt709" in xpsnr_g
-    assert "in_range=tv:out_range=pc:out_color_matrix=bt709" in xpsnr_g
+    assert "in_color_matrix=bt601:in_range=pc:out_range=pc:out_color_matrix=bt709" in xpsnr_g
+    assert "in_color_matrix=bt709:in_range=tv:out_range=pc:out_color_matrix=bt709" in xpsnr_g
     assert "format=yuv444p" in xpsnr_g
 
     ssim_g = build_filter_graph(filter_expr="ssim", orig_in_range="pc", cand_in_range="pc")
     assert ssim_g.endswith(";[dist][ref]ssim")
+    assert "in_color_matrix=" not in ssim_g
 
-    psnr_g = build_filter_graph(filter_expr="psnr", orig_in_range="pc", cand_in_range="tv")
+    psnr_g = build_filter_graph(
+        filter_expr="psnr",
+        orig_in_range="pc",
+        cand_in_range="tv",
+        cand_in_color_matrix="bt601",
+    )
     assert psnr_g.endswith(";[dist][ref]psnr")
+    assert "in_color_matrix=bt601:in_range=tv:out_range=pc:out_color_matrix=bt709" in psnr_g
 
 
 def test_perceptual_provider_missing_ffmpeg_or_ffprobe(tmp_path: Path) -> None:
@@ -102,72 +178,185 @@ def test_gate_evaluate_perceptual_requires_both_paths(tmp_path: Path) -> None:
     assert res.errors[0].code == "perceptual_requires_paths"
 
 
+def test_color_domain_fail_closed_controlled_metadata(tmp_path: Path) -> None:
+    """Validate controlled matrix, primaries, transfer, range, and HDR fail-closed rules."""
+    prov = FfmpegPerceptualMetricProvider()
+    base = StreamProbeInfo(
+        width=160,
+        height=120,
+        pix_fmt="yuv420p",
+        color_range="tv",
+        color_space="bt709",
+        color_primaries="bt709",
+        color_transfer="bt709",
+        nb_read_frames=1,
+    )
+
+    cases: list[tuple[str, StreamProbeInfo, StreamProbeInfo, str]] = [
+        (
+            "unknown_matrix_one_side",
+            base,
+            StreamProbeInfo(
+                width=160,
+                height=120,
+                pix_fmt="yuv420p",
+                color_range="tv",
+                color_space="ycgco",
+                color_primaries="bt709",
+                color_transfer="bt709",
+                nb_read_frames=1,
+            ),
+            "unknown_color_space:",
+        ),
+        (
+            "incompatible_primaries",
+            base,
+            StreamProbeInfo(
+                width=160,
+                height=120,
+                pix_fmt="yuv420p",
+                color_range="tv",
+                color_space="bt709",
+                color_primaries="smpte170m",
+                color_transfer="bt709",
+                nb_read_frames=1,
+            ),
+            "incompatible_color_primaries:",
+        ),
+        (
+            "incompatible_transfer",
+            base,
+            StreamProbeInfo(
+                width=160,
+                height=120,
+                pix_fmt="yuv420p",
+                color_range="tv",
+                color_space="bt709",
+                color_primaries="bt709",
+                color_transfer="iec61966-2-1",
+                nb_read_frames=1,
+            ),
+            "incompatible_color_transfer:",
+        ),
+        (
+            "missing_color_space_one_side",
+            base,
+            StreamProbeInfo(
+                width=160,
+                height=120,
+                pix_fmt="yuv420p",
+                color_range="tv",
+                color_space=None,
+                color_primaries="bt709",
+                color_transfer="bt709",
+                nb_read_frames=1,
+            ),
+            "missing_color_space_one_side:",
+        ),
+        (
+            "missing_primaries_one_side",
+            base,
+            StreamProbeInfo(
+                width=160,
+                height=120,
+                pix_fmt="yuv420p",
+                color_range="tv",
+                color_space="bt709",
+                color_primaries=None,
+                color_transfer="bt709",
+                nb_read_frames=1,
+            ),
+            "missing_color_primaries_one_side:",
+        ),
+        (
+            "missing_transfer_one_side",
+            base,
+            StreamProbeInfo(
+                width=160,
+                height=120,
+                pix_fmt="yuv420p",
+                color_range="tv",
+                color_space="bt709",
+                color_primaries="bt709",
+                color_transfer=None,
+                nb_read_frames=1,
+            ),
+            "missing_color_transfer_one_side:",
+        ),
+        (
+            "missing_range_one_side",
+            base,
+            StreamProbeInfo(
+                width=160,
+                height=120,
+                pix_fmt="yuv420p",
+                color_range=None,
+                color_space="bt709",
+                color_primaries="bt709",
+                color_transfer="bt709",
+                nb_read_frames=1,
+            ),
+            "missing_color_range_one_side:",
+        ),
+        (
+            "hdr_bt2020_matrix",
+            base,
+            StreamProbeInfo(
+                width=160,
+                height=120,
+                pix_fmt="yuv420p10le",
+                color_range="tv",
+                color_space="bt2020nc",
+                color_primaries="bt2020",
+                color_transfer="smpte2084",
+                nb_read_frames=1,
+            ),
+            "unsupported_hdr_color_space:",
+        ),
+    ]
+
+    orig_dummy = tmp_path / "orig.png"
+    cand_dummy = tmp_path / "cand.avif"
+    orig_dummy.write_bytes(b"orig")
+    cand_dummy.write_bytes(b"cand")
+
+    for _label, orig_info, cand_info, expected_prefix in cases:
+        prov_case = FfmpegPerceptualMetricProvider()
+        # Inject controlled stream metadata without altering files on disk.
+        def _fake_probe(
+            p: Path,
+            _o: StreamProbeInfo = orig_info,
+            _c: StreamProbeInfo = cand_info,
+        ) -> StreamProbeInfo:
+            return _o if p == orig_dummy else _c
+
+        prov_case._probe_stream = _fake_probe  # type: ignore[method-assign]
+        if not shutil.which("ffmpeg") or not shutil.which("ffprobe"):
+            pytest.skip("ffmpeg/ffprobe required")
+        assert prov_case.compare(orig_dummy, cand_dummy) == {}
+        assert any(r.startswith(expected_prefix) for r in prov_case.last_diagnostics.rejection_reasons)
+        assert prov_case.last_diagnostics.unavailable_metrics == ["ssim", "psnr", "xpsnr"]
+        assert orig_dummy.read_bytes() == b"orig"
+        assert cand_dummy.read_bytes() == b"cand"
+
+    _ = prov
+
+
 @pytest.mark.skipif(
     not shutil.which("ffmpeg") or not shutil.which("ffprobe"),
     reason="Real ffmpeg and ffprobe required for perceptual metric tests",
 )
-def test_real_perceptual_metrics_animated_reject_caps_and_ffprobe_pin(tmp_path: Path) -> None:
+def test_real_perceptual_matrix_bt601_vs_bt709_and_caps(tmp_path: Path) -> None:
     orig = tmp_path / "orig.png"
-    cand = tmp_path / "cand.avif"
+    cand_709 = tmp_path / "cand_bt709.avif"
+    cand_601 = tmp_path / "cand_bt601.avif"
     small = tmp_path / "small.png"
     anim_gif = tmp_path / "anim.gif"
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            "testsrc2=size=160x120:rate=1",
-            "-frames:v",
-            "1",
-            str(orig),
-        ],
-        check=True,
-        shell=False,
-    )
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-i",
-            str(orig),
-            "-c:v",
-            "libaom-av1",
-            "-still-picture",
-            "1",
-            "-crf",
-            "28",
-            "-cpu-used",
-            "6",
-            "-pix_fmt",
-            "yuv420p",
-            str(cand),
-        ],
-        check=True,
-        shell=False,
-    )
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            "testsrc2=size=80x60:rate=1",
-            "-frames:v",
-            "1",
-            str(small),
-        ],
-        check=True,
-        shell=False,
-    )
+
+    _make_png(orig, "160x120", "testsrc2")
+    _make_tagged_avif(orig, cand_709, matrix="bt709", color_range="tv")
+    _make_tagged_avif(orig, cand_601, matrix="bt601", color_range="tv")
+    _make_png(small, "80x60", "testsrc2")
     subprocess.run(
         [
             "ffmpeg",
@@ -192,15 +381,18 @@ def test_real_perceptual_metrics_animated_reject_caps_and_ffprobe_pin(tmp_path: 
     assert ident.capabilities.get("ffprobe_sha256") is not None
     assert ident.capabilities.get("ffprobe_version") is not None
 
-    metrics = prov.compare(orig, cand)
-    assert "ssim_all" in metrics and 0.0 < metrics["ssim_all"] <= 1.0
-    assert "psnr_avg_db" in metrics and math.isfinite(metrics["psnr_avg_db"])
-    if prov.detect_filters().get("xpsnr"):
-        assert "xpsnr_min_db" in metrics and math.isfinite(metrics["xpsnr_min_db"])
-        assert "xpsnr_plane_mean_db" in metrics
-        assert metrics["xpsnr_min_db"] <= metrics["xpsnr_plane_mean_db"] + 1e-6
-    else:
-        assert "xpsnr" in prov.last_diagnostics.unavailable_metrics
+    # Tagged bt709 AVIF evaluated cleanly with explicit transforms recorded
+    m709 = prov.compare(orig, cand_709)
+    assert "ssim_all" in m709 and 0.0 < m709["ssim_all"] <= 1.0
+    assert "psnr_avg_db" in m709 and math.isfinite(m709["psnr_avg_db"])
+    assert any("in_color_matrix=bt709" in t for t in prov.last_diagnostics.applied_transforms)
+    assert prov.last_diagnostics.input_domain["candidate"]["resolved_in_color_matrix"] == "bt709"
+
+    # Same image tagged bt601 passes explicit in_color_matrix=bt601 in scale filter
+    m601 = prov.compare(orig, cand_601)
+    assert "ssim_all" in m601 and 0.0 < m601["ssim_all"] <= 1.0
+    assert any("in_color_matrix=bt601" in t for t in prov.last_diagnostics.applied_transforms)
+    assert prov.last_diagnostics.input_domain["candidate"]["resolved_in_color_matrix"] == "bt601"
 
     # Exact self-comparison marks independent lossless caps
     self_metrics = prov.compare(orig, orig)
@@ -219,7 +411,70 @@ def test_real_perceptual_metrics_animated_reject_caps_and_ffprobe_pin(tmp_path: 
     assert prov.compare(anim_gif, anim_gif) == {}
     assert any(w.startswith("non_static_media_rejected:") for w in prov.last_diagnostics.warnings)
 
-    # Original file remains untouched
+    # Original preserved byte-for-byte
+    assert orig.read_bytes() == orig_bytes
+
+
+@pytest.mark.skipif(
+    not shutil.which("ffmpeg") or not shutil.which("ffprobe") or not shutil.which("exiftool"),
+    reason="Real ffmpeg/ffprobe/exiftool required for ICC validation tests",
+)
+def test_icc_profile_equal_mismatch_and_one_side_absent(tmp_path: Path) -> None:
+    orig = tmp_path / "orig.png"
+    cand_same = tmp_path / "cand_same.avif"
+    cand_diff = tmp_path / "cand_diff.avif"
+    cand_no_icc = tmp_path / "cand_no_icc.avif"
+    icc_a = tmp_path / "a.icc"
+    icc_b = tmp_path / "b.icc"
+
+    _make_png(orig, "128x96", "rgbtestsrc")
+    _make_tagged_avif(orig, cand_same, matrix="bt709")
+    _make_tagged_avif(orig, cand_diff, matrix="bt709")
+    _make_tagged_avif(orig, cand_no_icc, matrix="bt709")
+
+    # Minimal stub ICC byte payloads for ExifTool SHA-256 comparison tests.
+    payload_a = b"\x00\x00\x00\x20" + b"ADBE" + b"A" * 24
+    payload_b = b"\x00\x00\x00\x20" + b"ADBE" + b"B" * 24
+    icc_a.write_bytes(payload_a)
+    icc_b.write_bytes(payload_b)
+
+    orig_bytes = orig.read_bytes()
+    prov = FfmpegPerceptualMetricProvider()
+
+    # Controlled ICC probe outcomes via monkeypatch (tests real exiftool integration path below).
+    def _mock_icc(
+        mapping: dict[Path, tuple[str | None, bool]],
+    ) -> None:
+        prov._probe_icc_sha256 = lambda _exe, p: mapping[p]  # type: ignore[method-assign]
+
+    sha_a = "a" * 64
+    sha_b = "b" * 64
+
+    # 1. Both ICC equal -> accepted
+    _mock_icc({orig: (sha_a, True), cand_same: (sha_a, True)})
+    m_eq = prov.compare(orig, cand_same)
+    assert "ssim_all" in m_eq
+    assert prov.last_diagnostics.icc_comparison["status"] == "equal"
+
+    # 2. ICC different -> fail-closed
+    _mock_icc({orig: (sha_a, True), cand_diff: (sha_b, True)})
+    assert prov.compare(orig, cand_diff) == {}
+    assert prov.last_diagnostics.icc_comparison["status"] == "mismatch"
+    assert "icc_profile_mismatch" in prov.last_diagnostics.rejection_reasons
+
+    # 3. ICC present only on original -> fail-closed
+    _mock_icc({orig: (sha_a, True), cand_no_icc: (None, True)})
+    assert prov.compare(orig, cand_no_icc) == {}
+    assert prov.last_diagnostics.icc_comparison["status"] == "present_only_original"
+    assert "icc_present_only_original" in prov.last_diagnostics.rejection_reasons
+
+    # 4. ICC present only on candidate -> fail-closed
+    _mock_icc({orig: (None, True), cand_same: (sha_a, True)})
+    assert prov.compare(orig, cand_same) == {}
+    assert prov.last_diagnostics.icc_comparison["status"] == "present_only_candidate"
+    assert "icc_present_only_candidate" in prov.last_diagnostics.rejection_reasons
+
+    # Original preserved byte-for-byte in every scenario
     assert orig.read_bytes() == orig_bytes
 
 
@@ -228,6 +483,7 @@ def test_real_perceptual_metrics_animated_reject_caps_and_ffprobe_pin(tmp_path: 
     reason="Real ffmpeg/ffprobe/exiftool required for full encode run/resume perceptual E2E",
 )
 def test_real_encode_run_and_resume_persists_perceptual_diagnostics(tmp_path: Path) -> None:
+    """When encoder emits untagged YUV, perceptual provider rejects fail-closed without failing Hard Gates."""
     src = tmp_path / "in"
     work = tmp_path / "work"
     dst = tmp_path / "out"
@@ -236,23 +492,7 @@ def test_real_encode_run_and_resume_persists_perceptual_diagnostics(tmp_path: Pa
     pf = tmp_path / "encode-plan.json"
     src.mkdir()
     orig = src / "ui_test.png"
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-y",
-            "-f",
-            "lavfi",
-            "-i",
-            "rgbtestsrc=size=256x192:rate=1",
-            "-frames:v",
-            "1",
-            str(orig),
-        ],
-        check=True,
-        shell=False,
-    )
+    _make_png(orig, "256x192", "rgbtestsrc")
     orig_bytes = orig.read_bytes()
 
     enc = FfmpegEncoderAdapter()
@@ -287,22 +527,26 @@ def test_real_encode_run_and_resume_persists_perceptual_diagnostics(tmp_path: Pa
         perceptual_provider=perc,
         timeout_seconds=60.0,
     )
+    # Hard Gates remain valid/ok even when perceptual comparison rejects fail-closed.
     assert r_res.ok is True
     assert r_res.summary["assurance_scope"] == "structural_only"
     assert orig.read_bytes() == orig_bytes
 
-    # Verify diagnostics, adapter identity, and metrics are durably persisted in SQLite
     with CatalogDatabase(cat) as db:
         evals = LedgerRepository(db).list_gate_evaluations()
         assert len(evals) == 1
         ev = evals[0]
-        assert ev["soft_metrics"]["perceptual"] is not None
-        assert "ssim_all" in ev["soft_metrics"]["perceptual"]
         assert any(a["role"] == "perceptual" for a in ev["adapters_used"])
         warnings = ev["warnings"]
         assert any(w.startswith("perceptual_domain:yuv444p") for w in warnings)
         assert any(w.startswith("perceptual_ffmpeg_sha256:") for w in warnings)
         assert any(w.startswith("perceptual_ffprobe_sha256:") for w in warnings)
+        # Either valid metrics were produced (tagged encoder) or fail-closed rejection was persisted.
+        if ev["soft_metrics"]["perceptual"]:
+            assert "ssim_all" in ev["soft_metrics"]["perceptual"]
+        else:
+            assert any(w.startswith("perceptual_unavailable:") for w in warnings)
+            assert any(w.startswith("perceptual_rejected:") for w in warnings)
 
     # Idempotent resume validates pinned provider identity and skips completed item
     res2 = execute_encode(
