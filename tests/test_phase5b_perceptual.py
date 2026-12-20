@@ -18,9 +18,15 @@ from image_encoder.adapters.ffmpeg_perceptual import (
     build_filter_graph,
 )
 from image_encoder.application.encode import execute_encode, plan_encode
-from image_encoder.application.quality_gate import evaluate_from_cli_request
+from image_encoder.application.quality_gate import (
+    evaluate as evaluate_gate,
+)
+from image_encoder.application.quality_gate import (
+    evaluate_from_cli_request,
+)
 from image_encoder.core.identity import compute_file_hashes, generate_uuidv7
 from image_encoder.core.models import AssetComponentRecord, AssetRecord, BlobRecord
+from image_encoder.core.quality_gate.contracts import QualityGateRequest
 from image_encoder.core.quality_gate.providers.composite import CompositeMediaInspector
 from image_encoder.core.quality_gate.providers.decoder import FFmpegDecodeInspector
 from image_encoder.core.quality_gate.providers.exiftool import ExifToolInspector
@@ -441,7 +447,8 @@ def test_icc_profile_equal_mismatch_and_one_side_absent(tmp_path: Path) -> None:
     orig_bytes = orig.read_bytes()
     prov = FfmpegPerceptualMetricProvider()
 
-    # Controlled ICC probe outcomes via monkeypatch (tests real exiftool integration path below).
+    # Simulated ICC probe outcomes (mocks _probe_icc_sha256; does NOT exercise binary extraction).
+    # Real ExifTool binary extraction is tested in test_real_exiftool_icc_extraction_roundtrip.
     def _mock_icc(
         mapping: dict[Path, tuple[str | None, bool]],
     ) -> None:
@@ -476,6 +483,137 @@ def test_icc_profile_equal_mismatch_and_one_side_absent(tmp_path: Path) -> None:
 
     # Original preserved byte-for-byte in every scenario
     assert orig.read_bytes() == orig_bytes
+
+
+@pytest.mark.skipif(
+    not shutil.which("ffmpeg") or not shutil.which("ffprobe"),
+    reason="Real ffmpeg and ffprobe required for missing-ExifTool fail-closed test",
+)
+def test_missing_exiftool_rejects_perceptual_fail_closed_and_persists_warnings(tmp_path: Path) -> None:
+    """Missing ExifTool must reject perceptual comparison fail-closed without failing Hard Gates."""
+    orig = tmp_path / "orig.png"
+    cand = tmp_path / "cand.avif"
+    _make_png(orig, "128x96", "rgbtestsrc")
+    _make_tagged_avif(orig, cand, matrix="bt709")
+    orig_bytes = orig.read_bytes()
+
+    prov = FfmpegPerceptualMetricProvider()
+    prov._resolve_exiftool = lambda: None  # type: ignore[method-assign]
+    assert prov.compare(orig, cand) == {}
+    diag = prov.last_diagnostics
+    assert diag.icc_comparison["status"] == "unavailable_exiftool"
+    assert "icc_check_unavailable_exiftool" in diag.rejection_reasons
+    assert "icc_check_unavailable_exiftool" in diag.warnings
+    assert diag.unavailable_metrics == ["ssim", "psnr", "xpsnr"]
+    assert orig.read_bytes() == orig_bytes
+
+    # Verify warnings are persisted in GateEvaluationRecord.warnings while Hard Gates remain unaffected.
+    if shutil.which("exiftool"):
+        cat = tmp_path / "cat.db"
+        jdir = tmp_path / "journal"
+        aid, oh, ch = _seed_pair(cat, orig, cand)
+        insp = CompositeMediaInspector([ExifToolInspector(), FFprobeInspector(), FFmpegDecodeInspector()])
+        res = evaluate_gate(
+            catalog_path=cat,
+            journal_dir=jdir,
+            request=QualityGateRequest(
+                asset_id=aid,
+                original_blob_sha256=oh,
+                candidate_blob_sha256=ch,
+                profile_id="sdr_default",
+                profile_version="1.0",
+                original_bytes=orig.stat().st_size,
+                candidate_bytes=cand.stat().st_size,
+                original_path=orig,
+                candidate_path=cand,
+            ),
+            inspector=insp,
+            perceptual_provider=prov,
+        )
+        assert res.ok is True
+        # Hard Gates remain independent of perceptual/ExifTool unavailability.
+        assert res.summary["integrity_verdict"] != "rejected" or all(
+            "perceptual" not in str(g.get("reason_code") or "")
+            and "unavailable_exiftool" not in str(g.get("reason_code") or "")
+            for g in res.data.get("hard_gates", [])
+        )
+        assert "perceptual_icc:unavailable_exiftool" in res.warnings
+        assert "perceptual_rejected:icc_check_unavailable_exiftool" in res.warnings
+        assert "perceptual_unavailable:ssim,psnr,xpsnr" in res.warnings
+        with CatalogDatabase(cat) as db:
+            evals = LedgerRepository(db).list_gate_evaluations()
+            assert len(evals) == 1
+            ev_warnings = evals[0]["warnings"]
+            assert "perceptual_icc:unavailable_exiftool" in ev_warnings
+            assert "perceptual_rejected:icc_check_unavailable_exiftool" in ev_warnings
+            assert "perceptual_unavailable:ssim,psnr,xpsnr" in ev_warnings
+            assert evals[0]["soft_metrics"]["perceptual"] == {}
+
+
+_ICC_A98 = Path("/usr/share/color/icc/ghostscript/a98.icc")
+_ICC_ESRGB = Path("/usr/share/color/icc/ghostscript/esrgb.icc")
+
+
+@pytest.mark.skipif(
+    not shutil.which("ffmpeg")
+    or not shutil.which("ffprobe")
+    or not shutil.which("exiftool")
+    or not _ICC_A98.is_file()
+    or not _ICC_ESRGB.is_file(),
+    reason="Real ffmpeg/ffprobe/exiftool and system ICC profiles required",
+)
+def test_real_exiftool_icc_extraction_roundtrip(tmp_path: Path) -> None:
+    """Validate real binary ICC extraction via exiftool -ICC_Profile -b without mocks."""
+    import hashlib
+
+    orig_a = tmp_path / "orig_a98.png"
+    same_a = tmp_path / "same_a98.png"
+    diff_b = tmp_path / "diff_esrgb.png"
+    no_icc = tmp_path / "no_icc.png"
+    for p in (orig_a, same_a, diff_b, no_icc):
+        _make_png(p, "96x64", "rgbtestsrc")
+
+    for target, icc in ((orig_a, _ICC_A98), (same_a, _ICC_A98), (diff_b, _ICC_ESRGB)):
+        subprocess.run(
+            ["exiftool", "-q", "-overwrite_original", f"-ICC_Profile<={icc}", str(target)],
+            check=True,
+            shell=False,
+        )
+
+    sha_a = hashlib.sha256(_ICC_A98.read_bytes()).hexdigest()
+    sha_b = hashlib.sha256(_ICC_ESRGB.read_bytes()).hexdigest()
+    orig_a_bytes = orig_a.read_bytes()
+
+    prov = FfmpegPerceptualMetricProvider()
+
+    # Equal embedded ICC -> succeeds with real SHA-256 hashes
+    m_eq = prov.compare(orig_a, same_a)
+    assert "ssim_all" in m_eq
+    assert prov.last_diagnostics.icc_comparison == {
+        "status": "equal",
+        "original_sha256": sha_a,
+        "candidate_sha256": sha_a,
+    }
+
+    # Different embedded ICC -> rejected fail-closed
+    assert prov.compare(orig_a, diff_b) == {}
+    assert prov.last_diagnostics.icc_comparison == {
+        "status": "mismatch",
+        "original_sha256": sha_a,
+        "candidate_sha256": sha_b,
+    }
+    assert "icc_profile_mismatch" in prov.last_diagnostics.rejection_reasons
+
+    # Present only on original -> rejected fail-closed
+    assert prov.compare(orig_a, no_icc) == {}
+    assert prov.last_diagnostics.icc_comparison == {
+        "status": "present_only_original",
+        "original_sha256": sha_a,
+        "candidate_sha256": None,
+    }
+    assert "icc_present_only_original" in prov.last_diagnostics.rejection_reasons
+
+    assert orig_a.read_bytes() == orig_a_bytes
 
 
 @pytest.mark.skipif(

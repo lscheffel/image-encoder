@@ -539,8 +539,10 @@ class FfmpegPerceptualMetricProvider:
                 "original_sha256": None,
                 "candidate_sha256": None,
             }
-            diag.warnings.append("icc_check_unavailable_exiftool")
-            return True
+            reason = "icc_check_unavailable_exiftool"
+            diag.rejection_reasons.append(reason)
+            diag.warnings.append(reason)
+            return False
 
         orig_icc, orig_ok = self._probe_icc_sha256(exif_exe, original_path)
         cand_icc, cand_ok = self._probe_icc_sha256(exif_exe, candidate_path)
