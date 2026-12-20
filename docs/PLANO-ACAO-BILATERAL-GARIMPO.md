@@ -113,7 +113,15 @@ evidence_basis:
 - [x] **4B.6 — Integração CLI operacional (`--inspect`, `--stay-open`):** `doctor` expõe `inspection_providers`; `gate evaluate --inspect [--stay-open]` conectado ponta a ponta (`50/50` no Windows NTFS `3.12`/`3.14` com binários reais; `48 passed, 2 skipped` no WSL2; `exiftool 5x`: `one_shot=3.322s` vs `stay_open_with_restart=1.578s`).
 - [x] **4C (Spec) — `ADR-009` (Quadra SOTA, `ACCEPTED`):** [ADR-009.md](./adr/ADR-009.md), [ADR-009-BP.md](./adr/ADR-009-BP.md), [ADR-009-TODO.md](./adr/ADR-009-TODO.md), [ADR-009-PI.md](./adr/ADR-009-PI.md) (contrato `handoff.json` `1.0` + Dual Deployment Modelo B, `DCI = 6`, zero deps runtime).
 - [x] **4C (Impl) — Ciclo bilateral integrado `image-rotation ↔ image-encoder` (`ADR-009`) — `COMPLETE`:** `UI (App.tsx → InspectorContent → ImageEncoderPanel) → API autenticada (/status, /handoff, /reconcile, /cancel) → FileExecutionCoordinator → ImageEncoderHostAdapter (allowlist env + Popen tree-kill) → CLI JSON`. E2E bilateral real aprovado em **WSL2 (`13/13`)** e **Windows nativo `3.12.10` NTFS (`13/13`, incluindo `CREATE_NEW_PROCESS_GROUP`/`taskkill /T /F`)**, `ruff` + `mypy` + `tsc --noEmit` limpos; `image-encoder` standalone validado em WSL2 (`54/56`) e Windows NTFS (`55/56` em `3.12` e `3.14`).
-- [ ] **4D — API local (`ADR-010`) & Web UI enxuta:** reutilizando integralmente `image_encoder.application`.
+- [ ] **4D — API local (`ADR-010`):** **postergada** (modelo B CLI JSON atende à integração atual sem gargalo comprovado).
+
+### Fase 5A — Motor de Conversão em Lote Declarativo & No-Worse-Off (`COMPLETE — APROVADA`)
+
+- [x] **`ADR-010` (Revisão 4, `ACCEPTED`):** [ADR-010.md](./adr/ADR-010.md) (`assurance_scope="structural_only"`, opt-in explícito `uncalibrated_perceptual_opt_in`).
+- [x] **Core (`core/encoder/`):** contratos puros, perfis (`sdr_default`, `screenshot_ui`, `hdr_strict` fail-closed), `plan_fingerprint_sha256` (`jcs-subset-v1`), validação de nomes Windows, colisões NFC/`casefold()`/`asset_id`, journal encadeado (`encode-journal-<seq>.jsonl`) com quarentena de cauda truncada e lock atômico `O_EXCL`.
+- [x] **Adaptadores (`adapters/`):** `FfmpegEncoderAdapter` (`libaom-av1`), `ExifToolMetadataApplier` e `process_utils.py` (`shell=False`, allowlist env, `executable_sha256`, timeout + `killpg`/`taskkill /T /F`).
+- [x] **Application & CLI (`application/encode.py`, `encode {plan, run, resume}`):** pipeline completo, `promotion_intent` não cancelável, promoção intra/inter-volume, `copied_original` sem duplicação de `Blob`/`Derivation` (registrando `relative_path` real de `final_path`), reconciliação e Ledger idempotente.
+- [x] **Validação final:** WSL2 `3.12.13` / `3.14.6` (**`64 passed`, zero skips**, `ffmpeg 7.1.6`, `ffprobe 7.1.6`, `exiftool 13.25`), Windows NTFS `3.12` / `3.14` (**`63 passed, 1 skip` de symlink**, binários reais), round-trip multi-formato (`JPEG`/`PNG`/`TIFF`/`BMP` → AVIF + `existing.avif` → `copied_original`), `ledger verify/export/rebuild` e `catalog status` aprovados, originais intactos byte a byte, `ruff` e `mypy --strict` limpos (`51` arquivos).
 
 ---
 

@@ -24,6 +24,7 @@ from image_encoder.application.dedup import (
     run_dedup_perceptual,
 )
 from image_encoder.application.doctor import run_doctor
+from image_encoder.application.encode import execute_encode, plan_encode
 from image_encoder.application.handoff import (
     cancel_handoff,
     create_handoff,
@@ -257,6 +258,29 @@ def build_parser() -> _StructuredArgumentParser:
     p_hx.add_argument("--reason", default=None)
     _add_common_flags(p_hx)
 
+    # encode (ADR-010)
+    p_enc = sub.add_parser("encode", help="Declarative batch encoding and No-Worse-Off (ADR-010).")
+    enc_sub = p_enc.add_subparsers(dest="action", required=True)
+
+    p_ep = enc_sub.add_parser("plan", help="Create deterministic immutable encode-plan.json.")
+    p_ep.add_argument("--source-root", type=Path, required=True)
+    p_ep.add_argument("--dest-root", type=Path, required=True)
+    p_ep.add_argument("--plan-path", type=Path, required=True)
+    p_ep.add_argument("--profile", default="sdr_default")
+    p_ep.add_argument("--allow-uncalibrated-perceptual", action="store_true")
+    _add_common_flags(p_ep)
+
+    for enc_act in ("run", "resume"):
+        p_er = enc_sub.add_parser(enc_act, help=f"Execute encode.{enc_act} on a validated plan.")
+        p_er.add_argument("--plan-path", type=Path, required=True)
+        p_er.add_argument("--source-root", type=Path, required=True)
+        p_er.add_argument("--work-root", type=Path, required=True)
+        p_er.add_argument("--dest-root", type=Path, required=True)
+        p_er.add_argument("--catalog", type=Path, required=True)
+        p_er.add_argument("--journal-dir", type=Path, required=True)
+        p_er.add_argument("--timeout", type=float, default=120.0)
+        _add_common_flags(p_er)
+
     return parser
 
 
@@ -410,6 +434,28 @@ def _dispatch(args: argparse.Namespace) -> CommandResult:
                 handoff_root=args.handoff_root,
                 request_id=args.request_id,
                 reason=args.reason,
+            )
+
+    if group == "encode":
+        if action == "plan":
+            return plan_encode(
+                source_root=args.source_root,
+                dest_root=args.dest_root,
+                plan_path=args.plan_path,
+                profile_id=args.profile,
+                uncalibrated_perceptual_opt_in=bool(args.allow_uncalibrated_perceptual),
+                dry_run=bool(args.dry_run),
+            )
+        if action in ("run", "resume"):
+            return execute_encode(
+                plan_path=args.plan_path,
+                source_root=args.source_root,
+                work_root=args.work_root,
+                dest_root=args.dest_root,
+                catalog_path=args.catalog,
+                journal_dir=args.journal_dir,
+                timeout_seconds=float(args.timeout),
+                is_resume=(action == "resume"),
             )
 
     return error_result(

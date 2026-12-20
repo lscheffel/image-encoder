@@ -75,6 +75,23 @@ out/
 .coldstorage/
 .chroma/
 
+# Local Runtime Media, Handoffs, Manifests & Archive Shards
+*.partial
+*.partial.*
+archive-*.zip
+shards/*.zip
+*.zip.partial
+*.zip.partial.*
+vault-manifest.jsonl
+archive-manifest.jsonl
+evaluations-*.jsonl
+handoffs/
+.conversao-em-andamento.lock
+.exif-aplicado.txt
+falhas.csv
+inventario.csv
+resumo-inventario.txt
+
 # Environment Variables & Secrets (Blindagem Total)
 .env
 .env.*

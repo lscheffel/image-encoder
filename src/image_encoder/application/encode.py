@@ -1,0 +1,968 @@
+"""Application Services for declarative batch encoding and No-Worse-Off (ADR-010)."""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import asdict, replace
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from image_encoder.adapters.exiftool_applier import ExifToolMetadataApplier
+from image_encoder.adapters.ffmpeg_encoder import FfmpegEncoderAdapter
+from image_encoder.application.contracts import CommandResult, ExitCode, error_result
+from image_encoder.application.quality_gate import evaluate as qg_evaluate
+from image_encoder.core.archiver import UnsupportedAtomicPromoteError
+from image_encoder.core.encoder.contracts import (
+    BUILTIN_ENCODE_PROFILES,
+    CANONICAL_VERSION,
+    PLAN_SCHEMA_VERSION,
+    EncodeError,
+    EncodeIntegrityError,
+    EncodeLockError,
+    EncodePlan,
+    EncodePlanItem,
+    EncodeProfile,
+    EncoderAdapter,
+    EncodeSecurityError,
+    MetadataApplier,
+    MetadataPolicy,
+    PromotionIntent,
+    PromotionMode,
+    ToolIdentity,
+    evaluate_no_worse_off,
+    normalize_rel_path,
+    read_plan,
+    resolve_collisions,
+    validate_safe_rel_path,
+    write_plan_atomic,
+)
+from image_encoder.core.encoder.journal import EncodeJournal
+from image_encoder.core.encoder.lock import EncodeDestinationLock
+from image_encoder.core.identity import compute_file_hashes, compute_full_sha256, generate_uuidv7
+from image_encoder.core.models import (
+    AssetComponentRecord,
+    AssetRecord,
+    BlobRecord,
+    DerivationRecord,
+    LocationRecord,
+)
+from image_encoder.core.quality_gate.contracts import MediaInspector, QualityGateRequest
+from image_encoder.core.quality_gate.profiles import get_profile as get_gate_profile
+from image_encoder.core.transfer import copy_defensively
+from image_encoder.core.volume import resolve_volume_identity
+from image_encoder.persistence.database import CatalogDatabase
+from image_encoder.persistence.repositories import LedgerRepository
+
+ELIGIBLE_ENCODE_EXTS: frozenset[str] = frozenset({".jpg", ".jpeg", ".png", ".tif", ".tiff", ".bmp"})
+PROTECTED_COPY_EXTS: frozenset[str] = frozenset(
+    {".avif", ".webp", ".heic", ".heif", ".gif", ".apng"}
+)
+
+
+def _utc_now() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def _fsync_parent_dir(path: Path) -> None:
+    """Persist directory entry on POSIX; no-op on Windows (stdlib limitation documented)."""
+    if os.name == "nt":
+        return
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0)
+    try:
+        dir_fd = os.open(str(path.parent), flags)
+    except OSError:
+        return
+    try:
+        os.fsync(dir_fd)
+    finally:
+        os.close(dir_fd)
+
+
+def _promote_atomic_no_overwrite(staged: Path, dest: Path) -> None:
+    """Atomic no-overwrite promotion inside the destination volume."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    if hasattr(os, "link"):
+        try:
+            os.link(str(staged), str(dest))
+        except FileExistsError:
+            raise
+        except OSError:
+            if os.name != "nt":
+                raise UnsupportedAtomicPromoteError(
+                    f"Atomic no-overwrite promote unavailable for {dest}."
+                ) from None
+            os.rename(str(staged), str(dest))
+            return
+        else:
+            _fsync_parent_dir(dest)
+            staged.unlink(missing_ok=True)
+            return
+    if os.name == "nt":
+        os.rename(str(staged), str(dest))
+        return
+    raise UnsupportedAtomicPromoteError(f"Atomic no-overwrite promote unavailable for {dest}.")
+
+
+def _build_args_template(adapter: EncoderAdapter, profile: EncodeProfile) -> tuple[str, ...]:
+    builder = getattr(adapter, "build_args_template", None)
+    if callable(builder):
+        return tuple(str(x) for x in builder(profile))
+    return (profile.output_format, profile.pix_fmt, str(profile.crf), str(profile.cpu_used))
+
+
+def _default_encoder_adapter(executable: str | Path | None = None) -> FfmpegEncoderAdapter:
+    return FfmpegEncoderAdapter(executable=executable)
+
+
+def _default_metadata_applier(executable: str | Path | None = None) -> ExifToolMetadataApplier:
+    return ExifToolMetadataApplier(executable=executable)
+
+
+def _verify_tool_match(label: str, expected: ToolIdentity | None, actual: ToolIdentity | None) -> None:
+    if expected is None:
+        return
+    if actual is None:
+        raise EncodeIntegrityError(f"Required tool {label!r} ({expected.binary_name}) not found.")
+    if actual.version != expected.version:
+        raise EncodeIntegrityError(
+            f"Tool version mismatch for {label!r}: plan={expected.version!r}, "
+            f"runtime={actual.version!r}. Silent fallback prohibited."
+        )
+    if expected.executable_sha256 and actual.executable_sha256 != expected.executable_sha256:
+        raise EncodeIntegrityError(
+            f"Executable SHA-256 mismatch for {label!r}: binary changed since plan creation."
+        )
+
+
+def plan_encode(
+    *,
+    source_root: Path,
+    dest_root: Path,
+    plan_path: Path,
+    profile_id: str = "sdr_default",
+    uncalibrated_perceptual_opt_in: bool = False,
+    encoder_adapter: EncoderAdapter | None = None,
+    metadata_applier: MetadataApplier | None = None,
+    metadata_policy: MetadataPolicy | None = None,
+    dry_run: bool = False,
+) -> CommandResult:
+    """Create a deterministic, immutable ``encode-plan.json`` (or stdout-only on ``dry_run``)."""
+    profile = BUILTIN_ENCODE_PROFILES.get(profile_id)
+    if profile is None:
+        return error_result(
+            "encode.plan",
+            exit_code=ExitCode.INVALID_USAGE,
+            code="unknown_profile",
+            message=f"Unknown encode profile: {profile_id!r}.",
+            dry_run=dry_run,
+        )
+    if not profile.operational:
+        return error_result(
+            "encode.plan",
+            exit_code=ExitCode.INVALID_USAGE,
+            code="profile_not_operational",
+            message=f"Profile {profile_id!r} is fail-closed and not operational in v1.",
+            dry_run=dry_run,
+        )
+    if not source_root.is_dir():
+        return error_result(
+            "encode.plan",
+            exit_code=ExitCode.ENVIRONMENT_ERROR,
+            code="source_root_not_found",
+            message=f"Source root does not exist: {source_root}",
+            dry_run=dry_run,
+        )
+    src_resolved = source_root.resolve()
+    dst_resolved = dest_root.resolve()
+    if dst_resolved == src_resolved or src_resolved in dst_resolved.parents:
+        return error_result(
+            "encode.plan",
+            exit_code=ExitCode.INVALID_USAGE,
+            code="dest_inside_source",
+            message="Destination root cannot be equal to or inside source root.",
+            dry_run=dry_run,
+        )
+
+    enc = encoder_adapter or _default_encoder_adapter()
+    meta_app = metadata_applier or _default_metadata_applier()
+    meta_pol = metadata_policy or MetadataPolicy()
+
+    enc_id = enc.detect()
+    if enc_id is None:
+        return error_result(
+            "encode.plan",
+            exit_code=ExitCode.ENVIRONMENT_ERROR,
+            code="encoder_not_found",
+            message="No operational encoder binary found.",
+            dry_run=dry_run,
+        )
+    meta_id = meta_app.detect()
+    gate_profile = get_gate_profile(profile.gate_profile_id, profile.gate_profile_version)
+    src_vol = resolve_volume_identity(src_resolved)
+    dst_vol = resolve_volume_identity(dst_resolved) if dst_resolved.exists() else src_vol
+
+    raw_files = sorted(p for p in src_resolved.rglob("*") if p.is_file())
+    collision_inputs: list[tuple[str, str, str, str]] = []
+    meta_by_key: dict[str, tuple[str, str, str, str, str | None]] = {}
+    for fpath in raw_files:
+        ext = fpath.suffix.lower()
+        if ext not in ELIGIBLE_ENCODE_EXTS and ext not in PROTECTED_COPY_EXTS:
+            continue
+        rel = normalize_rel_path(str(fpath.relative_to(src_resolved)))
+        try:
+            safe_rel = validate_safe_rel_path(rel)
+        except EncodeSecurityError as exc:
+            return error_result(
+                "encode.plan",
+                exit_code=ExitCode.INTEGRITY_ERROR,
+                code="unsafe_path",
+                message=str(exc),
+                dry_run=dry_run,
+            )
+        fsha = compute_full_sha256(fpath)
+        asset_id = generate_uuidv7()
+        if ext in ELIGIBLE_ENCODE_EXTS:
+            desired_target = str(Path(safe_rel).with_suffix(f".{profile.output_format}")).replace("\\", "/")
+            action = "encode"
+            skip_reason: str | None = None
+        else:
+            desired_target = safe_rel
+            action = "copy_original"
+            skip_reason = "protected_or_already_compressed"
+        collision_inputs.append((safe_rel, asset_id, fsha, desired_target))
+        meta_by_key[f"{asset_id}|{fsha}"] = (safe_rel, asset_id, fsha, action, skip_reason)
+
+    resolved_targets = resolve_collisions(collision_inputs)
+    items: list[EncodePlanItem] = []
+    for k, target_rel in resolved_targets.items():
+        safe_rel, asset_id, fsha, action, skip_reason = meta_by_key[k]
+        items.append(
+            EncodePlanItem(
+                item_key=f"{normalize_rel_path(safe_rel).casefold()}|{fsha}",
+                asset_id=asset_id,
+                source_blob_sha256=fsha,
+                source_rel_path=safe_rel,
+                target_rel_path=target_rel,
+                intended_action=action,  # type: ignore[arg-type]
+                skip_reason=skip_reason,
+            )
+        )
+
+    plan = EncodePlan(
+        plan_schema_version=PLAN_SCHEMA_VERSION,
+        canonical_version=CANONICAL_VERSION,
+        plan_id=generate_uuidv7(),
+        created_at=_utc_now(),
+        source_root_volume_id=src_vol.volume_id,
+        dest_root_volume_id=dst_vol.volume_id,
+        encode_profile_id=profile.profile_id,
+        encode_profile_version=profile.profile_version,
+        encode_profile_fingerprint_sha256=profile.fingerprint(),
+        gate_profile_id=gate_profile.profile_id,
+        gate_profile_version=gate_profile.profile_version,
+        gate_profile_fingerprint_sha256=gate_profile.fingerprint_sha256(),
+        uncalibrated_perceptual_opt_in=uncalibrated_perceptual_opt_in,
+        encoder=enc_id,
+        metadata_tool=meta_id,
+        gate_providers=(),
+        effective_args_template=_build_args_template(enc, profile),
+        metadata_policy=meta_pol,
+        collision_policy="suffix_ext_nfc_casefold",
+        items=tuple(items),
+    )
+    fp = plan.compute_fingerprint()
+    plan = replace(plan, plan_fingerprint_sha256=fp)
+
+    if not dry_run:
+        write_plan_atomic(plan_path, plan)
+
+    return CommandResult(
+        command="encode.plan",
+        ok=True,
+        exit_code=ExitCode.OK,
+        dry_run=dry_run,
+        summary={
+            "plan_id": plan.plan_id,
+            "plan_fingerprint_sha256": fp,
+            "items_total": len(plan.items),
+            "encode_items": sum(1 for it in plan.items if it.intended_action == "encode"),
+            "copy_items": sum(1 for it in plan.items if it.intended_action == "copy_original"),
+            "uncalibrated_perceptual_opt_in": uncalibrated_perceptual_opt_in,
+            "assurance_scope": "structural_only",
+        },
+        data=plan.to_dict(),
+    )
+
+
+def _record_ledger_outcome(
+    *,
+    catalog_path: Path,
+    item: EncodePlanItem,
+    final_path: Path,
+    dest_root: Path,
+    final_sha: str,
+    final_size: int,
+    dest_volume_id: str,
+    outcome: str,
+    plan: EncodePlan,
+    gate_evaluation_id: str | None,
+) -> None:
+    now = _utc_now()
+    with CatalogDatabase(catalog_path) as db:
+        repo = LedgerRepository(db)
+        src_blob = repo.get_blob(item.source_blob_sha256)
+        if src_blob is None:
+            repo.upsert_blob(
+                BlobRecord(
+                    content_sha256=item.source_blob_sha256,
+                    size_bytes=final_size if outcome == "copied_original" else 0,
+                    partial_sha256=item.source_blob_sha256[:16],
+                    format=Path(item.source_rel_path).suffix.lstrip(".").lower() or "bin",
+                    created_at=now,
+                )
+            )
+        if repo.get_asset(item.asset_id) is None:
+            repo.upsert_asset(
+                AssetRecord(
+                    asset_id=item.asset_id,
+                    kind="still",
+                    created_at=now,
+                    updated_at=now,
+                )
+            )
+            repo.add_asset_component(
+                AssetComponentRecord(
+                    asset_id=item.asset_id,
+                    content_sha256=item.source_blob_sha256,
+                    role="primary",
+                )
+            )
+
+        if outcome == "optimized":
+            hashes = compute_file_hashes(final_path)
+            repo.upsert_blob(
+                BlobRecord(
+                    content_sha256=final_sha,
+                    size_bytes=final_size,
+                    partial_sha256=hashes.partial_sha256,
+                    format=final_path.suffix.lstrip(".").lower() or "avif",
+                    created_at=now,
+                )
+            )
+            deriv_id = generate_uuidv7()
+            existing_derivs = repo.list_derivations_for_asset(item.asset_id)
+            if not any(
+                d.parent_blob_sha256 == item.source_blob_sha256 and d.child_blob_sha256 == final_sha
+                for d in existing_derivs
+            ):
+                repo.add_derivation(
+                    DerivationRecord(
+                        derivation_id=deriv_id,
+                        asset_id=item.asset_id,
+                        parent_blob_sha256=item.source_blob_sha256,
+                        child_blob_sha256=final_sha,
+                        kind="optimized",
+                        tool=plan.encoder.tool_id,
+                        tool_version=plan.encoder.version,
+                        recipe_json=json.dumps(
+                            {
+                                "profile_id": plan.encode_profile_id,
+                                "profile_version": plan.encode_profile_version,
+                                "profile_fingerprint_sha256": plan.encode_profile_fingerprint_sha256,
+                                "gate_profile_fingerprint_sha256": plan.gate_profile_fingerprint_sha256,
+                                "uncalibrated_perceptual_opt_in": plan.uncalibrated_perceptual_opt_in,
+                                "assurance_scope": "structural_only",
+                                "gate_evaluation_id": gate_evaluation_id,
+                            },
+                            sort_keys=True,
+                        ),
+                        fallback_reason=None,
+                        gate_result_json="{}",
+                        created_at=now,
+                    )
+                )
+
+        # Both optimized and copied_original record the physical Location without artificial Derivation.
+        actual_rel = normalize_rel_path(str(final_path.relative_to(dest_root)))
+        repo.upsert_location(
+            LocationRecord(
+                content_sha256=final_sha,
+                volume_guid=dest_volume_id,
+                relative_path=actual_rel,
+                mtime_ns=final_path.stat().st_mtime_ns,
+                last_seen_at=now,
+                link_state="active",
+            )
+        )
+
+
+def execute_encode(
+    *,
+    plan_path: Path,
+    source_root: Path,
+    work_root: Path,
+    dest_root: Path,
+    catalog_path: Path,
+    journal_dir: Path,
+    encoder_adapter: EncoderAdapter | None = None,
+    metadata_applier: MetadataApplier | None = None,
+    inspector: MediaInspector | None = None,
+    timeout_seconds: float = 120.0,
+    is_resume: bool = False,
+) -> CommandResult:
+    """Execute or resume a validated ``encode-plan.json`` (ADR-010 Milestones 3–4)."""
+    cmd_name = "encode.resume" if is_resume else "encode.run"
+    try:
+        plan = read_plan(plan_path)
+    except EncodeIntegrityError as exc:
+        return error_result(
+            cmd_name,
+            exit_code=ExitCode.INTEGRITY_ERROR,
+            code="invalid_plan",
+            message=str(exc),
+        )
+
+    profile = BUILTIN_ENCODE_PROFILES.get(plan.encode_profile_id)
+    if profile is None or not profile.operational:
+        return error_result(
+            cmd_name,
+            exit_code=ExitCode.INVALID_USAGE,
+            code="profile_not_operational",
+            message=f"Profile {plan.encode_profile_id!r} is not operational.",
+        )
+
+    enc = encoder_adapter or _default_encoder_adapter()
+    meta_app = metadata_applier or _default_metadata_applier()
+    try:
+        _verify_tool_match("encoder", plan.encoder, enc.detect())
+        if plan.metadata_tool is not None:
+            _verify_tool_match("metadata_tool", plan.metadata_tool, meta_app.detect())
+    except EncodeIntegrityError as exc:
+        return error_result(
+            cmd_name,
+            exit_code=ExitCode.INTEGRITY_ERROR,
+            code="tool_mismatch",
+            message=str(exc),
+        )
+
+    dest_root.mkdir(parents=True, exist_ok=True)
+    work_root.mkdir(parents=True, exist_ok=True)
+    src_vol = resolve_volume_identity(source_root.resolve())
+    dst_vol = resolve_volume_identity(dest_root.resolve())
+    work_vol = resolve_volume_identity(work_root.resolve())
+    same_volume = work_vol.volume_id == dst_vol.volume_id
+
+    try:
+        lock = EncodeDestinationLock(dest_root, plan.plan_id)
+        with lock:
+            journal = EncodeJournal(journal_dir, plan.plan_id)
+            replay = journal.replay(quarantine_truncated_tail=True)
+
+            counts: dict[str, int] = {
+                "optimized": 0,
+                "copied_original": 0,
+                "gate_rejected": 0,
+                "review_required": 0,
+                "failed": 0,
+                "skipped_completed": 0,
+                "source_changed": 0,
+            }
+            item_reports: list[dict[str, Any]] = []
+
+            for item in plan.items:
+                prior = replay.items.get(item.item_key)
+                dest_path = dest_root / item.target_rel_path
+                src_path = source_root / item.source_rel_path
+
+                # Reconcile completed item against physical filesystem (never trust stale ledger).
+                if prior and prior.state == "completed" and prior.outcome in ("optimized", "copied_original"):
+                    if dest_path.is_file():
+                        counts["skipped_completed"] += 1
+                        continue
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="reconcile_missing_dest",
+                        state="interrupted",
+                        created_at=_utc_now(),
+                        payload={"missing_path": str(dest_path)},
+                    )
+                    prior.state = "interrupted"
+
+                if prior and prior.state == "completed":
+                    counts["skipped_completed"] += 1
+                    continue
+
+                # Reconcile durable promotion_intent before re-encoding anything.
+                if prior and prior.promotion_intent and not prior.promotion_confirmed:
+                    intent = prior.promotion_intent
+                    expected_sha = str(intent["expected_final_sha256"])
+                    if dest_path.is_file():
+                        actual_sha = compute_full_sha256(dest_path)
+                        if actual_sha == expected_sha:
+                            journal.append(
+                                event_id=generate_uuidv7(),
+                                item_key=item.item_key,
+                                event_type="promotion_confirmed",
+                                state="promoting",
+                                outcome=intent["outcome"],
+                                created_at=_utc_now(),
+                                payload={"reconciled": True, "final_sha256": actual_sha},
+                            )
+                            _record_ledger_outcome(
+                                catalog_path=catalog_path,
+                                item=item,
+                                final_path=dest_path,
+                                dest_root=dest_root,
+                                final_sha=actual_sha,
+                                final_size=dest_path.stat().st_size,
+                                dest_volume_id=dst_vol.volume_id,
+                                outcome=str(intent["outcome"]),
+                                plan=plan,
+                                gate_evaluation_id=None,
+                            )
+                            journal.append(
+                                event_id=generate_uuidv7(),
+                                item_key=item.item_key,
+                                event_type="completed",
+                                state="completed",
+                                outcome=intent["outcome"],
+                                created_at=_utc_now(),
+                            )
+                            counts[str(intent["outcome"])] += 1
+                            continue
+                        journal.append(
+                            event_id=generate_uuidv7(),
+                            item_key=item.item_key,
+                            event_type="failed",
+                            state="failed",
+                            created_at=_utc_now(),
+                            payload={"error": "destination_conflict"},
+                        )
+                        counts["failed"] += 1
+                        continue
+
+                # Verify source integrity before reading/converting.
+                if not src_path.is_file():
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="failed",
+                        state="failed",
+                        created_at=_utc_now(),
+                        payload={"error": "source_missing"},
+                    )
+                    counts["failed"] += 1
+                    continue
+
+                pre_sha = compute_full_sha256(src_path)
+                if pre_sha.lower() != item.source_blob_sha256.lower():
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="failed",
+                        state="failed",
+                        created_at=_utc_now(),
+                        payload={"error": "source_changed", "actual_sha256": pre_sha},
+                    )
+                    counts["source_changed"] += 1
+                    item_reports.append(
+                        {"item_key": item.item_key, "state": "failed", "error": "source_changed"}
+                    )
+                    continue
+
+                def _materialize_copy(
+                    _src: Path = src_path,
+                    _dest: Path = dest_path,
+                    _expected: str = pre_sha,
+                ) -> tuple[str, int]:
+                    tmp_dest = _dest.with_name(f"{_dest.name}.{generate_uuidv7()}.partial")
+                    copy_defensively(_src, tmp_dest, allow_existing_same_hash=True)
+                    post_sha = compute_full_sha256(tmp_dest)
+                    if post_sha.lower() != _expected.lower():
+                        tmp_dest.unlink(missing_ok=True)
+                        raise EncodeIntegrityError("source_changed during copy_original transfer.")
+                    _promote_atomic_no_overwrite(tmp_dest, _dest)
+                    return post_sha, _dest.stat().st_size
+
+                if item.intended_action == "copy_original":
+                    intent_obj = PromotionIntent(
+                        plan_id=plan.plan_id,
+                        item_key=item.item_key,
+                        outcome="copied_original",
+                        expected_final_sha256=pre_sha,
+                        candidate_source_path=str(src_path),
+                        final_dest_path=str(dest_path),
+                        dest_temp_path=None,
+                        source_volume_id=src_vol.volume_id,
+                        dest_volume_id=dst_vol.volume_id,
+                        promotion_mode="copy_original",
+                    )
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="promotion_intent",
+                        state="promoting",
+                        outcome="copied_original",
+                        created_at=_utc_now(),
+                        payload=asdict(intent_obj),
+                    )
+                    fsha, fsize = _materialize_copy()
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="promotion_confirmed",
+                        state="promoting",
+                        outcome="copied_original",
+                        created_at=_utc_now(),
+                        payload={"final_sha256": fsha},
+                    )
+                    _record_ledger_outcome(
+                        catalog_path=catalog_path,
+                        item=item,
+                        final_path=dest_path,
+                        dest_root=dest_root,
+                        final_sha=fsha,
+                        final_size=fsize,
+                        dest_volume_id=dst_vol.volume_id,
+                        outcome="copied_original",
+                        plan=plan,
+                        gate_evaluation_id=None,
+                    )
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="completed",
+                        state="completed",
+                        outcome="copied_original",
+                        created_at=_utc_now(),
+                        payload={
+                            "assurance_scope": "structural_only",
+                            "uncalibrated_perceptual_opt_in": plan.uncalibrated_perceptual_opt_in,
+                        },
+                    )
+                    counts["copied_original"] += 1
+                    item_reports.append(
+                        {
+                            "item_key": item.item_key,
+                            "state": "completed",
+                            "outcome": "copied_original",
+                            "assurance_scope": "structural_only",
+                            "final_sha256": fsha,
+                        }
+                    )
+                    continue
+
+                # Full encode pipeline: encode -> staging -> metadata -> inspect -> gate -> decide -> promote.
+                staged_partial = work_root / f"{generate_uuidv7()}.partial.{profile.output_format}"
+                journal.append(
+                    event_id=generate_uuidv7(),
+                    item_key=item.item_key,
+                    event_type="state",
+                    state="encoding",
+                    created_at=_utc_now(),
+                )
+                enc_res = enc.encode(
+                    source_path=src_path,
+                    dest_partial_path=staged_partial,
+                    profile=profile,
+                    timeout_seconds=timeout_seconds,
+                )
+                if enc_res.timed_out or enc_res.exit_code != 0 or enc_res.output_bytes <= 0:
+                    staged_partial.unlink(missing_ok=True)
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="failed",
+                        state="failed",
+                        created_at=_utc_now(),
+                        payload={"error": enc_res.stderr or "encode_failed", "timed_out": enc_res.timed_out},
+                    )
+                    counts["failed"] += 1
+                    continue
+
+                journal.append(
+                    event_id=generate_uuidv7(),
+                    item_key=item.item_key,
+                    event_type="state",
+                    state="staging",
+                    created_at=_utc_now(),
+                    payload={"staged_bytes": enc_res.output_bytes},
+                )
+                try:
+                    if plan.metadata_tool is not None:
+                        meta_app.apply_metadata(
+                            source_path=src_path,
+                            target_partial_path=staged_partial,
+                            policy=plan.metadata_policy,
+                            timeout_seconds=timeout_seconds,
+                        )
+                except RuntimeError as exc:
+                    staged_partial.unlink(missing_ok=True)
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="failed",
+                        state="failed",
+                        created_at=_utc_now(),
+                        payload={"error": str(exc)},
+                    )
+                    counts["failed"] += 1
+                    continue
+
+                journal.append(
+                    event_id=generate_uuidv7(),
+                    item_key=item.item_key,
+                    event_type="state",
+                    state="metadata_applied",
+                    created_at=_utc_now(),
+                )
+
+                cand_sha = compute_full_sha256(staged_partial)
+                cand_bytes = staged_partial.stat().st_size
+                orig_bytes = src_path.stat().st_size
+
+                # Ensure source blob/asset exists in Ledger before Gate evaluation.
+                with CatalogDatabase(catalog_path) as db:
+                    repo = LedgerRepository(db)
+                    if repo.get_blob(pre_sha) is None:
+                        sh = compute_file_hashes(src_path)
+                        repo.upsert_blob(
+                            BlobRecord(
+                                content_sha256=pre_sha,
+                                size_bytes=orig_bytes,
+                                partial_sha256=sh.partial_sha256,
+                                format=src_path.suffix.lstrip(".").lower() or "bin",
+                                created_at=_utc_now(),
+                            )
+                        )
+                    if repo.get_asset(item.asset_id) is None:
+                        repo.upsert_asset(
+                            AssetRecord(
+                                asset_id=item.asset_id,
+                                kind="still",
+                                created_at=_utc_now(),
+                                updated_at=_utc_now(),
+                            )
+                        )
+                        repo.add_asset_component(
+                            AssetComponentRecord(
+                                asset_id=item.asset_id,
+                                content_sha256=pre_sha,
+                                role="primary",
+                            )
+                        )
+                    if repo.get_blob(cand_sha) is None:
+                        ch = compute_file_hashes(staged_partial)
+                        repo.upsert_blob(
+                            BlobRecord(
+                                content_sha256=cand_sha,
+                                size_bytes=cand_bytes,
+                                partial_sha256=ch.partial_sha256,
+                                format=staged_partial.suffix.lstrip(".").lower() or profile.output_format,
+                                created_at=_utc_now(),
+                            )
+                        )
+
+                qg_res = qg_evaluate(
+                    catalog_path=catalog_path,
+                    journal_dir=journal_dir,
+                    request=QualityGateRequest(
+                        asset_id=item.asset_id,
+                        original_blob_sha256=pre_sha,
+                        candidate_blob_sha256=cand_sha,
+                        derivation_id=None,
+                        profile_id=plan.gate_profile_id,
+                        profile_version=plan.gate_profile_version,
+                        original_bytes=orig_bytes,
+                        candidate_bytes=cand_bytes,
+                        original_path=src_path,
+                        candidate_path=staged_partial,
+                    ),
+                    inspector=inspector,
+                )
+                integrity_verdict = str(qg_res.summary.get("integrity_verdict") or "review_required")
+                orig_validity = str(qg_res.data.get("original_validity") or "valid")
+                gate_eval_id = str(qg_res.summary.get("evaluation_id") or "") or None
+
+                decision = evaluate_no_worse_off(
+                    integrity_verdict=integrity_verdict,
+                    original_validity=orig_validity,
+                    original_bytes=orig_bytes,
+                    candidate_final_bytes=cand_bytes,
+                    profile=profile,
+                    uncalibrated_perceptual_opt_in=plan.uncalibrated_perceptual_opt_in,
+                )
+
+                # Re-verify source was not altered during encoding.
+                post_src_sha = compute_full_sha256(src_path)
+                if post_src_sha.lower() != pre_sha.lower():
+                    staged_partial.unlink(missing_ok=True)
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="failed",
+                        state="failed",
+                        created_at=_utc_now(),
+                        payload={"error": "source_changed"},
+                    )
+                    counts["source_changed"] += 1
+                    continue
+
+                if decision.outcome in ("gate_rejected", "review_required"):
+                    staged_partial.unlink(missing_ok=True)
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="completed",
+                        state="completed",
+                        outcome=decision.outcome,
+                        created_at=_utc_now(),
+                        payload={
+                            "integrity_verdict": decision.integrity_verdict,
+                            "perceptual_verdict": decision.perceptual_verdict,
+                            "efficiency_verdict": decision.efficiency_verdict,
+                            "assurance_scope": decision.assurance_scope,
+                            "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
+                            "reason_codes": list(decision.reason_codes),
+                        },
+                    )
+                    counts[decision.outcome] += 1
+                    item_reports.append(
+                        {
+                            "item_key": item.item_key,
+                            "state": "completed",
+                            "outcome": decision.outcome,
+                            "assurance_scope": decision.assurance_scope,
+                            "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
+                            "reason_codes": list(decision.reason_codes),
+                        }
+                    )
+                    continue
+
+                if decision.outcome == "copied_original":
+                    staged_partial.unlink(missing_ok=True)
+                    dest_path = dest_root / item.source_rel_path
+                    promo_mode: PromotionMode = "copy_original"
+                    expected_final_sha = pre_sha
+                else:
+                    promo_mode = "same_volume" if same_volume else "cross_volume"
+                    expected_final_sha = cand_sha
+
+                intent_obj = PromotionIntent(
+                    plan_id=plan.plan_id,
+                    item_key=item.item_key,
+                    outcome=decision.outcome,
+                    expected_final_sha256=expected_final_sha,
+                    candidate_source_path=str(src_path if promo_mode == "copy_original" else staged_partial),
+                    final_dest_path=str(dest_path),
+                    dest_temp_path=None,
+                    source_volume_id=work_vol.volume_id,
+                    dest_volume_id=dst_vol.volume_id,
+                    promotion_mode=promo_mode,
+                )
+                journal.append(
+                    event_id=generate_uuidv7(),
+                    item_key=item.item_key,
+                    event_type="promotion_intent",
+                    state="promoting",
+                    outcome=decision.outcome,
+                    created_at=_utc_now(),
+                    payload=asdict(intent_obj),
+                )
+
+                if promo_mode == "copy_original":
+                    fsha, fsize = _materialize_copy(_dest=dest_path)
+                elif promo_mode == "same_volume":
+                    _promote_atomic_no_overwrite(staged_partial, dest_path)
+                    fsha = cand_sha
+                    fsize = dest_path.stat().st_size
+                else:
+                    tmp_out = dest_path.with_name(f"{dest_path.name}.{generate_uuidv7()}.partial")
+                    copy_defensively(staged_partial, tmp_out, allow_existing_same_hash=True)
+                    if compute_full_sha256(tmp_out) != cand_sha:
+                        tmp_out.unlink(missing_ok=True)
+                        raise EncodeIntegrityError("Cross-volume transfer SHA-256 mismatch.")
+                    _promote_atomic_no_overwrite(tmp_out, dest_path)
+                    staged_partial.unlink(missing_ok=True)
+                    fsha = cand_sha
+                    fsize = dest_path.stat().st_size
+
+                journal.append(
+                    event_id=generate_uuidv7(),
+                    item_key=item.item_key,
+                    event_type="promotion_confirmed",
+                    state="promoting",
+                    outcome=decision.outcome,
+                    created_at=_utc_now(),
+                    payload={"final_sha256": fsha},
+                )
+                _record_ledger_outcome(
+                    catalog_path=catalog_path,
+                    item=item,
+                    final_path=dest_path,
+                    dest_root=dest_root,
+                    final_sha=fsha,
+                    final_size=fsize,
+                    dest_volume_id=dst_vol.volume_id,
+                    outcome=decision.outcome,
+                    plan=plan,
+                    gate_evaluation_id=gate_eval_id,
+                )
+                journal.append(
+                    event_id=generate_uuidv7(),
+                    item_key=item.item_key,
+                    event_type="completed",
+                    state="completed",
+                    outcome=decision.outcome,
+                    created_at=_utc_now(),
+                    payload={
+                        "assurance_scope": decision.assurance_scope,
+                        "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
+                        "savings_pct": decision.savings_pct,
+                        "final_sha256": fsha,
+                    },
+                )
+                counts[decision.outcome] += 1
+                item_reports.append(
+                    {
+                        "item_key": item.item_key,
+                        "state": "completed",
+                        "outcome": decision.outcome,
+                        "assurance_scope": decision.assurance_scope,
+                        "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
+                        "savings_pct": decision.savings_pct,
+                        "final_sha256": fsha,
+                    }
+                )
+
+        has_failures = counts["failed"] > 0 or counts["source_changed"] > 0
+        return CommandResult(
+            command=cmd_name,
+            ok=True,
+            exit_code=ExitCode.PARTIAL_OR_CONFLICT if has_failures else ExitCode.OK,
+            summary={
+                "plan_id": plan.plan_id,
+                "plan_fingerprint_sha256": plan.plan_fingerprint_sha256,
+                "assurance_scope": "structural_only",
+                "uncalibrated_perceptual_opt_in": plan.uncalibrated_perceptual_opt_in,
+                **counts,
+            },
+            data={"items": item_reports},
+        )
+    except EncodeLockError as exc:
+        return error_result(
+            cmd_name,
+            exit_code=ExitCode.PARTIAL_OR_CONFLICT,
+            code="lock_held",
+            message=str(exc),
+        )
+    except (EncodeError, OSError) as exc:
+        return error_result(
+            cmd_name,
+            exit_code=ExitCode.INTEGRITY_ERROR,
+            code="encode_error",
+            message=str(exc),
+        )
