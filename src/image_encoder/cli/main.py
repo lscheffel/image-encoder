@@ -215,6 +215,11 @@ def build_parser() -> _StructuredArgumentParser:
         action="store_true",
         help="Use persistent ExifTool -stay_open mode (operational only).",
     )
+    p_ge.add_argument(
+        "--perceptual",
+        action="store_true",
+        help="Compute complementary FFmpeg SSIM/PSNR/XPSNR metrics (requires both paths).",
+    )
     _add_common_flags(p_ge)
 
     # handoff (ADR-009)
@@ -268,6 +273,11 @@ def build_parser() -> _StructuredArgumentParser:
     p_ep.add_argument("--plan-path", type=Path, required=True)
     p_ep.add_argument("--profile", default="sdr_default")
     p_ep.add_argument("--allow-uncalibrated-perceptual", action="store_true")
+    p_ep.add_argument(
+        "--perceptual-metrics",
+        action="store_true",
+        help="Record complementary FFmpeg SSIM/PSNR/XPSNR metrics during evaluation.",
+    )
     _add_common_flags(p_ep)
 
     for enc_act in ("run", "resume"):
@@ -399,6 +409,7 @@ def _dispatch(args: argparse.Namespace) -> CommandResult:
                 candidate_path=args.candidate_path,
                 inspect=args.inspect,
                 stay_open=args.stay_open,
+                perceptual=args.perceptual,
                 dry_run=args.dry_run,
             )
 
@@ -444,6 +455,7 @@ def _dispatch(args: argparse.Namespace) -> CommandResult:
                 plan_path=args.plan_path,
                 profile_id=args.profile,
                 uncalibrated_perceptual_opt_in=bool(args.allow_uncalibrated_perceptual),
+                perceptual_metrics_enabled=bool(args.perceptual_metrics),
                 dry_run=bool(args.dry_run),
             )
         if action in ("run", "resume"):

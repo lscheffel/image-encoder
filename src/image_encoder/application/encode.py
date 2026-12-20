@@ -11,6 +11,7 @@ from typing import Any
 
 from image_encoder.adapters.exiftool_applier import ExifToolMetadataApplier
 from image_encoder.adapters.ffmpeg_encoder import FfmpegEncoderAdapter
+from image_encoder.adapters.ffmpeg_perceptual import FfmpegPerceptualMetricProvider
 from image_encoder.application.contracts import CommandResult, ExitCode, error_result
 from image_encoder.application.quality_gate import evaluate as qg_evaluate
 from image_encoder.core.archiver import UnsupportedAtomicPromoteError
@@ -143,9 +144,11 @@ def plan_encode(
     plan_path: Path,
     profile_id: str = "sdr_default",
     uncalibrated_perceptual_opt_in: bool = False,
+    perceptual_metrics_enabled: bool = False,
     encoder_adapter: EncoderAdapter | None = None,
     metadata_applier: MetadataApplier | None = None,
     metadata_policy: MetadataPolicy | None = None,
+    perceptual_provider: FfmpegPerceptualMetricProvider | None = None,
     dry_run: bool = False,
 ) -> CommandResult:
     """Create a deterministic, immutable ``encode-plan.json`` (or stdout-only on ``dry_run``)."""
@@ -199,6 +202,18 @@ def plan_encode(
             dry_run=dry_run,
         )
     meta_id = meta_app.detect()
+    perc_id: ToolIdentity | None = None
+    if perceptual_metrics_enabled:
+        perc_tool = perceptual_provider or FfmpegPerceptualMetricProvider()
+        perc_id = perc_tool.detect()
+        if perc_id is None:
+            return error_result(
+                "encode.plan",
+                exit_code=ExitCode.ENVIRONMENT_ERROR,
+                code="perceptual_provider_not_found",
+                message="Requested --perceptual-metrics but FFmpeg perceptual provider was not found.",
+                dry_run=dry_run,
+            )
     gate_profile = get_gate_profile(profile.gate_profile_id, profile.gate_profile_version)
     src_vol = resolve_volume_identity(src_resolved)
     dst_vol = resolve_volume_identity(dst_resolved) if dst_resolved.exists() else src_vol
@@ -271,6 +286,8 @@ def plan_encode(
         metadata_policy=meta_pol,
         collision_policy="suffix_ext_nfc_casefold",
         items=tuple(items),
+        perceptual_metrics_enabled=perceptual_metrics_enabled,
+        perceptual_provider=perc_id,
     )
     fp = plan.compute_fingerprint()
     plan = replace(plan, plan_fingerprint_sha256=fp)
@@ -290,6 +307,7 @@ def plan_encode(
             "encode_items": sum(1 for it in plan.items if it.intended_action == "encode"),
             "copy_items": sum(1 for it in plan.items if it.intended_action == "copy_original"),
             "uncalibrated_perceptual_opt_in": uncalibrated_perceptual_opt_in,
+            "perceptual_metrics_enabled": perceptual_metrics_enabled,
             "assurance_scope": "structural_only",
         },
         data=plan.to_dict(),
@@ -409,6 +427,7 @@ def execute_encode(
     encoder_adapter: EncoderAdapter | None = None,
     metadata_applier: MetadataApplier | None = None,
     inspector: MediaInspector | None = None,
+    perceptual_provider: FfmpegPerceptualMetricProvider | None = None,
     timeout_seconds: float = 120.0,
     is_resume: bool = False,
 ) -> CommandResult:
@@ -435,10 +454,19 @@ def execute_encode(
 
     enc = encoder_adapter or _default_encoder_adapter()
     meta_app = metadata_applier or _default_metadata_applier()
+    perc_tool: FfmpegPerceptualMetricProvider | None = None
+    if plan.perceptual_metrics_enabled:
+        perc_tool = perceptual_provider or FfmpegPerceptualMetricProvider()
     try:
         _verify_tool_match("encoder", plan.encoder, enc.detect())
         if plan.metadata_tool is not None:
             _verify_tool_match("metadata_tool", plan.metadata_tool, meta_app.detect())
+        if plan.perceptual_metrics_enabled and plan.perceptual_provider is not None:
+            _verify_tool_match(
+                "perceptual_provider",
+                plan.perceptual_provider,
+                perc_tool.detect() if perc_tool else None,
+            )
     except EncodeIntegrityError as exc:
         return error_result(
             cmd_name,
@@ -782,6 +810,7 @@ def execute_encode(
                         candidate_path=staged_partial,
                     ),
                     inspector=inspector,
+                    perceptual_provider=perc_tool,
                 )
                 integrity_verdict = str(qg_res.summary.get("integrity_verdict") or "review_required")
                 orig_validity = str(qg_res.data.get("original_validity") or "valid")

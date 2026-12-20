@@ -292,6 +292,8 @@ class EncodePlan:
     metadata_policy: MetadataPolicy
     collision_policy: str
     items: tuple[EncodePlanItem, ...]
+    perceptual_metrics_enabled: bool = False
+    perceptual_provider: ToolIdentity | None = None
     plan_fingerprint_sha256: str = ""
 
     def semantic_projection(self) -> dict[str, Any]:
@@ -322,6 +324,10 @@ class EncodePlan:
             "effective_args_template": list(self.effective_args_template),
             "metadata_policy": asdict(self.metadata_policy),
             "collision_policy": self.collision_policy,
+            "perceptual_metrics_enabled": self.perceptual_metrics_enabled,
+            "perceptual_provider": (
+                asdict(self.perceptual_provider) if self.perceptual_provider else None
+            ),
             "items": [asdict(it) for it in sorted_items],
         }
 
@@ -341,6 +347,7 @@ class EncodePlan:
     def from_dict(cls, data: dict[str, Any]) -> EncodePlan:
         enc_raw = data["encoder"]
         meta_raw = data.get("metadata_tool")
+        perc_raw = data.get("perceptual_provider")
         plan = cls(
             plan_schema_version=str(data["plan_schema_version"]),
             canonical_version=str(data["canonical_version"]),
@@ -362,6 +369,8 @@ class EncodePlan:
             metadata_policy=MetadataPolicy(**(data.get("metadata_policy") or {})),
             collision_policy=str(data["collision_policy"]),
             items=tuple(EncodePlanItem(**it) for it in data.get("items") or []),
+            perceptual_metrics_enabled=bool(data.get("perceptual_metrics_enabled", False)),
+            perceptual_provider=ToolIdentity(**perc_raw) if perc_raw else None,
             plan_fingerprint_sha256=str(data.get("plan_fingerprint_sha256") or ""),
         )
         expected = plan.compute_fingerprint()
