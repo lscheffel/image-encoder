@@ -2,21 +2,27 @@
 
 ## 1. Overview & Identity
 
-This workspace operates under agentic governance and deterministic engineering guided by the **SynPraxis AgentOps Platform**.
-All canonical guidelines for architecture, code patterns, testing standards, and lifecycle management are formally anchored in this document.
+This workspace (`image-encoder`) is a **local-first multimedia archive lifecycle manager** governed by the **SynPraxis AgentOps Platform**.
+All canonical architecture invariants, engineering rules, testing commands, and documentation conventions are anchored in this document.
+
+> **Current canonical state (`M0`):** see [STATE.md](./STATE.md), [docs/DOCUMENTATION_MAP.md](./docs/DOCUMENTATION_MAP.md), and [docs/adr/ADR-INDEX.md](./docs/adr/ADR-INDEX.md).
 
 ---
 
 ## 2. Engineering Invariants for AI Agents
 
-1. **Anti-Stub Invariant:** Every component, API contract, route, or utility must have a complete physical implementation. Permissive mocks that mask runtime exceptions in production components are strictly prohibited.
-2. **Quality & Strict Typing:** Python code must adopt complete type hints (`from __future__ import annotations`), passing cleanly through linter checks (`ruff`) and test suites (`pytest`).
-3. **RAG-First Protocol:** Before planning structural changes or complex refactoring, query the repository knowledge store via CLI (`spx search` or MCP `rag_hybrid_search`) to map existing patterns and architecture decisions.
-4. **ADR Governance:** Significant architectural changes (DCI $\ge 1.5$) must be recorded via Quadra SOTA in `docs/adr/` (`ADR-XXX.md`, `ADR-XXX-BP.md`, `ADR-XXX-TODO.md`, `ADR-XXX-PI.md`).
-5. **Zero Orphaned Servers:** Agents must never terminate sessions leaving dev servers or daemon processes running in the background without explicit request.
-6. **Invariant Linguistic Governance (Dual Consumption: PT-BR vs EN-US):**
-   - **Human Consumption & Chat (PT-BR):** Documentation intended for human reading and consumption (operational manuals, executive summaries, task reports, web portals) and all interactive chat communication with the user must be written in **Portuguese (PT-BR)**.
-   - **Agentic Consumption & Code (EN-US):** Artifacts consumed directly by AI agents (Agent Skills, system prompts, LLM context payloads, structured schemas) and all source code (application code, tests, typing, technical API docstrings, and commit messages) must be written strictly in **English (EN-US)**.
+1. **Zero Mandatory Runtime Dependencies:** `pyproject.toml` keeps `dependencies = []` (Python `>=3.12,<3.15` stdlib only). External media tools (`ffmpeg`, `ffprobe`, `exiftool`) run solely in `src/image_encoder/adapters/` or `core/quality_gate/providers/` via `shell=False` and minimal environment allowlists.
+2. **Core Isolation:** `src/image_encoder/core/` must remain free of `subprocess`, hardcoded binary paths, and third-party runtime imports. `src/image_encoder/cli/` must not import `sqlite3` or `LedgerRepository`.
+3. **Immutable Originals & Non-Destruction:** Originals and `Blob`s (`SHA-256`) are never overwritten. Edits/optimizations create new `Blob`s connected via `Derivation` edges.
+4. **Assurance Scope & Calibration Honesty:** `assurance_scope` remains `"structural_only"` and official profiles (`sdr_default`, `screenshot_ui`) remain `parameters_calibrated=False`, `min_savings_pct=None` until formally calibrated with a real corpus and approved ADR.
+5. **Fail-Closed Perceptual Validation:** Missing `exiftool`/ICC, incompatible color domains, missing matrix tags on one side, HDR/BT.2020, or animated media must return `{}` with persistent warnings without failing Hard Gates.
+6. **ADR Governance & Algorithmic ERs:** Significant architectural changes (DCI >= 1.5) require ADRs in `docs/adr/`. Agents are **strictly prohibited** from manually creating or forging `*-ER.md` files; use `spx adr archive`.
+7. **Anti-Stub Invariant:** Complete physical implementations only; no permissive mocks masking runtime errors in production code.
+8. **Strict Typing & Quality:** Python code uses `from __future__ import annotations`, passes `ruff check` and `mypy --strict`, and stays green in `pytest`.
+9. **Zero Orphaned Servers:** Never leave background servers or temporary test directories active when finishing a turn.
+10. **Linguistic Governance (Dual Consumption: PT-BR vs EN-US):**
+    - **Human Consumption & Chat (PT-BR):** manuals, executive summaries, task reports, handoffs, and interactive chat.
+    - **Agentic Consumption & Code (EN-US):** source code, tests, typing, API docstrings, commit messages, and agent-consumed artifacts.
 
 ---
 
@@ -24,9 +30,17 @@ All canonical guidelines for architecture, code patterns, testing standards, and
 
 | Command | Description |
 | :--- | :--- |
-| `make test` | Runs the automated test suite via pytest |
-| `make lint` | Runs static code analysis with ruff |
-| `make format` | Automatically formats source code |
-| `make setup-hooks` | Configures the Git pre-commit hook in the local repository |
-| `spx sync` | Synchronizes and reindexes the workspace vector store |
-| `spx audit` | Runs forensic quality audit across the workspace |
+| `uv run --extra dev ruff check src/ tests/ scripts/calibrate_sdr.py` | Static analysis (`ruff`) |
+| `uv run --extra dev mypy src/` | Strict typing (`mypy --strict`) |
+| `uv run --extra dev pytest -q` | Automated test suite (`pytest`) |
+| `uv run image-encoder doctor --format text` | Inspect Python, SQLite, and external tools |
+| `spx adr archive --dry-run --workspace .` | Read-only ADR Janitor audit |
+| `spx adr archive ADR-XXX --workspace .` | Archive completed ADR and generate `*-ER.md` |
+| `spx sync` / `spx audit` | SynPraxis RAG sync and workspace audit |
+
+---
+
+## 4. Reference Links
+
+- [README.md](./README.md) · [USAGE.md](./USAGE.md) · [CHANGELOG.md](./CHANGELOG.md) · [RELEASE-NOTES.md](./RELEASE-NOTES.md) · [STATE.md](./STATE.md)
+- [docs/DOCUMENTATION_MAP.md](./docs/DOCUMENTATION_MAP.md) · [docs/governance/tech-debt-registry.json](./docs/governance/tech-debt-registry.json)

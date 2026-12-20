@@ -7,11 +7,12 @@ bilateral:
 artifact: plano-acao-bilateral-garimpo
 object: "Gestor local do ciclo de vida de acervos multimidia (image-encoder)"
 date: "2026-12-20"
-status: "baseline-consolidada-aguardando-evidencia-externa"
+status: "m0-consolidada-structural-only"
 evidence_basis:
   - "inventario-acervo-2026-12-17.ps1 (baseline experimental)"
   - "converter-lote-resumivel-v2-2026-12-17.ps1 (baseline experimental)"
   - "Garimpo Rodadas 1, 2 e 3 + Revisoes Bilaterais (REEVALUATOR / TAKER / REEVALUATOR)"
+  - "Implementacao Fases 3A-5B Rev. 4 e consolidacao canonica M0 (2026-12-20)"
 ---
 
 # Plano de Ação — Gestor Local de Acervos Multimídia (`image-encoder`)
@@ -103,25 +104,33 @@ evidence_basis:
 - [x] **3D — Arquivamento e Sharding ZIP (`STORE`, ZIP64):** layout content-addressed (`archive-manifest.json` + `blobs/<sha[:2]>/<sha>`), verificação integral SHA-256 independente do SQLite, `os.fsync()` em `.zip.partial` e `.receipt.json.partial`, promoção atômica sem sobrescrita (`os.link()` → `os.rename()` no Windows → fail-closed em POSIX sem `os.link()`), e reconciliação pós-falha (`P3D-01`..`P3D-05`).
 - [x] **Fechamento formal da Fase 3 (Windows NTFS real em `E:\`):** `33/33` verdes em **Windows Python `3.12.10` (`4.15s`)**, **Windows Python `3.14.6` (`5.97s`)**, **WSL2 Python `3.12.13` / `3.14.6`**, `ruff` e `mypy --strict`.
 
-### Fase 4 — Superfície Operacional (`4A`, `4B`, `4C` concluídas; `4D` não iniciada)
+### Fase 4 — Superfície Operacional (`4A`, `4B`, `4C` concluídas; `4D` postergada)
 
-- [x] **4A (Spec) — `ADR-007` (Quadra SOTA, `ACCEPTED`):** [ADR-007.md](./adr/ADR-007.md), [ADR-007-BP.md](./adr/ADR-007-BP.md), [ADR-007-TODO.md](./adr/ADR-007-TODO.md), [ADR-007-PI.md](./adr/ADR-007-PI.md) (`DCI = 6`, zero deps runtime).
-- [x] **4A (Impl) — Application Services + CLI operacional (`image-encoder`).**
-- [x] **4B (Spec) — `ADR-008` (Quadra SOTA, `ACCEPTED`):** [ADR-008.md](./adr/ADR-008.md), [ADR-008-BP.md](./adr/ADR-008-BP.md), [ADR-008-TODO.md](./adr/ADR-008-TODO.md), [ADR-008-PI.md](./adr/ADR-008-PI.md) (Quality Gate operacional independente do encoder, `DCI = 6`, zero deps runtime).
-- [x] **4B (Impl) — Quality Gate operacional (`ADR-008` + `ADR-004`):** `src/image_encoder/core/quality_gate/` + migração `v4` + journal segmentado (`evaluations-<seq>.jsonl`) + manifesto `1.1` + `application/quality_gate.py` + CLI `gate {profiles,evaluate,history}` (`44/44` em Windows NTFS e WSL2 Python `3.12` e `3.14`, zero deps runtime).
-- [x] **4B.5 — Adaptadores reais de inspeção (`providers/`):** `ExifToolInspector` (`13.51`, single + `-stay_open`), `FFprobeInspector`, `FFmpegDecodeInspector` e `CompositeMediaInspector` (sem precedência silenciosa; amostra real HEIC HDR/10-bit ainda pendente de `ADR-001`).
-- [x] **4B.6 — Integração CLI operacional (`--inspect`, `--stay-open`):** `doctor` expõe `inspection_providers`; `gate evaluate --inspect [--stay-open]` conectado ponta a ponta (`50/50` no Windows NTFS `3.12`/`3.14` com binários reais; `48 passed, 2 skipped` no WSL2; `exiftool 5x`: `one_shot=3.322s` vs `stay_open_with_restart=1.578s`).
-- [x] **4C (Spec) — `ADR-009` (Quadra SOTA, `ACCEPTED`):** [ADR-009.md](./adr/ADR-009.md), [ADR-009-BP.md](./adr/ADR-009-BP.md), [ADR-009-TODO.md](./adr/ADR-009-TODO.md), [ADR-009-PI.md](./adr/ADR-009-PI.md) (contrato `handoff.json` `1.0` + Dual Deployment Modelo B, `DCI = 6`, zero deps runtime).
-- [x] **4C (Impl) — Ciclo bilateral integrado `image-rotation ↔ image-encoder` (`ADR-009`) — `COMPLETE`:** `UI (App.tsx → InspectorContent → ImageEncoderPanel) → API autenticada (/status, /handoff, /reconcile, /cancel) → FileExecutionCoordinator → ImageEncoderHostAdapter (allowlist env + Popen tree-kill) → CLI JSON`. E2E bilateral real aprovado em **WSL2 (`13/13`)** e **Windows nativo `3.12.10` NTFS (`13/13`, incluindo `CREATE_NEW_PROCESS_GROUP`/`taskkill /T /F`)**, `ruff` + `mypy` + `tsc --noEmit` limpos; `image-encoder` standalone validado em WSL2 (`54/56`) e Windows NTFS (`55/56` em `3.12` e `3.14`).
-- [ ] **4D — API local (`ADR-010`):** **postergada** (modelo B CLI JSON atende à integração atual sem gargalo comprovado).
+- [x] **4A — `ADR-007` (`ARCHIVED_OK` em `M0`):** [ADR-007-ER.md](./adr/ADR-007-ER.md) gerado algoritmicamente; Decision Set arquivado em `docs/adr/archive/` (`DCI = 6`, zero deps runtime).
+- [x] **4B — `ADR-008` (`IN_PROGRESS 33/34`, Fases 4B/4B.5/4B.6 concluídas):** [ADR-008.md](./adr/ADR-008.md) — Quality Gate operacional + migração `v4` + journal segmentado + adaptadores reais (`ExifTool`, `FFprobe`, `FFmpegDecode`). Ressalva aberta: `ADR-008/DEC-014` (limiares perceptuais e validação real de `hdr_strict`, distinta de `ADR-009/DEC-014`).
+- [x] **4C — `ADR-009` (`25/25`, Fase 4C `COMPLETE`):** [ADR-009.md](./adr/ADR-009.md) — integração bilateral `image-rotation ↔ image-encoder` (Modelo B CLI JSON, `handoff.json` `1.0`). Arquivamento bloqueado no Janitor por `UNRESOLVED_DEPENDENCY` (`ADR-006`/`ADR-008` sem ER).
+- [ ] **4D — API local / Web UI:** **postergada** (`TD-006`).
 
 ### Fase 5A — Motor de Conversão em Lote Declarativo & No-Worse-Off (`COMPLETE — APROVADA`)
 
-- [x] **`ADR-010` (Revisão 4, `ACCEPTED`):** [ADR-010.md](./adr/ADR-010.md) (`assurance_scope="structural_only"`, opt-in explícito `uncalibrated_perceptual_opt_in`).
-- [x] **Core (`core/encoder/`):** contratos puros, perfis (`sdr_default`, `screenshot_ui`, `hdr_strict` fail-closed), `plan_fingerprint_sha256` (`jcs-subset-v1`), validação de nomes Windows, colisões NFC/`casefold()`/`asset_id`, journal encadeado (`encode-journal-<seq>.jsonl`) com quarentena de cauda truncada e lock atômico `O_EXCL`.
-- [x] **Adaptadores (`adapters/`):** `FfmpegEncoderAdapter` (`libaom-av1`), `ExifToolMetadataApplier` e `process_utils.py` (`shell=False`, allowlist env, `executable_sha256`, timeout + `killpg`/`taskkill /T /F`).
-- [x] **Application & CLI (`application/encode.py`, `encode {plan, run, resume}`):** pipeline completo, `promotion_intent` não cancelável, promoção intra/inter-volume, `copied_original` sem duplicação de `Blob`/`Derivation` (registrando `relative_path` real de `final_path`), reconciliação e Ledger idempotente.
-- [x] **Validação final:** WSL2 `3.12.13` / `3.14.6` (**`64 passed`, zero skips**, `ffmpeg 7.1.6`, `ffprobe 7.1.6`, `exiftool 13.25`), Windows NTFS `3.12` / `3.14` (**`63 passed, 1 skip` de symlink**, binários reais), round-trip multi-formato (`JPEG`/`PNG`/`TIFF`/`BMP` → AVIF + `existing.avif` → `copied_original`), `ledger verify/export/rebuild` e `catalog status` aprovados, originais intactos byte a byte, `ruff` e `mypy --strict` limpos (`51` arquivos).
+- [x] **`ADR-010` (Revisão 4, `ACCEPTED`, `CONCLUIDA / NO_TODO`):** [ADR-010.md](./adr/ADR-010.md) (`assurance_scope="structural_only"`, opt-in explícito `uncalibrated_perceptual_opt_in`).
+- [x] **Core (`core/encoder/`), Adaptadores (`adapters/`), Application (`application/encode.py`) e CLI (`encode {plan, run, resume}`)** validados em WSL2 e Windows NTFS.
+
+### Fase 5B — Infraestrutura Perceptual FFmpeg & Validação Fail-Closed de Cor/ICC (`COMPLETE — Rev. 1–4`)
+
+- [x] **Rev. 1 (`e80022f`):** `FfmpegPerceptualMetricProvider` (`SSIM`, `PSNR`, `XPSNR` opcional) e `scripts/calibrate_sdr.py`.
+- [x] **Rev. 2 (`6461142`):** ordem oficial `[ref][dist]xpsnr`, normalização `yuv444p` full-range `bt709`, pré-checagem `ffprobe -count_frames`, rejeição HDR/BT.2020, marcadores `psnr_capped`/`xpsnr_capped`, fixação SHA-256 de `ffprobe` e Pareto 3D.
+- [x] **Rev. 3 (`c4d743c`):** validação explícita de `color_space`/`color_primaries`/`color_transfer`/`color_range` e ICC SHA-256 via `exiftool`, `in_color_matrix` explícito, `photo_texture_zoneplate` radial chirp (0/48 capped), proveniência completa no relatório exploratório (`docs/reports/calibration/`) e correção Windows `rgb24` sem `'gbr'`.
+- [x] **Rev. 4 (`025e013`):** comportamento estritamente fail-closed quando `exiftool` está ausente (`status="unavailable_exiftool"`, retorno `{}`, avisos persistidos sem falhar *Hard Gates*) + teste real de extração binária ICC com perfis do sistema (`a98.icc`, `esrgb.icc`).
+- [!] **Não concluído (mantido intencionalmente):** calibração oficial dos perfis (`parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope="structural_only"`).
+
+### Milestone `M0` — Consolidação Canônica do Estado (`2026-12-20`)
+
+- [x] 6 pilares canônicos reconciliados (`README.md`, `CHANGELOG.md`, `USAGE.md`, `RELEASE-NOTES.md`, `STATE.md`, `AGENTS.md`/`GEMINI.md`).
+- [x] Registro estruturado de débito técnico criado em [`docs/governance/tech-debt-registry.json`](./governance/tech-debt-registry.json) (`TD-001`..`TD-010`).
+- [x] `ADR-007` arquivada via `spx adr archive ADR-007` com `ADR-007-ER.md` algorítmico.
+- [x] Links quebrados corrigidos em documentos ativos/congelados (`ADR-001`, `ADR-004`, `ADR-006`).
+- [x] Criados [`DOCUMENTATION_MAP.md`](./DOCUMENTATION_MAP.md), [`DOCUMENTATION_AUDIT_REPORT.md`](./DOCUMENTATION_AUDIT_REPORT.md) e [`NEXT_MILESTONE_READINESS.md`](./NEXT_MILESTONE_READINESS.md).
 
 ---
 

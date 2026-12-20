@@ -1,35 +1,106 @@
-# Novo Projeto SOTA
+# `image-encoder` — Gestor Local do Ciclo de Vida de Acervos Multimídia
 
-> **Workspace Inicializado sob a SynPraxis AgentOps Platform**  
-> *Engenharia Agêntica Determinística, Governança por ADRs e Tooling Multiplataforma.*
+![Versão](https://img.shields.io/badge/versão-0.1.0-blue)
+![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.14-3776AB)
+![Deps Runtime](https://img.shields.io/badge/runtime_deps-0_(stdlib)-brightgreen)
+![SQLite](https://img.shields.io/badge/SQLite-WAL_%2B_v4-003B57)
+![Escopo](https://img.shields.io/badge/assurance_scope-structural__only-amber)
+
+Sistema **local-first**, com **zero dependências Python obrigatórias em runtime**, para gestão do ciclo de vida de acervos multimídia pessoais: ingestão defensiva, identidade imutável (`Blob` / `Asset` / `Derivation` / `Location`), Ledger transacional (`SQLite WAL` + manifestos JSONL selados), deduplicação não-destrutiva em 3 níveis, empacotamento de *cold archive* em shards ZIP (`STORE`, ZIP64), **Quality Gate** independente do encoder, integração bilateral desacoplada com [`image-rotation`](../image-rotation) e conversão em lote declarativa **No-Worse-Off**.
+
+> **Estado atual (`M0` — Consolidação Canônica):** Fases **3A–3D**, **4A**, **4B / 4B.5 / 4B.6**, **4C**, **5A** e **5B (Rev. 1–4)** concluídas. **Perfis oficiais permanecem não calibrados** (`parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope="structural_only"`). API local / Web UI (Fase 4D) permanece postergada.
 
 ---
 
-## 1. 🚀 Primeiros Passos
+## Documentação Canônica
 
-### Pré-requisitos
-- Python 3.10+ (ou gerenciador `uv`)
-- Make (opcional, para atalhos universais)
+- [USAGE.md](./USAGE.md) — guia operacional completo da CLI (`image-encoder`)
+- [CHANGELOG.md](./CHANGELOG.md) — histórico cronológico (Keep a Changelog)
+- [RELEASE-NOTES.md](./RELEASE-NOTES.md) — notas da baseline `0.1.0` / `M0`
+- [STATE.md](./STATE.md) — memória persistente, matriz de ADRs e débito técnico
+- [AGENTS.md](./AGENTS.md) / [GEMINI.md](./GEMINI.md) — invariantes e regras para agentes
+- [docs/DOCUMENTATION_MAP.md](./docs/DOCUMENTATION_MAP.md) — mapa canônico e disposição de documentos
+- [docs/adr/ADR-INDEX.md](./docs/adr/ADR-INDEX.md) — índice oficial de ADRs
+- [docs/governance/tech-debt-registry.json](./docs/governance/tech-debt-registry.json) — registro estruturado de débito técnico
+- [docs/PLANO-ACAO-BILATERAL-GARIMPO.md](./docs/PLANO-ACAO-BILATERAL-GARIMPO.md) — roadmap reconciliado
+- [docs/NEXT_MILESTONE_READINESS.md](./docs/NEXT_MILESTONE_READINESS.md) — prontidão para o próximo marco
 
-### Inicialização e Testes
-```bash
-# Executar suíte de testes
-make test
+---
 
-# Executar linter estático
-make lint
+## Arquitetura
 
-# Ativar pre-commit quality gate local
-make setup-hooks
+```mermaid
+flowchart TD
+    CLI["CLI (argparse JSON/text)<br/>src/image_encoder/cli/"] --> APP["Application Services<br/>src/image_encoder/application/"]
+    HOST["image-rotation (Host)<br/>CLI JSON out-of-process (ADR-009)"] -->|handoff.json 1.0| CLI
+    APP --> CORE["Core Domain (zero deps / zero subprocess)<br/>identity, models, ingest, dedup, archiver,<br/>quality_gate, handoff, encoder"]
+    APP --> ADAPT["External Adapters (shell=False, allowlist env)<br/>ffmpeg_encoder, ffmpeg_perceptual, exiftool_applier"]
+    APP --> PERS["Persistence (SQLite WAL v4 + JSONL 1.1)<br/>src/image_encoder/persistence/"]
+    CORE --> PERS
+```
+
+### Garantias e Invariantes Principais
+
+1. **Identidade imutável (`ADR-002`):** `Blob` (`SHA-256`), `Asset` (UUIDv7), `Derivation` (DAG) e `Location` (`volume_guid + relative_path`).
+2. **Persistência dupla com autoridade clara (`ADR-003`):** `SQLite (WAL)` ativo + manifestos `vault-manifest.jsonl` / `archive-manifest.jsonl` selados e reconstruíveis.
+3. **Topologias parametrizáveis (`ADR-005`):** caminhos variáveis (`in`, `work`, `out`, `archive_dir`), staging defensivo e shards ZIP (`STORE`, ZIP64, alvo padrão `300 MiB`).
+4. **Quality Gate independente (`ADR-004`, `ADR-008`):** *Hard Gates* bloqueantes separados de *Soft Metrics* (eficiência e métricas perceptuais opcionais).
+5. **Conversão declarativa *No-Worse-Off* (`ADR-010` Rev. 4):** `encode-plan.json` imutável com `plan_fingerprint_sha256`, `encode-journal-<seq>.jsonl` encadeado, `promotion_intent` não cancelável e lock atômico `O_EXCL`.
+6. **Validação perceptual fail-closed (Fase 5B Rev. 4):** `FFmpeg` (`SSIM`, `PSNR`, `XPSNR`) normalizado para `yuv444p` full-range `bt709` com verificação obrigatória de `color_space`, `color_primaries`, `color_transfer`, `color_range` e **perfis ICC via `exiftool`**; qualquer incompatibilidade ou ausência do `exiftool` retorna `{}` com avisos persistidos sem falhar os *Hard Gates*.
+
+---
+
+## Mapa de Diretórios
+
+```text
+src/image_encoder/
+├── core/                  # Domínio puro (zero deps, zero subprocess)
+│   ├── encoder/           # Contratos, perfis, No-Worse-Off, journal, lock
+│   ├── handoff/           # Contratos handoff.json 1.0 (ADR-009)
+│   └── quality_gate/      # Perfis, regras, agregação, evaluator, journal
+├── adapters/              # ffmpeg_encoder, ffmpeg_perceptual, exiftool_applier, process_utils
+├── application/           # Serviços desacoplados da CLI (doctor, catalog, ingest, dedup, archive, ledger, gate, handoff, encode)
+├── cli/                   # CLI argparse zero-dep (stdout JSON/text, stderr progresso)
+└── persistence/           # SQLite WAL, migrações v1..v4, repositórios
+scripts/
+├── benchmark_oracle.py    # Harness de benchmark nos 6 casos-oráculo (ADR-001 FROZEN)
+├── calibrate_sdr.py       # Sweep exploratório SDR com proveniência completa (Fase 5B Rev. 3)
+└── quality_gate.sh        # Gate local de qualidade
+docs/                      # ADRs, ERs, mapa, relatório de auditoria, débito técnico e calibração
+tests/                     # 11 arquivos de teste (Fases 3A–5B Rev. 4)
 ```
 
 ---
 
-## 2. 📁 Estrutura Canônica do Repositório
+## Requisitos e Instalação
 
-- `src/` — Código-fonte da aplicação.
-- `tests/` — Suíte de testes unitários e de integração.
-- `docs/adr/` — Decisões arquiteturais registradas em ADRs canônicas.
-- `scripts/` — Utilitários de qualidade e automação.
-- `AGENTS.md` — Single Source of Truth para agentes autônomos de IA.
-- `GEMINI.md` — Instruções de sistema e proxy de governança.
+- **Python `>=3.12,<3.15`** (zero dependências obrigatórias em runtime).
+- **Ferramentas externas opcionais (necessárias para inspeção, metadados, encode e métricas):** `ffmpeg`, `ffprobe` e `exiftool`.
+- **Ferramentas de desenvolvimento (`[project.optional-dependencies].dev`):** `pytest`, `ruff`, `mypy`.
+
+```bash
+# Instalação em modo editável + ferramentas de dev (via uv)
+uv sync --extra dev
+
+# Diagnóstico do ambiente
+uv run image-encoder doctor --format text
+```
+
+### Qualidade e Testes
+
+```bash
+uv run --extra dev ruff check src/ tests/ scripts/calibrate_sdr.py
+uv run --extra dev mypy src/
+uv run --extra dev pytest -q
+```
+
+Consulte [USAGE.md](./USAGE.md) para fluxos completos de CLI e [STATE.md](./STATE.md) para o resumo atualizado de validações multiplataforma.
+
+---
+
+## Scripts Legados Preservados (Referência Histórica)
+
+- `inventario-acervo-2026-12-17.ps1`
+- `converter-lote-resumivel-v2-2026-12-17.ps1`
+
+Mantidos apenas como referência experimental da concepção original; **não** fazem parte do runtime atual.
