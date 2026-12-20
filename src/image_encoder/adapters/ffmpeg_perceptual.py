@@ -1,13 +1,21 @@
 """FFmpeg-based objective perceptual metric provider (SSIM, PSNR, optional XPSNR — Phase 5B).
 
-Implements ``PerceptualMetricProvider`` using zero mandatory Python dependencies.
-Design invariants:
-- Runtime filter detection via ``ffmpeg -hide_banner -filters`` (never infers ``xpsnr`` from version).
-- Common measurement domain: ``yuv444p`` (8-bit YCbCr) so 4:2:0 chroma subsampling loss
-  against a higher-fidelity RGB/4:4:4 reference is measurable (reference is NEVER downsampled to 4:2:0).
-- Zero automatic resize, crop, or geometric alignment to mask differences.
-- Partial results supported: absent or failing ``xpsnr`` never discards valid ``ssim``/``psnr``.
-- Read-only inputs; strict RFC 8259 finite floats (``inf`` lossless PSNR capped at ``99.99`` dB).
+Implements ``PerceptualMetricProvider`` with zero mandatory Python dependencies.
+Contract invariants (Rev. 2 — post independent adjudication):
+- Filter input order follows official FFmpeg contracts:
+  - ``xpsnr``: ``[ref][dist]xpsnr`` (first input = reference, second = distorted candidate).
+  - ``ssim`` / ``psnr``: ``[dist][ref]ssim`` / ``[dist][ref]psnr``.
+- Explicit canonical SDR measurement domain: ``yuv444p``, full-range (``out_range=pc``),
+  ``bt709`` matrix via ``scale=flags=accurate_rnd+full_chroma_int,format=yuv444p`` so
+  4:2:0 vs 4:4:4 chroma subsampling loss is faithfully measured without downsampling reference.
+- Strict static single-frame preflight using ``ffprobe -count_frames`` (rejects animated GIF/APNG,
+  multipage TIFF, video, or unreadable frame count — never silently evaluates only frame 0).
+- Explicit incompatible color primaries/transfer rejection (e.g. HDR/BT.2020 vs SDR).
+- Conservative XPSNR primary metric: ``xpsnr_min_db = min(Y, U, V)`` alongside per-plane values
+  and complementary arithmetic mean ``xpsnr_plane_mean_db``.
+- Independent lossless-cap markers (``psnr_capped``, ``xpsnr_capped``) so capped ``99.99 dB``
+  values are never confused with measured points on a rate-distortion curve.
+- Pins both FFmpeg AND FFprobe executable SHA-256 and version in ``detect()``.
 """
 
 from __future__ import annotations
@@ -25,11 +33,19 @@ from image_encoder.core.encoder.contracts import ToolIdentity
 
 PSNR_LOSSLESS_CAP_DB = 99.99
 COMMON_MEASUREMENT_PIX_FMT = "yuv444p"
+COMMON_COLOR_RANGE = "pc"
+COMMON_COLOR_MATRIX = "bt709"
+RGB_LIKE_PIX_FMTS: frozenset[str] = frozenset(
+    {"rgb24", "bgr24", "rgba", "bgra", "argb", "abgr", "rgb48le", "rgb48be", "pal8", "gray", "gray8"}
+)
+HDR_TRANSFER_OR_PRIMARIES: frozenset[str] = frozenset(
+    {"smpte2084", "arib-std-b67", "bt2020", "bt2020nc", "bt2020c", "bt2020-10", "bt2020-12"}
+)
 
 
 @dataclass(frozen=True)
 class StreamProbeInfo:
-    """Minimal stream properties verified before pixel-domain comparison."""
+    """Verified stream metadata and counted frame count prior to pixel comparison."""
 
     width: int | None = None
     height: int | None = None
@@ -39,32 +55,69 @@ class StreamProbeInfo:
     color_primaries: str | None = None
     color_transfer: str | None = None
     nb_frames: int | None = None
+    nb_read_frames: int | None = None
+
+    @property
+    def effective_frame_count(self) -> int | None:
+        if self.nb_read_frames is not None:
+            return self.nb_read_frames
+        return self.nb_frames
 
 
 @dataclass
 class PerceptualDiagnostics:
-    """Structured availability and alignment diagnostics from the last comparison."""
+    """Structured availability, color normalization, and cap diagnostics."""
 
     measurement_domain: str = COMMON_MEASUREMENT_PIX_FMT
+    color_normalization: str = f"scale:out_range={COMMON_COLOR_RANGE}:out_color_matrix={COMMON_COLOR_MATRIX}"
     available_filters: dict[str, bool] = field(default_factory=dict)
     unavailable_metrics: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     original_stream: dict[str, Any] = field(default_factory=dict)
     candidate_stream: dict[str, Any] = field(default_factory=dict)
-    exact_match_psnr_capped: bool = False
+    psnr_capped: bool = False
+    xpsnr_capped: bool = False
+    ffmpeg_version: str | None = None
+    ffmpeg_sha256: str | None = None
+    ffprobe_version: str | None = None
+    ffprobe_sha256: str | None = None
+
+    def to_warning_tokens(self) -> list[str]:
+        tokens: list[str] = [f"perceptual_domain:{self.measurement_domain}"]
+        if self.psnr_capped:
+            tokens.append("perceptual_psnr_lossless_capped")
+        if self.xpsnr_capped:
+            tokens.append("perceptual_xpsnr_lossless_capped")
+        if self.unavailable_metrics:
+            tokens.append(f"perceptual_unavailable:{','.join(self.unavailable_metrics)}")
+        tokens.extend(f"perceptual:{w}" for w in self.warnings)
+        return tokens
 
 
-def _parse_float_or_cap(raw: str, *, cap: float | None = None) -> float | None:
+def _infer_input_range(info: StreamProbeInfo) -> str:
+    if info.color_range in ("pc", "jpeg"):
+        return "pc"
+    if info.color_range in ("tv", "mpeg"):
+        return "tv"
+    pf = (info.pix_fmt or "").lower()
+    if pf.startswith("yuvj") or pf in RGB_LIKE_PIX_FMTS:
+        return "pc"
+    return "tv"
+
+
+def _parse_float_or_cap(raw: str, *, cap: float | None = None) -> tuple[float | None, bool]:
     token = raw.strip().lower()
     if token in ("inf", "+inf", "infinity", "+infinity"):
-        return cap
+        return cap, True
     try:
         val = float(token)
     except ValueError:
-        return None
-    if math.isnan(val) or math.isinf(val):
-        return cap if (cap is not None and math.isinf(val)) else None
-    return val
+        return None, False
+    if math.isnan(val):
+        return None, False
+    if math.isinf(val):
+        return cap, True
+    return val, False
 
 
 def _parse_ssim(stderr: str) -> dict[str, float]:
@@ -91,18 +144,19 @@ def _parse_psnr(stderr: str) -> tuple[dict[str, float], bool]:
     )
     if not match:
         return out, capped
-    mapping = [
+    for key, raw in [
         ("psnr_y_db", match.group(1)),
         ("psnr_u_db", match.group(2)),
         ("psnr_v_db", match.group(3)),
         ("psnr_avg_db", match.group(4)),
-    ]
-    for key, raw in mapping:
-        if raw.strip().lower() in ("inf", "+inf", "infinity"):
+    ]:
+        val, was_capped = _parse_float_or_cap(raw, cap=PSNR_LOSSLESS_CAP_DB)
+        if was_capped:
             capped = True
-        val = _parse_float_or_cap(raw, cap=PSNR_LOSSLESS_CAP_DB)
         if val is not None:
             out[key] = val
+    if capped:
+        out["psnr_lossless_capped"] = 1.0
     return out, capped
 
 
@@ -122,16 +176,44 @@ def _parse_xpsnr(stderr: str) -> tuple[dict[str, float], bool]:
         ("xpsnr_u_db", match.group(2)),
         ("xpsnr_v_db", match.group(3)),
     ]:
-        if raw.strip().lower() in ("inf", "+inf", "infinity"):
+        val, was_capped = _parse_float_or_cap(raw, cap=PSNR_LOSSLESS_CAP_DB)
+        if was_capped:
             capped = True
-        val = _parse_float_or_cap(raw, cap=PSNR_LOSSLESS_CAP_DB)
         if val is not None:
             out[key] = val
             vals.append(val)
     if vals:
-        out["xpsnr_min_db"] = min(vals)
-        out["xpsnr_avg_db"] = sum(vals) / len(vals)
+        out["xpsnr_min_db"] = min(vals)  # Conservative primary metric per FFmpeg XPSNR guidance.
+        out["xpsnr_plane_mean_db"] = sum(vals) / len(vals)  # Complementary arithmetic mean.
+    if capped:
+        out["xpsnr_lossless_capped"] = 1.0
     return out, capped
+
+
+def build_filter_graph(
+    *,
+    filter_expr: str,
+    orig_in_range: str,
+    cand_in_range: str,
+) -> str:
+    """Build explicit normalized ``yuv444p`` filtergraph respecting per-filter input order.
+
+    - ``xpsnr`` expects ``[ref][dist]xpsnr`` (official FFmpeg contract).
+    - ``ssim`` and ``psnr`` expect ``[dist][ref]<filter>``.
+    """
+    ref_norm = (
+        f"[0:v]scale=in_range={orig_in_range}:out_range={COMMON_COLOR_RANGE}"
+        f":out_color_matrix={COMMON_COLOR_MATRIX}:flags=accurate_rnd+full_chroma_int,"
+        f"format={COMMON_MEASUREMENT_PIX_FMT}[ref]"
+    )
+    dist_norm = (
+        f"[1:v]scale=in_range={cand_in_range}:out_range={COMMON_COLOR_RANGE}"
+        f":out_color_matrix={COMMON_COLOR_MATRIX}:flags=accurate_rnd+full_chroma_int,"
+        f"format={COMMON_MEASUREMENT_PIX_FMT}[dist]"
+    )
+    if filter_expr == "xpsnr":
+        return f"{ref_norm};{dist_norm};[ref][dist]xpsnr"
+    return f"{ref_norm};{dist_norm};[dist][ref]{filter_expr}"
 
 
 class FfmpegPerceptualMetricProvider:
@@ -192,24 +274,40 @@ class FfmpegPerceptualMetricProvider:
         self._detected_filters = caps
         return dict(caps)
 
-    def detect(self) -> ToolIdentity | None:
-        exe = self._resolve_ffmpeg()
-        if not exe:
-            return None
+    def _probe_tool_version(self, exe: str, pattern: str) -> str | None:
         res = run_safe_process([exe, "-version"], timeout_seconds=10.0)
         if res.exit_code != 0:
             return None
         first_line = (res.stdout.splitlines() or ["unknown"])[0]
-        match = re.search(r"ffmpeg version\s+([^\s]+)", first_line)
-        ver = match.group(1) if match else first_line.strip()
-        self._detected_version = ver
+        match = re.search(pattern, first_line)
+        return match.group(1) if match else first_line.strip()
+
+    def detect(self) -> ToolIdentity | None:
+        """Detect and pin BOTH ``ffmpeg`` AND ``ffprobe`` (required for alignment preflight)."""
+        ffmpeg_exe = self._resolve_ffmpeg()
+        ffprobe_exe = self._resolve_ffprobe()
+        if not ffmpeg_exe or not ffprobe_exe:
+            return None
+        ffmpeg_ver = self._probe_tool_version(ffmpeg_exe, r"ffmpeg version\s+([^\s]+)")
+        ffprobe_ver = self._probe_tool_version(ffprobe_exe, r"ffprobe version\s+([^\s]+)")
+        if not ffmpeg_ver or not ffprobe_ver:
+            return None
+        self._detected_version = ffmpeg_ver
         filters = self.detect_filters()
         return ToolIdentity(
             tool_id="ffmpeg_perceptual",
-            binary_name=Path(exe).name,
-            version=ver,
-            executable_sha256=compute_executable_sha256(exe),
-            capabilities={"filters": filters, "measurement_domain": COMMON_MEASUREMENT_PIX_FMT},
+            binary_name=Path(ffmpeg_exe).name,
+            version=ffmpeg_ver,
+            executable_sha256=compute_executable_sha256(ffmpeg_exe),
+            capabilities={
+                "filters": filters,
+                "measurement_domain": COMMON_MEASUREMENT_PIX_FMT,
+                "color_range": COMMON_COLOR_RANGE,
+                "color_matrix": COMMON_COLOR_MATRIX,
+                "ffprobe_binary": Path(ffprobe_exe).name,
+                "ffprobe_version": ffprobe_ver,
+                "ffprobe_sha256": compute_executable_sha256(ffprobe_exe),
+            },
         )
 
     def _probe_stream(self, path: Path) -> StreamProbeInfo | None:
@@ -223,13 +321,17 @@ class FfmpegPerceptualMetricProvider:
                 "error",
                 "-select_streams",
                 "v:0",
+                "-count_frames",
                 "-show_entries",
-                "stream=width,height,pix_fmt,color_range,color_space,color_primaries,color_transfer,nb_frames",
+                (
+                    "stream=width,height,pix_fmt,color_range,color_space,"
+                    "color_primaries,color_transfer,nb_frames,nb_read_frames"
+                ),
                 "-of",
                 "json",
                 str(path),
             ],
-            timeout_seconds=10.0,
+            timeout_seconds=15.0,
         )
         if res.exit_code != 0:
             return None
@@ -241,21 +343,24 @@ class FfmpegPerceptualMetricProvider:
         if not streams:
             return None
         s = streams[0]
-        raw_frames = s.get("nb_frames")
-        nb_frames: int | None = None
-        if isinstance(raw_frames, str) and raw_frames.isdigit():
-            nb_frames = int(raw_frames)
-        elif isinstance(raw_frames, int):
-            nb_frames = raw_frames
+
+        def _parse_int(val: Any) -> int | None:
+            if isinstance(val, int):
+                return val
+            if isinstance(val, str) and val.isdigit():
+                return int(val)
+            return None
+
         return StreamProbeInfo(
-            width=int(s["width"]) if s.get("width") is not None else None,
-            height=int(s["height"]) if s.get("height") is not None else None,
+            width=_parse_int(s.get("width")),
+            height=_parse_int(s.get("height")),
             pix_fmt=str(s["pix_fmt"]) if s.get("pix_fmt") else None,
             color_range=str(s["color_range"]) if s.get("color_range") else None,
             color_space=str(s["color_space"]) if s.get("color_space") else None,
             color_primaries=str(s["color_primaries"]) if s.get("color_primaries") else None,
             color_transfer=str(s["color_transfer"]) if s.get("color_transfer") else None,
-            nb_frames=nb_frames,
+            nb_frames=_parse_int(s.get("nb_frames")),
+            nb_read_frames=_parse_int(s.get("nb_read_frames")),
         )
 
     def _run_pair_filter(
@@ -265,11 +370,13 @@ class FfmpegPerceptualMetricProvider:
         original_path: Path,
         candidate_path: Path,
         filter_expr: str,
+        orig_in_range: str,
+        cand_in_range: str,
     ) -> tuple[int, str, bool]:
-        graph = (
-            f"[0:v]format={COMMON_MEASUREMENT_PIX_FMT}[ref];"
-            f"[1:v]format={COMMON_MEASUREMENT_PIX_FMT}[dist];"
-            f"[dist][ref]{filter_expr}"
+        graph = build_filter_graph(
+            filter_expr=filter_expr,
+            orig_in_range=orig_in_range,
+            cand_in_range=cand_in_range,
         )
         cmd = [
             ffmpeg_exe,
@@ -292,19 +399,57 @@ class FfmpegPerceptualMetricProvider:
         res = run_safe_process(cmd, timeout_seconds=self._timeout_seconds)
         return res.exit_code, res.stderr, res.timed_out
 
+    def _validate_color_compatibility(
+        self,
+        orig_info: StreamProbeInfo,
+        cand_info: StreamProbeInfo,
+        diag: PerceptualDiagnostics,
+    ) -> bool:
+        for attr, label in (
+            ("color_primaries", "color_primaries"),
+            ("color_transfer", "color_transfer"),
+        ):
+            o_val = (getattr(orig_info, attr) or "").lower()
+            c_val = (getattr(cand_info, attr) or "").lower()
+            if o_val in HDR_TRANSFER_OR_PRIMARIES or c_val in HDR_TRANSFER_OR_PRIMARIES:
+                diag.warnings.append(f"unsupported_hdr_{label}:{o_val}->{c_val}")
+                return False
+            if (
+                o_val
+                and c_val
+                and o_val != "unknown"
+                and c_val != "unknown"
+                and o_val != c_val
+            ):
+                diag.warnings.append(f"incompatible_{label}:{o_val}->{c_val}")
+                return False
+        return True
+
     def compare(self, original_path: Path, candidate_path: Path) -> dict[str, float]:
-        """Compare two still images in a common ``yuv444p`` domain (read-only)."""
+        """Compare two verified single-frame SDR images in canonical ``yuv444p`` full-range."""
         diag = PerceptualDiagnostics()
         self.last_diagnostics = diag
         ffmpeg_exe = self._resolve_ffmpeg()
+        ffprobe_exe = self._resolve_ffprobe()
         if not ffmpeg_exe:
             diag.unavailable_metrics.extend(["ssim", "psnr", "xpsnr"])
             diag.warnings.append("ffmpeg_executable_not_found")
+            return {}
+        if not ffprobe_exe:
+            diag.unavailable_metrics.extend(["ssim", "psnr", "xpsnr"])
+            diag.warnings.append("ffprobe_executable_not_found")
             return {}
         if not original_path.is_file() or not candidate_path.is_file():
             diag.unavailable_metrics.extend(["ssim", "psnr", "xpsnr"])
             diag.warnings.append("input_file_missing")
             return {}
+
+        ident = self.detect()
+        if ident is not None:
+            diag.ffmpeg_version = ident.version
+            diag.ffmpeg_sha256 = ident.executable_sha256
+            diag.ffprobe_version = str(ident.capabilities.get("ffprobe_version") or "")
+            diag.ffprobe_sha256 = ident.capabilities.get("ffprobe_sha256")
 
         filters = self.detect_filters()
         diag.available_filters = dict(filters)
@@ -315,6 +460,7 @@ class FfmpegPerceptualMetricProvider:
             diag.unavailable_metrics.extend(["ssim", "psnr", "xpsnr"])
             diag.warnings.append("ffprobe_stream_unreadable")
             return {}
+
         diag.original_stream = {
             "width": orig_info.width,
             "height": orig_info.height,
@@ -323,7 +469,7 @@ class FfmpegPerceptualMetricProvider:
             "color_space": orig_info.color_space,
             "color_primaries": orig_info.color_primaries,
             "color_transfer": orig_info.color_transfer,
-            "nb_frames": orig_info.nb_frames,
+            "frame_count": orig_info.effective_frame_count,
         }
         diag.candidate_stream = {
             "width": cand_info.width,
@@ -333,10 +479,18 @@ class FfmpegPerceptualMetricProvider:
             "color_space": cand_info.color_space,
             "color_primaries": cand_info.color_primaries,
             "color_transfer": cand_info.color_transfer,
-            "nb_frames": cand_info.nb_frames,
+            "frame_count": cand_info.effective_frame_count,
         }
 
-        # Strict alignment guard: NO automatic resize/crop/alignment.
+        # P0: Reject animated, multipage, video, or indeterminate frame counts.
+        orig_fc = orig_info.effective_frame_count
+        cand_fc = cand_info.effective_frame_count
+        if orig_fc != 1 or cand_fc != 1:
+            diag.unavailable_metrics.extend(["ssim", "psnr", "xpsnr"])
+            diag.warnings.append(f"non_static_media_rejected:{orig_fc}->{cand_fc}")
+            return {}
+
+        # P0: Strict dimension alignment (zero automatic resize/crop).
         if (
             orig_info.width is None
             or orig_info.height is None
@@ -347,13 +501,17 @@ class FfmpegPerceptualMetricProvider:
             diag.warnings.append("dimension_mismatch")
             return {}
 
-        if (
-            orig_info.color_range
-            and cand_info.color_range
-            and orig_info.color_range != cand_info.color_range
-        ):
+        # P0: Color primaries/transfer compatibility guard.
+        if not self._validate_color_compatibility(orig_info, cand_info, diag):
+            diag.unavailable_metrics.extend(["ssim", "psnr", "xpsnr"])
+            return {}
+
+        orig_in_range = _infer_input_range(orig_info)
+        cand_in_range = _infer_input_range(cand_info)
+        if orig_in_range != cand_in_range:
             diag.warnings.append(
-                f"color_range_differs:{orig_info.color_range}->{cand_info.color_range}"
+                f"color_range_normalized:{orig_in_range}->{COMMON_COLOR_RANGE},"
+                f"{cand_in_range}->{COMMON_COLOR_RANGE}"
             )
 
         metrics: dict[str, float] = {}
@@ -364,6 +522,8 @@ class FfmpegPerceptualMetricProvider:
                 original_path=original_path,
                 candidate_path=candidate_path,
                 filter_expr="ssim",
+                orig_in_range=orig_in_range,
+                cand_in_range=cand_in_range,
             )
             parsed = _parse_ssim(stderr) if (rc == 0 and not timed_out) else {}
             if parsed:
@@ -380,12 +540,14 @@ class FfmpegPerceptualMetricProvider:
                 original_path=original_path,
                 candidate_path=candidate_path,
                 filter_expr="psnr",
+                orig_in_range=orig_in_range,
+                cand_in_range=cand_in_range,
             )
             parsed, capped = _parse_psnr(stderr) if (rc == 0 and not timed_out) else ({}, False)
             if parsed:
                 metrics.update(parsed)
                 if capped:
-                    diag.exact_match_psnr_capped = True
+                    diag.psnr_capped = True
             else:
                 diag.unavailable_metrics.append("psnr")
                 diag.warnings.append("psnr_timeout" if timed_out else "psnr_failed")
@@ -398,12 +560,14 @@ class FfmpegPerceptualMetricProvider:
                 original_path=original_path,
                 candidate_path=candidate_path,
                 filter_expr="xpsnr",
+                orig_in_range=orig_in_range,
+                cand_in_range=cand_in_range,
             )
             parsed, capped = _parse_xpsnr(stderr) if (rc == 0 and not timed_out) else ({}, False)
             if parsed:
                 metrics.update(parsed)
                 if capped:
-                    diag.exact_match_psnr_capped = True
+                    diag.xpsnr_capped = True
             else:
                 diag.unavailable_metrics.append("xpsnr")
                 diag.warnings.append("xpsnr_timeout" if timed_out else "xpsnr_failed")

@@ -87,6 +87,7 @@ def evaluate_transformation(
         )
 
     perceptual: dict[str, float] | None = None
+    perceptual_warnings: list[str] = []
     if (
         perceptual_provider is not None
         and request.original_path is not None
@@ -100,6 +101,16 @@ def evaluate_transformation(
             )
         )
         perceptual = perceptual_provider.compare(request.original_path, request.candidate_path)
+        diag = getattr(perceptual_provider, "last_diagnostics", None)
+        to_tokens = getattr(diag, "to_warning_tokens", None)
+        if callable(to_tokens):
+            perceptual_warnings.extend(str(tok) for tok in to_tokens())
+            ff_sha = getattr(diag, "ffmpeg_sha256", None)
+            fp_sha = getattr(diag, "ffprobe_sha256", None)
+            if ff_sha:
+                perceptual_warnings.append(f"perceptual_ffmpeg_sha256:{ff_sha[:16]}")
+            if fp_sha:
+                perceptual_warnings.append(f"perceptual_ffprobe_sha256:{fp_sha[:16]}")
 
     orig_validity = assess_original_validity(orig_fact)
     hard_gates = [
@@ -107,6 +118,7 @@ def evaluate_transformation(
         for rule in HARD_GATE_RULES
     ]
     integrity_verdict, reason_codes, warnings = aggregate_integrity(hard_gates, orig_validity)
+    warnings = [*warnings, *perceptual_warnings]
 
     orig_bytes = request.original_bytes if request.original_bytes is not None else (
         orig_fact.size_bytes if orig_fact is not None else None

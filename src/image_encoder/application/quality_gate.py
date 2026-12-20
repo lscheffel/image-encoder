@@ -408,8 +408,14 @@ def _attach_perceptual_diagnostics(
         res.warnings.append(f"perceptual_unavailable:{','.join(diag.unavailable_metrics)}")
     res.data["perceptual_diagnostics"] = {
         "measurement_domain": diag.measurement_domain,
+        "color_normalization": diag.color_normalization,
         "available_filters": diag.available_filters,
         "unavailable_metrics": diag.unavailable_metrics,
         "warnings": diag.warnings,
-        "exact_match_psnr_capped": diag.exact_match_psnr_capped,
+        "psnr_capped": diag.psnr_capped,
+        "xpsnr_capped": diag.xpsnr_capped,
+        "ffmpeg_version": diag.ffmpeg_version,
+        "ffmpeg_sha256": diag.ffmpeg_sha256,
+        "ffprobe_version": diag.ffprobe_version,
+        "ffprobe_sha256": diag.ffprobe_sha256,
     }
