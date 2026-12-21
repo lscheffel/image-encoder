@@ -15,7 +15,7 @@ verification_gate: PASSED
 # Evidence Record — ADR-006: Core Headless, Execução Windows Nativa e Contrato de Handoff image-rotation (C5)
 
 > **Documento de Evidência e Certificação Algorítmica de Conclusão**  
-> Gerado automaticamente pelo Gatekeeper Janitor (`adr-archive / audit.py`).  
+> Gerado automaticamente pelo Gatekeeper Janitor (`spx adr archive` / `synpraxis/toolbox/adr_janitor.py`).  
 > Este artefato certifica a conclusão fundacional da `ADR-006` com base em evidências verificáveis e ADRs realizadoras (sem fabricação de checklist ou percentuais).
 
 ---
@@ -30,8 +30,8 @@ verification_gate: PASSED
 | **Data de Conclusão (Auditoria)** | 2026-12-21 |
 | **Natureza do Registro** | **Fundacional / Sem TODO próprio** (`NO_TODO_INTENTIONAL`) |
 | **Branch Git** | `feat/adr-lifecycle-remediation-and-td004` |
-| **Commit SHA de Validação** | `b62107f` |
-| **Gatekeeper Algorítmico** | `audit.py` (Janitor SOTA Engine) |
+| **Commit SHA de Validação** | `53c9773` |
+| **Gatekeeper Algorítmico** | `synpraxis/toolbox/adr_janitor.py` (`spx adr archive`) |
 | **Status Final de Governança** | `CONSOLIDADA` ✅ |
 
 ---
@@ -55,7 +55,11 @@ Arquitetura prescrita em ADR-006 aplicada em conformidade com o Blueprint e Impl
 
 ### Evidências Verificáveis Declaradas (`evidence`)
 
-- `- src/image_encoder/application/`
+- `src/image_encoder/application/`
+- `src/image_encoder/cli/main.py`
+- `src/image_encoder/core/handoff/`
+- `tests/test_phase4a_cli.py`
+- `tests/test_phase4c_handoff.py`
 
 
 ---
@@ -99,7 +103,7 @@ Com a geração deste Evidence Record, os artefatos de trabalho da `ADR-006` for
 [CERTIFICADO DE IMPLEMENTAÇÃO E GOVERNANÇA]
 ADR: ADR-006
 DATA: 2026-12-21
-HASH DE VALIDAÇÃO: 6BB1843AB3A9C8A6
-GATEKEEPER: adr-archive / audit.py v2.1.0
+HASH DE VALIDAÇÃO: C79505B933AC1A9B
+GATEKEEPER: synpraxis/toolbox/adr_janitor.py (spx adr archive)
 VEREDITO: DECISION SET CONSOLIDADO COM SUCESSO
 ```

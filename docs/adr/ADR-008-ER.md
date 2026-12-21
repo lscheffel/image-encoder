@@ -14,7 +14,7 @@ verification_gate: PASSED
 # Evidence Record — ADR-008: Quality Gate Operacional Independente do Encoder
 
 > **Documento de Evidência e Certificação Algorítmica de Conclusão**  
-> Gerado automaticamente pelo Gatekeeper Janitor (`adr-archive / audit.py`).  
+> Gerado automaticamente pelo Gatekeeper Janitor (`spx adr archive` / `synpraxis/toolbox/adr_janitor.py`).  
 > Este artefato constitui a prova imutável e verificável de que o Decision Set da `ADR-008` foi 100% implementado e auditado.
 
 ---
@@ -29,8 +29,8 @@ verification_gate: PASSED
 | **Data de Conclusão (Auditoria)** | 2026-12-21 |
 | **Taxa de Conclusão de Tarefas** | **100%** (34/34 tarefas concluídas) |
 | **Branch Git** | `feat/adr-lifecycle-remediation-and-td004` |
-| **Commit SHA de Validação** | `b62107f` |
-| **Gatekeeper Algorítmico** | `audit.py` (Janitor SOTA Engine) |
+| **Commit SHA de Validação** | `53c9773` |
+| **Gatekeeper Algorítmico** | `synpraxis/toolbox/adr_janitor.py` (`spx adr archive`) |
 | **Status Final de Governança** | `CONSOLIDADA` ✅ |
 
 ---
@@ -130,7 +130,7 @@ Com a geração deste Evidence Record, os artefatos de trabalho da `ADR-008` for
 [CERTIFICADO DE IMPLEMENTAÇÃO E GOVERNANÇA]
 ADR: ADR-008
 DATA: 2026-12-21
-HASH DE VALIDAÇÃO: 28CAF76DAFD9E76C
-GATEKEEPER: adr-archive / audit.py v2.1.0
+HASH DE VALIDAÇÃO: 17A9B62D129B9036
+GATEKEEPER: synpraxis/toolbox/adr_janitor.py (spx adr archive)
 VEREDITO: DECISION SET CONSOLIDADO COM SUCESSO
 ```

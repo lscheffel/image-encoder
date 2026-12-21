@@ -14,7 +14,7 @@ verification_gate: PASSED
 # Evidence Record — ADR-010: Motor de Conversão em Lote Declarativo e Política No-Worse-Off
 
 > **Documento de Evidência e Certificação Algorítmica de Conclusão**  
-> Gerado automaticamente pelo Gatekeeper Janitor (`adr-archive / audit.py`).  
+> Gerado automaticamente pelo Gatekeeper Janitor (`spx adr archive` / `synpraxis/toolbox/adr_janitor.py`).  
 > Este artefato certifica a conclusão fundacional da `ADR-010` com base em evidências verificáveis e ADRs realizadoras (sem fabricação de checklist ou percentuais).
 
 ---
@@ -29,8 +29,8 @@ verification_gate: PASSED
 | **Data de Conclusão (Auditoria)** | 2026-12-21 |
 | **Natureza do Registro** | **Fundacional / Sem TODO próprio** (`NO_TODO_INTENTIONAL`) |
 | **Branch Git** | `feat/adr-lifecycle-remediation-and-td004` |
-| **Commit SHA de Validação** | `b62107f` |
-| **Gatekeeper Algorítmico** | `audit.py` (Janitor SOTA Engine) |
+| **Commit SHA de Validação** | `53c9773` |
+| **Gatekeeper Algorítmico** | `synpraxis/toolbox/adr_janitor.py` (`spx adr archive`) |
 | **Status Final de Governança** | `CONSOLIDADA` ✅ |
 
 ---
@@ -49,7 +49,11 @@ Arquitetura prescrita em ADR-010 aplicada em conformidade com o Blueprint e Impl
 
 ### Evidências Verificáveis Declaradas (`evidence`)
 
-- `- src/image_encoder/core/encoder/`
+- `src/image_encoder/core/encoder/`
+- `src/image_encoder/adapters/ffmpeg_encoder.py`
+- `src/image_encoder/application/encode.py`
+- `tests/test_phase5a_encode.py`
+- `tests/test_td004_color_tags.py`
 
 
 ---
@@ -69,7 +73,9 @@ Arquitetura prescrita em ADR-010 aplicada em conformidade com o Blueprint e Impl
 
 ### Débitos Mitigados por esta ADR
 
-- Nenhum débito pré-existente foi explicitamente vinculado a esta ADR.
+| ID Débito | Domínio | Severidade | Descrição |
+|---|---|---|---|
+| `TD-004` | encoding | medium | Observado empiricamente na Fase 5B Rev. 3 e corrigido em ADR-010 Rev. 5: FfmpegEncoderAdapter agora sonda a origem via ffprobe e emite tags SDR explícitas apenas quando conhecidas (ou bt709/tv para fontes RGB/GBR SDR), nunca inventando matriz para YCbCr sem tag nem emitindo tags SDR em HDR/BT.2020. |
 
 ### Débitos Incidentais Descarregados Durante a Execução
 
@@ -93,7 +99,7 @@ Com a geração deste Evidence Record, os artefatos de trabalho da `ADR-010` for
 [CERTIFICADO DE IMPLEMENTAÇÃO E GOVERNANÇA]
 ADR: ADR-010
 DATA: 2026-12-21
-HASH DE VALIDAÇÃO: 51A970D3E44553FA
-GATEKEEPER: adr-archive / audit.py v2.1.0
+HASH DE VALIDAÇÃO: 64B276211A987B0D
+GATEKEEPER: synpraxis/toolbox/adr_janitor.py (spx adr archive)
 VEREDITO: DECISION SET CONSOLIDADO COM SUCESSO
 ```

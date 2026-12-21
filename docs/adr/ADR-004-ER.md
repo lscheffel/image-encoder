@@ -15,7 +15,7 @@ verification_gate: PASSED
 # Evidence Record — ADR-004: Quality Gate em Duas Camadas (Hard Gates vs Soft Metrics) (C3)
 
 > **Documento de Evidência e Certificação Algorítmica de Conclusão**  
-> Gerado automaticamente pelo Gatekeeper Janitor (`adr-archive / audit.py`).  
+> Gerado automaticamente pelo Gatekeeper Janitor (`spx adr archive` / `synpraxis/toolbox/adr_janitor.py`).  
 > Este artefato certifica a conclusão fundacional da `ADR-004` com base em evidências verificáveis e ADRs realizadoras (sem fabricação de checklist ou percentuais).
 
 ---
@@ -30,8 +30,8 @@ verification_gate: PASSED
 | **Data de Conclusão (Auditoria)** | 2026-12-21 |
 | **Natureza do Registro** | **Fundacional / Sem TODO próprio** (`NO_TODO_INTENTIONAL`) |
 | **Branch Git** | `feat/adr-lifecycle-remediation-and-td004` |
-| **Commit SHA de Validação** | `b62107f` |
-| **Gatekeeper Algorítmico** | `audit.py` (Janitor SOTA Engine) |
+| **Commit SHA de Validação** | `53c9773` |
+| **Gatekeeper Algorítmico** | `synpraxis/toolbox/adr_janitor.py` (`spx adr archive`) |
 | **Status Final de Governança** | `CONSOLIDADA` ✅ |
 
 ---
@@ -55,7 +55,10 @@ Arquitetura prescrita em ADR-004 aplicada em conformidade com o Blueprint e Impl
 
 ### Evidências Verificáveis Declaradas (`evidence`)
 
-- `- src/image_encoder/core/quality_gate/`
+- `src/image_encoder/core/quality_gate/`
+- `src/image_encoder/application/quality_gate.py`
+- `tests/test_phase4b_quality_gate.py`
+- `tests/test_phase5a_encode.py`
 
 
 ---
@@ -97,7 +100,7 @@ Com a geração deste Evidence Record, os artefatos de trabalho da `ADR-004` for
 [CERTIFICADO DE IMPLEMENTAÇÃO E GOVERNANÇA]
 ADR: ADR-004
 DATA: 2026-12-21
-HASH DE VALIDAÇÃO: 0DFE2FDD4AD5126C
-GATEKEEPER: adr-archive / audit.py v2.1.0
+HASH DE VALIDAÇÃO: 563F1814269BF011
+GATEKEEPER: synpraxis/toolbox/adr_janitor.py (spx adr archive)
 VEREDITO: DECISION SET CONSOLIDADO COM SUCESSO
 ```
