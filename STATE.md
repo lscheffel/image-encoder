@@ -1,6 +1,6 @@
 # STATE — Memória Persistente do Projeto (`image-encoder`)
 
-> **Última consolidação (`M0`):** `2026-12-20`
+> **Última consolidação (`M0 Rev. 4`):** `2026-12-21`
 > **Branch ativa:** `feat/phase5b-ffmpeg-perceptual-calibration`
 > **Baseline funcional (HEAD pré-`M0`):** `025e0134709e27b8843eb0a28b821a3e3c5a45b6`
 > **Branch `main` (intocada):** `7117a96d3c701ed196e7fd2b1c299cfd947a4e78`

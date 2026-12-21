@@ -1,4 +1,4 @@
-# Relatório de Auditoria Documental (`M0 Rev. 2` — `technical-documentation` v2.1.0)
+# Relatório de Auditoria Documental (`M0 Rev. 2` + Adendos `Rev. 3–4` — `technical-documentation` v2.1.0)
 
 - **Data:** `2026-12-21`
 - **Branch:** `feat/phase5b-ffmpeg-perceptual-calibration`
@@ -12,7 +12,7 @@
 
 ## 1. Auditoria dos 6 Pilares Canônicos
 
-| Pilar | Arquivo | Ação em `M0` | Estado em `M0 Rev. 2` |
+| Pilar | Arquivo | Ação em `M0` | Estado em `M0 Rev. 4` |
 | :---: | :--- | :---: | :--- |
 | 1 | `README.md` | **UPDATE** | Completo (arquitetura Mermaid, mapa, requisitos, `structural_only`) |
 | 2 | `CHANGELOG.md` | **CREATE** | Keep a Changelog sincronizado com commits reais |
@@ -67,3 +67,10 @@
 
 - Zero alterações em `src/`, `tests/`, `scripts/`, `pyproject.toml`, `image-rotation` ou schema SQLite (`v4`).
 - `assurance_scope="structural_only"`, `parameters_calibrated=False` e `min_savings_pct=None` preservados integralmente.
+
+---
+
+## 7. Adendo — Revisões Finais `M0 Rev. 3` e `M0 Rev. 4`
+
+- **`M0 Rev. 3` (`4055363`):** eliminadas referências residuais obsoletas a estados antigos de `ADR-004`/`006`/`007` em `ADR-008.md` e `ADR-009.md`; ajustado owner de `TD-008` para `project-maintainers` com `upstream_dependency` externa não confirmada; adicionado campo `domain` aos 11 débitos (eliminando `Domínio: None` no relatório do Janitor).
+- **`M0 Rev. 4`:** contextualizado como diagnóstico histórico o trecho inicial de `ADR-008.md` §1; removido path absoluto local (`/home/loupan/...`) de `ADR-009.md` §1 em favor do identificador lógico portátil `image-rotation`; atualizadas referências de revisão para `M0 Rev. 4` em `ADR-008.md`, `ADR-009.md`, `STATE.md` (data `2026-12-21`) e neste relatório.
