@@ -34,12 +34,12 @@
 | `ADR-001` | Congelamento do Benchmark nos 6 Casos-Oráculo | `FROZEN` | `FROZEN` | `frozen/` | — | `FROZEN_OK` (links corrigidos) |
 | `ADR-002` | Identidade, Proveniência (DAG) e Estados Ortogonais | `ACCEPTED` | `CONSOLIDADA` | `archive/` + `ADR-002-ER.md` | — | `ARCHIVED_OK` |
 | `ADR-003` | Persistência SQLite (WAL) + Manifestos Selados | `ACCEPTED` | `CONSOLIDADA` | `archive/` + `ADR-003-ER.md` | `ADR-002` | `ARCHIVED_OK` |
-| `ADR-004` | Quality Gate em Duas Camadas | `ACCEPTED` | Realizada via `008`/`010` | Ativa (`NO_TODO`) | `ADR-002` | Fundacional ativa (links corrigidos) |
+| `ADR-004` | Quality Gate em Duas Camadas | `ACCEPTED` | `REALIZADA_VIA_ADR-008_ADR-010` | Ativa (`NO_TODO`) | `ADR-002` | Fundacional ativa (sem TODO próprio) |
 | `ADR-005` | Topologias Configuráveis, Staging e Shards ZIP | `ACCEPTED` | `CONSOLIDADA` | `archive/` + `ADR-005-ER.md` | `ADR-002`, `ADR-003` | `ARCHIVED_OK` |
-| `ADR-006` | Core Headless e Contrato `image-rotation` | `ACCEPTED` | Realizada via `007`/`009` | Ativa (`NO_TODO`) | `ADR-002`, `ADR-003` | Fundacional ativa (links corrigidos) |
-| `ADR-007` | Application Services e CLI Operacional | `ACCEPTED` | `CONSOLIDADA` | **`archive/` + `ADR-007-ER.md`** | `ADR-002`, `ADR-003`, `ADR-005` | **`ARCHIVED_OK` (arquivada em `M0`)** |
-| `ADR-008` | Quality Gate Operacional Independente | `ACCEPTED` | `33/34` (`PENDENTE` no índice) | Ativa (`IN_PROGRESS`) | `ADR-002`, `003`, `004`, `007` | `DEC-014` parcial (`hdr_strict`/limiares abertos) |
-| `ADR-009` | Handoff e Integração `image-rotation` | `ACCEPTED` | `25/25` (4C `COMPLETE`) | Ativa (`READY_TO_GENERATE_ER`) | `ADR-002`, `003`, `006`, `008` | Bloqueada por `UNRESOLVED_DEPENDENCY` (`006`/`008`) |
+| `ADR-006` | Core Headless e Contrato `image-rotation` | `ACCEPTED` | `REALIZADA_VIA_ADR-007_ADR-009` | Ativa (`NO_TODO`) | `ADR-002`, `ADR-003` | Fundacional ativa (4D `DEFERRED`) |
+| `ADR-007` | Application Services e CLI Operacional | `ACCEPTED` | `CONSOLIDADA` | **`archive/` + `ADR-007-ER.md`** | `ADR-002`, `ADR-003`, `ADR-005` | **`ARCHIVED_OK` (`TD-008` ref `./ADR-007.md` no ER)** |
+| `ADR-008` | Quality Gate Operacional Independente | `ACCEPTED` | `IN_PROGRESS` (`33/34`) | Ativa (`IN_PROGRESS`) | `ADR-002`, `003`, `004`, `007` | `DEC-014` parcial (`hdr_strict`/limiares abertos) |
+| `ADR-009` | Handoff e Integração `image-rotation` | `ACCEPTED` | `CONCLUIDA` (`25/25`, 4C `COMPLETE`) | Ativa (`READY_TO_GENERATE_ER`) | `ADR-002`, `003`, `006`, `008` | Bloqueada por `UNRESOLVED_DEPENDENCY` (`006`/`008`) |
 | `ADR-010` | Conversão Declarativa e *No-Worse-Off* (Rev. 4) | `ACCEPTED` | `CONCLUIDA` | Ativa (`NO_TODO`) | `ADR-002`, `003`, `004`, `007`, `008` | Concluída em 5A; perfis não calibrados |
 
 > **Esclarecimento crítico sobre `DEC-014`:** existem dois `DEC-014` distintos em ledgers locais diferentes:
@@ -50,7 +50,7 @@
 
 ## 3. Resumo do Registro de Débito Técnico
 
-Fonte canônica: [`docs/governance/tech-debt-registry.json`](./docs/governance/tech-debt-registry.json) (`10` itens: `5 OPEN`, `2 DEFERRED`, `3 ACCEPTED_RISK`, `0 RESOLVED`).
+Fonte canônica: [`docs/governance/tech-debt-registry.json`](./docs/governance/tech-debt-registry.json) (`11` itens: `6 OPEN`, `2 DEFERRED`, `3 ACCEPTED_RISK`, `0 RESOLVED`). Política de ownership: `project-maintainers` (atribuição explícita exigida ao promover para `IN_PROGRESS`, sem nomes pessoais inventados).
 
 | ID | Prioridade | Status | Categoria | Resumo | Marco alvo |
 | :--- | :---: | :---: | :--- | :--- | :--- |
@@ -58,10 +58,11 @@ Fonte canônica: [`docs/governance/tech-debt-registry.json`](./docs/governance/t
 | `TD-002` | `P1` | `OPEN` | `unverified_behavior` | Validação real HEIC 10-bit HDR / Display P3 (`hdr_strict`) | `M1` |
 | `TD-004` | `P2` | `OPEN` | `known_limitation` | `FfmpegEncoderAdapter` não emite `-colorspace`/`-color_range` | `M1` |
 | `TD-005` | `P2` | `OPEN` | `unverified_behavior` | Placeholders online-only do Google Drive (`G:\`) não testados | `M2` |
-| `TD-009` | `P3` | `OPEN` | `unverified_behavior` | Reexecução de `calibrate_sdr.py` com `git_dirty=False` e CI remoto | `M2` |
+| `TD-009` | `P3` | `OPEN` | `unverified_behavior` | Relatório exploratório Rev. 3 gerado com `git_dirty=True` | `M1` |
+| `TD-011` | `P3` | `OPEN` | `future_enhancement` | Ausência de workflow de CI automatizado (`.github/workflows/`) | `M2` |
 | `TD-003` | `P2` | `ACCEPTED_RISK` | `known_limitation` | Limitações de SSIM/PSNR/XPSNR e exigência de ExifTool (fail-closed) | — |
 | `TD-007` | `P2` | `ACCEPTED_RISK` | `known_limitation` | Durabilidade de diretório Windows NTFS vs POSIX `fsync(dir)` | — |
-| `TD-008` | `P3` | `ACCEPTED_RISK` | `known_limitation` | Links legados em ERs auto-gerados e ADRs arquivadas | — |
+| `TD-008` | `P3` | `ACCEPTED_RISK` | `known_limitation` | Links quebrados em ERs gerados (`002`/`003`/`005`/`007`) e arquivo histórico | — |
 | `TD-006` | `P3` | `DEFERRED` | `deferred_capability` | API local / Web UI (Fase 4D) | — |
 | `TD-010` | `P3` | `DEFERRED` | `future_enhancement` | Automação de upload/verificação direta no TeraBox | — |
 

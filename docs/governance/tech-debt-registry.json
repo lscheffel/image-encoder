@@ -1,11 +1,17 @@
 {
   "schema_version": "1.0",
   "project": "image-encoder",
-  "updated_at": "2026-12-20T20:35:00+00:00",
+  "updated_at": "2026-12-21T08:45:00+00:00",
   "lifecycle_states": ["OPEN", "IN_PROGRESS", "RESOLVED", "DEFERRED", "ACCEPTED_RISK", "WONT_FIX"],
+  "ownership_policy": {
+    "model": "project_level_role",
+    "default_owner": "project-maintainers",
+    "rule": "No personal names are assigned without explicit authorization. Any OPEN debt transitioning to IN_PROGRESS must have an explicit execution owner confirmed at milestone kickoff."
+  },
   "debts": [
     {
       "id": "TD-001",
+      "owner": "project-maintainers (unassigned_for_execution)",
       "category": "known_limitation",
       "severity": "high",
       "priority": "P1",
@@ -22,10 +28,11 @@
       "target_milestone": "M1 — Corpus Real & Calibração",
       "deferral_justification": null,
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-20T20:35:00+00:00"
+      "updated_at": "2026-12-21T08:45:00+00:00"
     },
     {
       "id": "TD-002",
+      "owner": "project-maintainers (unassigned_for_execution)",
       "category": "unverified_behavior",
       "severity": "high",
       "priority": "P1",
@@ -42,10 +49,11 @@
       "target_milestone": "M1 — Corpus Real & Calibração",
       "deferral_justification": null,
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-20T20:35:00+00:00"
+      "updated_at": "2026-12-21T08:45:00+00:00"
     },
     {
       "id": "TD-003",
+      "owner": "project-maintainers",
       "category": "known_limitation",
       "severity": "medium",
       "priority": "P2",
@@ -62,10 +70,11 @@
       "target_milestone": null,
       "deferral_justification": "Trade-off arquitetural intencional para manter zero dependências Python obrigatórias.",
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-20T20:35:00+00:00"
+      "updated_at": "2026-12-21T08:45:00+00:00"
     },
     {
       "id": "TD-004",
+      "owner": "project-maintainers (unassigned_for_execution)",
       "category": "known_limitation",
       "severity": "medium",
       "priority": "P2",
@@ -78,14 +87,15 @@
       "operational_impact": "encode run --perceptual-metrics registra perceptual_unavailable até que o encoder passe a sinalizar tags SDR explicitamente (via revisão controlada de ADR-010).",
       "dependencies": ["ADR-010"],
       "evidence": "tests/test_phase5b_perceptual.py::test_real_encode_run_and_resume_persists_perceptual_diagnostics",
-      "resolution_criteria": "Aprovar pequena revisão de ADR-010/FfmpegEncoderAdapter para emitir -colorspace/-color_range explícitos em saídas SDR e revalidar no Windows NTFS e WSL2.",
+      "resolution_criteria": "Aprovar revisão controlada de ADR-010/FfmpegEncoderAdapter para emitir -colorspace/-color_range explícitos em saídas SDR e revalidar no Windows NTFS e WSL2.",
       "target_milestone": "M1 — Corpus Real & Calibração",
       "deferral_justification": "Mantido fora do escopo de M0 e Fase 5B Rev. 3/4 para preservar fingerprints e contratos da Fase 5A.",
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-20T20:35:00+00:00"
+      "updated_at": "2026-12-21T08:45:00+00:00"
     },
     {
       "id": "TD-005",
+      "owner": "project-maintainers (unassigned_for_execution)",
       "category": "unverified_behavior",
       "severity": "medium",
       "priority": "P2",
@@ -102,10 +112,11 @@
       "target_milestone": "M2 — Hardening Operacional",
       "deferral_justification": null,
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-20T20:35:00+00:00"
+      "updated_at": "2026-12-21T08:45:00+00:00"
     },
     {
       "id": "TD-006",
+      "owner": "project-maintainers",
       "category": "deferred_capability",
       "severity": "low",
       "priority": "P3",
@@ -122,10 +133,11 @@
       "target_milestone": null,
       "deferral_justification": "Modelo B (CLI JSON out-of-process) atende integralmente ao ciclo bilateral atual sem complexidade de servidor local.",
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-20T20:35:00+00:00"
+      "updated_at": "2026-12-21T08:45:00+00:00"
     },
     {
       "id": "TD-007",
+      "owner": "project-maintainers",
       "category": "known_limitation",
       "severity": "medium",
       "priority": "P2",
@@ -142,50 +154,59 @@
       "target_milestone": null,
       "deferral_justification": "Limitação estrutural da plataforma Windows NTFS com Python stdlib.",
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-20T20:35:00+00:00"
+      "updated_at": "2026-12-21T08:45:00+00:00"
     },
     {
       "id": "TD-008",
+      "owner": "synpraxis-adr-archive-maintainers",
       "category": "known_limitation",
       "severity": "low",
       "priority": "P3",
       "status": "ACCEPTED_RISK",
-      "title": "Links legados em Evidence Records (ER) auto-gerados e ADRs arquivadas",
-      "description": "Os arquivos ADR-002-ER.md, ADR-003-ER.md e ADR-005-ER.md gerados algoritmicamente pelo adr-archive contêm links para ./ADR-00X.md e ./archive/ADR-00X-{BP,PI}.md inexistentes; ADRs arquivadas também preservam links históricos de slugs antigos.",
-      "origin": "M0 — Canonical State Consolidation",
-      "affected_components": ["docs/adr/ADR-002-ER.md", "docs/adr/ADR-003-ER.md", "docs/adr/ADR-005-ER.md", "docs/adr/archive/"],
+      "title": "Links quebrados gerados pelo template adr-archive em ERs (incluindo ADR-007-ER) e links históricos em ADRs arquivadas",
+      "description": "Defeito do gerador algorítmico adr-archive/audit.py (template v2.1.0 empacotado com skill v3.1.0): ADR-002-ER.md, ADR-003-ER.md, ADR-005-ER.md e o recém-gerado ADR-007-ER.md contêm links ./ADR-00X.md (em vez de ./archive/ADR-00X.md) e, nos casos 002/003/005, links para ./archive/ADR-00X-{BP,PI}.md inexistentes. Adicionalmente, ADRs em docs/adr/archive/ preservam slugs históricos.",
+      "origin": "M0 / M0 Rev. 2",
+      "affected_components": [
+        "docs/adr/ADR-002-ER.md",
+        "docs/adr/ADR-003-ER.md",
+        "docs/adr/ADR-005-ER.md",
+        "docs/adr/ADR-007-ER.md",
+        "docs/adr/archive/"
+      ],
       "architectural_impact": "Zero impacto funcional; invariante do adr-archive proíbe edição manual de *-ER.md.",
-      "operational_impact": "Verificadores automáticos de link devem distinguir ERs/histórico arquivado de documentos ativos.",
+      "operational_impact": "Validadores de link devem separar documentos ativos, arquivo histórico e ERs gerados algoritmicamente.",
       "dependencies": [],
-      "evidence": "Auditoria de links de M0 (docs/DOCUMENTATION_AUDIT_REPORT.md)",
-      "resolution_criteria": "Resolvido quando o gerador algorítmico adr-archive (SynPraxis) ajustar a geração de paths de ER.",
+      "evidence": "docs/adr/ADR-007-ER.md:25; docs/DOCUMENTATION_AUDIT_REPORT.md",
+      "resolution_criteria": "Correção do template no gerador externo SynPraxis adr-archive/audit.py seguida de regeneração oficial dos ERs.",
       "target_milestone": null,
-      "deferral_justification": "Proibido editar *-ER.md manualmente (invariante adr-archive §2.2).",
+      "deferral_justification": "Proibido editar ou forjar *-ER.md manualmente (invariante adr-archive §2.2).",
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-20T20:35:00+00:00"
+      "updated_at": "2026-12-21T08:45:00+00:00"
     },
     {
       "id": "TD-009",
+      "owner": "project-maintainers (unassigned_for_execution)",
       "category": "unverified_behavior",
       "severity": "low",
       "priority": "P3",
       "status": "OPEN",
-      "title": "Reexecução de sdr-calibration-report com git_dirty=False e ausência de CI remoto",
-      "description": "O relatório docs/reports/calibration/sdr-calibration-report.json foi gerado com git_dirty=True durante a Rev. 3 (com script_sha256 e corpus_id gravados), e o repositório ainda não possui workflow de CI (.github/workflows/) documentado.",
-      "origin": "Fase 5B Rev. 3 / M0",
-      "affected_components": ["docs/reports/calibration/", ".github/"],
+      "title": "Relatório exploratório de calibração (Rev. 3) gerado com git_dirty=True",
+      "description": "docs/reports/calibration/sdr-calibration-report.json foi gerado com git_dirty=True durante a execução da Fase 5B Rev. 3 (embora script_sha256 e corpus_id estejam gravados). Para proveniência estrita em eventual calibração oficial, uma reprodução em árvore limpa é necessária.",
+      "origin": "Fase 5B Rev. 3 / M0 Rev. 2 (separado de CI)",
+      "affected_components": ["docs/reports/calibration/sdr-calibration-report.json", "docs/reports/calibration/sdr-calibration-report.md"],
       "architectural_impact": "Nenhum no runtime.",
-      "operational_impact": "Validações multiplataforma dependem hoje de execução manual em WSL2 e Windows NTFS.",
+      "operational_impact": "Relatório atual permanece válido apenas como evidência exploratória sintética.",
       "dependencies": [],
-      "evidence": "docs/reports/calibration/sdr-calibration-report.json",
-      "resolution_criteria": "Reexecutar calibrate_sdr.py em árvore limpa no próximo ciclo de calibração e avaliar CI automatizado (ruff/mypy/pytest).",
-      "target_milestone": "M2 — Hardening Operacional",
+      "evidence": "docs/reports/calibration/sdr-calibration-report.json (git_dirty=true)",
+      "resolution_criteria": "Reexecutar scripts/calibrate_sdr.py em working tree limpa (git_dirty=false) quando iniciar o próximo ciclo de calibração.",
+      "target_milestone": "M1 — Corpus Real & Calibração",
       "deferral_justification": null,
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-20T20:35:00+00:00"
+      "updated_at": "2026-12-21T08:45:00+00:00"
     },
     {
       "id": "TD-010",
+      "owner": "project-maintainers",
       "category": "future_enhancement",
       "severity": "low",
       "priority": "P3",
@@ -202,7 +223,28 @@
       "target_milestone": null,
       "deferral_justification": "Fora do escopo local-first do MVP.",
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-20T20:35:00+00:00"
+      "updated_at": "2026-12-21T08:45:00+00:00"
+    },
+    {
+      "id": "TD-011",
+      "owner": "project-maintainers (unassigned_for_execution)",
+      "category": "future_enhancement",
+      "severity": "low",
+      "priority": "P3",
+      "status": "OPEN",
+      "title": "Ausência de workflow de CI automatizado (.github/workflows/)",
+      "description": "O repositório não possui pipeline remoto automatizado para executar ruff check, mypy --strict e pytest em pull requests ou pushes.",
+      "origin": "M0 / M0 Rev. 2 (separado de TD-009)",
+      "affected_components": [".github/workflows/"],
+      "architectural_impact": "Nenhum no runtime.",
+      "operational_impact": "Verificações de regressão dependem atualmente de execução manual em WSL2 e Windows NTFS.",
+      "dependencies": [],
+      "evidence": "Ausência do diretório .github/workflows/ no repositório",
+      "resolution_criteria": "Criar workflow CI mínimo executando ruff, mypy --strict e pytest (Linux e, opcionalmente, Windows).",
+      "target_milestone": "M2 — Hardening Operacional",
+      "deferral_justification": null,
+      "created_at": "2026-12-21T08:45:00+00:00",
+      "updated_at": "2026-12-21T08:45:00+00:00"
     }
   ]
 }

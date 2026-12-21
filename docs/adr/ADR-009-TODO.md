@@ -5,9 +5,9 @@ depends_on: [ADR-002, ADR-003, ADR-006, ADR-008]
 decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-008]
 ---
 
-# ADR-009-TODO: Checklist de Implementação (Pendente Aprovação)
+# ADR-009-TODO: Checklist de Implementação
 
-> **Status:** `ACCEPTED` — **Fase 4C `COMPLETE — APROVADA`** (validada em WSL2 e Windows nativo `3.12.10` NTFS; nenhum ER forjado; Fase 4D não iniciada).
+> **Status:** `ACCEPTED` — **Fase 4C `COMPLETE — APROVADA`** (validada em WSL2 e Windows nativo `3.12.10` NTFS; checklist `25/25`; arquivamento bloqueado no Janitor por `UNRESOLVED_DEPENDENCY` de `ADR-006`/`ADR-008`; nenhum ER forjado; `DEC-011` permanece aberto; Fase 4D postergada).
 
 - [x] **T0 — Decisões arquiteturais adjudicadas (`DEC-013`..`DEC-016`):**
   - [x] `DEC-013` — Dual Deployment (Standalone + Plugin/Extension).

@@ -7,7 +7,8 @@ Todas as mudanças notáveis deste projeto são documentadas neste arquivo, segu
 ## [Unreleased] — Milestone `M0` (Consolidação Canônica)
 
 ### Added
-- Registro estruturado de débito técnico em `docs/governance/tech-debt-registry.json` (`TD-001`..`TD-010`).
+- `M0 Rev. 2`: reconciliado front matter e seções obsoletas de `ADR-004`, `ADR-006`, `ADR-008`, `ADR-009` e `ADR-009-TODO.md`; expandido `TD-008` com `ADR-007-ER.md`; desmembrado `TD-009` em `TD-009` (proveniência `git_dirty=True`) e `TD-011` (CI ausente); adicionada política de ownership em `tech-debt-registry.json`; corrigidas contagens e proveniência de versão (`adr-archive` skill `v3.1.0` vs template ER `v2.1.0`) em `DOCUMENTATION_AUDIT_REPORT.md`.
+- Registro estruturado de débito técnico em `docs/governance/tech-debt-registry.json` (`TD-001`..`TD-011`).
 - Documentação canônica completa dos 6 pilares: `CHANGELOG.md`, `USAGE.md`, `RELEASE-NOTES.md`, `STATE.md`, e atualização de `README.md` e `AGENTS.md`.
 - Mapa de documentação e disposição de artefatos (`docs/DOCUMENTATION_MAP.md`), relatório de auditoria (`docs/DOCUMENTATION_AUDIT_REPORT.md`) e avaliação de prontidão do próximo marco (`docs/NEXT_MILESTONE_READINESS.md`).
 - `ADR-007-ER.md` gerado algoritmicamente via `spx adr archive ADR-007` (com `ADR-007` e seu Decision Set arquivados em `docs/adr/archive/`).

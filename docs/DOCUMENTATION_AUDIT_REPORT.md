@@ -1,48 +1,65 @@
-# Relatório de Auditoria Documental (`M0` — `technical-documentation` v2.1.0)
+# Relatório de Auditoria Documental (`M0 Rev. 2` — `technical-documentation` v2.1.0)
 
-- **Data:** `2026-12-20`
+- **Data:** `2026-12-21`
 - **Branch:** `feat/phase5b-ffmpeg-perceptual-calibration`
+- **Commit `M0` inicial:** `3158942d65b588f43fc6c59ca558c8f989b6aa0a`
 - **Baseline funcional:** `025e0134709e27b8843eb0a28b821a3e3c5a45b6`
-- **Metodologia:** `technical-documentation` v2.1.0 + `adr-archive` v3.1.0 (`spx adr archive`)
+- **Proveniência de versões (`adr-archive`):**
+  - Documentação da skill (`SKILL.md`): **`v3.1.0`**.
+  - Template embutido no certificado gerado pelo Gatekeeper `spx adr archive` / `audit.py`: **`v2.1.0`** (`GATEKEEPER: adr-archive / audit.py v2.1.0`, observado em `ADR-007-ER.md`). Camadas distintas — nenhuma foi normalizada silenciosamente.
 
 ---
 
 ## 1. Auditoria dos 6 Pilares Canônicos
 
-| Pilar | Arquivo | Estado anterior | Ação em `M0` | Estado final |
-| :---: | :--- | :--- | :---: | :--- |
-| 1 | `README.md` | Template bootstrap (916 B) | **UPDATE** | Completo (arquitetura Mermaid, mapa, requisitos, escopo `structural_only`) |
-| 2 | `CHANGELOG.md` | Ausente | **CREATE** | Keep a Changelog sincronizado com `git log` (Fases 3A–5B Rev. 4 + `M0`) |
-| 3 | `USAGE.md` | Ausente | **CREATE** | Comandos reais extraídos diretamente de `src/image_encoder/cli/main.py` |
-| 4 | `RELEASE-NOTES.md` | Ausente | **CREATE** | Destaques `0.1.0`, limitações e garantias não assumidas |
-| 5 | `STATE.md` | Ausente | **CREATE** | Matriz de marcos/evidências, matriz de ADRs e resumo de `tech-debt-registry.json` |
-| 6 | `AGENTS.md` / `GEMINI.md` | `AGENTS.md` genérico / `GEMINI.md` proxy OK | **UPDATE / MAINTAIN** | `AGENTS.md` enriquecido com invariantes reais; `GEMINI.md` mantido conciso |
+| Pilar | Arquivo | Ação em `M0` | Estado em `M0 Rev. 2` |
+| :---: | :--- | :---: | :--- |
+| 1 | `README.md` | **UPDATE** | Completo (arquitetura Mermaid, mapa, requisitos, `structural_only`) |
+| 2 | `CHANGELOG.md` | **CREATE** | Keep a Changelog sincronizado com commits reais |
+| 3 | `USAGE.md` | **CREATE** | Comandos reais extraídos de `src/image_encoder/cli/main.py` |
+| 4 | `RELEASE-NOTES.md` | **CREATE** | Atualizado para `11` débitos (`TD-001`..`TD-011`) e `ADR-009` `CONCLUIDA` |
+| 5 | `STATE.md` | **CREATE** | Atualizado com status reconciliados, política de ownership e `TD-008`/`TD-009`/`TD-011` |
+| 6 | `AGENTS.md` / `GEMINI.md` | **UPDATE / MAINTAIN** | `AGENTS.md` enriquecido com invariantes reais; `GEMINI.md` conciso |
 
 **Score de Conformidade dos 6 Pilares:** `6 / 6 (100%)`
 
 ---
 
-## 2. Governança de ADRs e Janitor (`adr-archive`)
+## 2. Correções Factuais de `M0` (baseadas em `git show --name-status 3158942`)
 
-- **Arquivamento executado em `M0`:** `ADR-007` arquivada via `spx adr archive ADR-007` (gerou `docs/adr/ADR-007-ER.md` algoritmicamente; 4 artefatos movidos para `docs/adr/archive/`).
-- **Exceções legítimas documentadas (não mascaradas):**
-  - `ADR-004` e `ADR-006`: decisões fundacionais sem checklist `*-TODO.md` (`NO_TODO`). Não foram forjados ERs.
-  - `ADR-008`: `IN_PROGRESS` (`33/34`) — `DEC-014` parcial (limiares perceptuais e validação real de `hdr_strict` abertos por dependência de `ADR-001 FROZEN`).
-  - `ADR-009`: `25/25` (`READY_TO_GENERATE_ER`), porém bloqueada no Janitor por `UNRESOLVED_DEPENDENCY` (`ADR-006` e `ADR-008` sem ER).
-  - `ADR-010`: `ACCEPTED` Rev. 4, `CONCLUIDA` (`NO_TODO`). Não foi forjado ER.
-  - `ADR-002-ER.md`, `ADR-003-ER.md`, `ADR-005-ER.md`: contêm links legados para `./ADR-00X.md` e `./archive/ADR-00X-{BP,PI}.md`; registrados como **`TD-008` (`ACCEPTED_RISK`)** porque o invariante `adr-archive §2.2` proíbe edição manual de `*-ER.md`.
+- **Contagem exata de `3158942`:** `10` adicionados (`A`), `8` modificados (`M`), `4` renomeados/arquivados (`R`), `0` deletados (`D`) — total **`22`** arquivos. (O handoff inicial de `M0` informou erroneamente "6 updated" embora listasse 8 caminhos `M` contando `ADR-001.md`.)
+- **Relatório transitório `docs/reports/adr-archive-report-20261220_173447.md`:** foi gerado localmente pelo `--dry-run` no preflight de `M0` e removido **enquanto ainda não rastreado** (`untracked`). Não houve deleção no Git em `3158942`.
 
 ---
 
-## 3. Auditoria de Links Relativos Internos
+## 3. Governança de ADRs e Janitor (`adr-archive`)
 
-- **Antes de `M0`:** `27` links relativos quebrados encontrados (em `ADR-001`, `ADR-004`, `ADR-006`, `ADR-002/003/005-ER.md` e `archive/ADR-002/003/005.md`).
-- **Corrigidos em `M0`:** todos os links quebrados em **documentos ativos/congelados** (`docs/adr/frozen/ADR-001.md`, `docs/adr/ADR-004.md`, `docs/adr/ADR-006.md`).
-- **Mantidos intactos por invariante de governança:** links históricos em `docs/adr/archive/` e em `*-ER.md` gerados algoritmicamente (`TD-008`).
+- **`ADR-007`:** arquivada oficialmente via `spx adr archive ADR-007` (`ADR-007-ER.md` gerado; 4 artefatos movidos para `docs/adr/archive/`).
+- **`ADR-004` e `ADR-006`:** front matter reconciliado (`REALIZADA_VIA_ADR-008_ADR-010` e `REALIZADA_VIA_ADR-007_ADR-009`, `has_todo: false`). Permanecem ativas como decisões fundacionais (`NO_TODO`); nenhum ER forjado.
+- **`ADR-008`:** front matter reconciliado para `IN_PROGRESS` (`33/34`); texto obsoleto de §6/§7 ("`PROPOSED` / zero código") substituído pelo estado real. `DEC-014` permanece parcialmente aberto (`hdr_strict` e calibração perceptual).
+- **`ADR-009`:** front matter reconciliado para `CONCLUIDA` (`25/25`, Fase 4C `COMPLETE`); texto obsoleto de §6/§7 e título de `ADR-009-TODO.md` ("Pendente Aprovação") corrigidos. Arquivamento bloqueado legitimamente por `UNRESOLVED_DEPENDENCY` (`ADR-006` e `ADR-008`). `DEC-011` permanece aberto.
+- **`ADR-010`:** `ACCEPTED` Rev. 4, `CONCLUIDA` (`NO_TODO`), intacta.
 
 ---
 
-## 4. Integridade de Código, Schema e Dependências
+## 4. Auditoria Separada de Links Relativos Internos
 
-- Nenhum arquivo em `src/`, `tests/`, `scripts/`, `pyproject.toml` ou schema SQLite (`v4`) foi modificado em `M0`.
+- **Documentos ativos / canônicos / congelados:** **`0` links quebrados** (corrigidos `ADR-001`, `ADR-004`, `ADR-006`, `ADR-008`).
+- **Evidence Records (`*-ER.md`) gerados algoritmicamente:** **`10` links quebrados** — incluindo **`docs/adr/ADR-007-ER.md -> ./ADR-007.md`** (além de `ADR-002-ER.md`, `003-ER.md`, `005-ER.md`). Não editados manualmente (invariante `adr-archive §2.2`); defeito do template registrado em **`TD-008` (`ACCEPTED_RISK`)**.
+- **Documentos históricos em `docs/adr/archive/`:** **`12` links históricos** (`6` slugs antigos em `002`/`003`/`005` + `6` caminhos relativos pré-movimentação em `archive/ADR-007.md`) preservados sem alteração.
+
+---
+
+## 5. Registro de Débito Técnico (`docs/governance/tech-debt-registry.json`)
+
+- **Total:** `11` itens (`6 OPEN`, `2 DEFERRED`, `3 ACCEPTED_RISK`, `0 RESOLVED`).
+- **Ownership policy:** adicionada em nível de projeto (`project-maintainers`, atribuição explícita obrigatória ao entrar em `IN_PROGRESS`; zero nomes pessoais inventados).
+- **`TD-009` desmembrado:** `TD-009` (`git_dirty=True` na proveniência do relatório Rev. 3) e `TD-011` (ausência de CI em `.github/workflows/`).
+- **`TD-008` expandido:** inclui explicitamente `docs/adr/ADR-007-ER.md`.
+
+---
+
+## 6. Integridade de Código, Schema e Dependências
+
+- Zero alterações em `src/`, `tests/`, `scripts/`, `pyproject.toml`, `image-rotation` ou schema SQLite (`v4`).
 - `assurance_scope="structural_only"`, `parameters_calibrated=False` e `min_savings_pct=None` preservados integralmente.
