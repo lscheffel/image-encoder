@@ -30,8 +30,8 @@ verification_gate_scope: lifecycle_and_structural_only
 | **Data de Início (Planejamento)** | 2026-12-20 |
 | **Data de Geração do Evidence Record** | 2026-12-21 |
 | **Tarefas registradas no TODO** | **25/25 (100% marcadas como concluídas)** |
-| **Branch Git** | `docs/adr-009-rev4-archival-semantics` |
-| **HEAD-base (no momento da geração)** | `31ba0bf` |
+| **Branch Git** | `docs/adr-009-rev5-archival-consistency` |
+| **HEAD-base (no momento da geração)** | `e4e485d` |
 | **Working tree (no momento da geração)** | `clean` |
 | **Commit de arquivamento** | definido após o commit deste snapshot (não autorreferenciável na geração) |
 | **Gatekeeper Algorítmico** | `synpraxis/toolbox/adr_janitor.py` (`spx adr archive`) |
@@ -93,7 +93,7 @@ Abaixo estão listadas as tarefas marcadas como concluídas no checklist. A colu
 | **Ciclos e dependências** | Executado no `spx adr archive --dry-run` (fora desta função) | ℹ️ Declarado/externo |
 | **Isolamento de escopo / offloading para Registry** | Sem verificação automática pelo gerador de ER | ℹ️ Não verificado pelo Janitor |
 | **Sincronização documental** | Sem verificação automática pelo gerador de ER | ℹ️ Não verificado pelo Janitor |
-| **Rastreabilidade de artefatos do Decision Set** | `os.path.exists()` + verificação de diretório (4 em `archive/`, 0 na raiz de `docs/adr/`, 0 ausente(s)) | **VERIFICADO (localização)** ✅ |
+| **Rastreabilidade de artefatos do Decision Set** | `os.path.exists()` + verificação de diretório (4 em `archive/`, 0 na raiz de `docs/adr/`, 0 externo(s), 0 ausente(s) (total: 4)) | **VERIFICADO (localização)** ✅ |
 
 ---
 
@@ -129,7 +129,7 @@ A geração deste Evidence Record não executa movimentação física nem arquiv
 [CERTIFICADO DE FECHAMENTO DE LIFECYCLE E GOVERNANÇA]
 ADR: ADR-009
 DATA: 2026-12-21
-HASH DE VALIDAÇÃO: E6A56364D64CC773
+HASH DE VALIDAÇÃO: 1B5D24585D554B47
 GATEKEEPER: synpraxis/toolbox/adr_janitor.py (spx adr archive)
 VEREDITO: GATE ESTRUTURAL/LIFECYCLE APROVADO
 ```
