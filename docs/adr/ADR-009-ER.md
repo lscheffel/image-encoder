@@ -28,10 +28,10 @@ verification_gate_scope: lifecycle_and_structural_only
 | **ADR Referência** | [`ADR-009`](./archive/ADR-009.md) |
 | **Título da Decisão** | Contrato de Handoff e Integração Desacoplada com image-rotation |
 | **Data de Início (Planejamento)** | 2026-12-20 |
-| **Data de Conclusão (Auditoria)** | 2026-12-21 |
+| **Data de Geração do Evidence Record** | 2026-12-21 |
 | **Tarefas registradas no TODO** | **25/25 (100% marcadas como concluídas)** |
-| **Branch Git** | `docs/adr-009-rev3-certification-language` |
-| **HEAD-base (no momento da geração)** | `25dc7c1` |
+| **Branch Git** | `docs/adr-009-rev4-archival-semantics` |
+| **HEAD-base (no momento da geração)** | `31ba0bf` |
 | **Working tree (no momento da geração)** | `clean` |
 | **Commit de arquivamento** | definido após o commit deste snapshot (não autorreferenciável na geração) |
 | **Gatekeeper Algorítmico** | `synpraxis/toolbox/adr_janitor.py` (`spx adr archive`) |
@@ -93,7 +93,7 @@ Abaixo estão listadas as tarefas marcadas como concluídas no checklist. A colu
 | **Ciclos e dependências** | Executado no `spx adr archive --dry-run` (fora desta função) | ℹ️ Declarado/externo |
 | **Isolamento de escopo / offloading para Registry** | Sem verificação automática pelo gerador de ER | ℹ️ Não verificado pelo Janitor |
 | **Sincronização documental** | Sem verificação automática pelo gerador de ER | ℹ️ Não verificado pelo Janitor |
-| **Rastreabilidade de artefatos arquivados** | `os.path.exists()` nos caminhos do Decision Set (4 arquivo(s) localizado(s)) | **VERIFICADO (existência)** ✅ |
+| **Rastreabilidade de artefatos do Decision Set** | `os.path.exists()` + verificação de diretório (4 em `archive/`, 0 na raiz de `docs/adr/`, 0 ausente(s)) | **VERIFICADO (localização)** ✅ |
 
 ---
 
@@ -112,14 +112,14 @@ Abaixo estão listadas as tarefas marcadas como concluídas no checklist. A colu
 
 ---
 
-## 6. Rastreabilidade e Arquivamento de Artefatos
+## 6. Rastreabilidade e Localização dos Artefatos
 
-Com a geração deste Evidence Record, os artefatos de trabalho da `ADR-009` foram promovidos e arquivados:
+A geração deste Evidence Record não executa movimentação física nem arquivamento automático. Localização efetiva identificada no momento da geração:
 
-* **ADR Primária:** [`docs/adr/archive/ADR-009.md`](./archive/ADR-009.md)
-* **Blueprint:** [`docs/adr/archive/ADR-009-BP.md`](./archive/ADR-009-BP.md)
-* **Checklist TODO:** [`docs/adr/archive/ADR-009-TODO.md`](./archive/ADR-009-TODO.md)
-* **Implementation Plan:** [`docs/adr/archive/ADR-009-PI.md`](./archive/ADR-009-PI.md)
+* **ADR Primária:** [`docs/adr/archive/ADR-009.md`](./archive/ADR-009.md) — localizado em `archive/`
+* **Blueprint:** [`docs/adr/archive/ADR-009-BP.md`](./archive/ADR-009-BP.md) — localizado em `archive/`
+* **Checklist TODO:** [`docs/adr/archive/ADR-009-TODO.md`](./archive/ADR-009-TODO.md) — localizado em `archive/`
+* **Implementation Plan:** [`docs/adr/archive/ADR-009-PI.md`](./archive/ADR-009-PI.md) — localizado em `archive/`
 
 ---
 
@@ -129,7 +129,7 @@ Com a geração deste Evidence Record, os artefatos de trabalho da `ADR-009` for
 [CERTIFICADO DE FECHAMENTO DE LIFECYCLE E GOVERNANÇA]
 ADR: ADR-009
 DATA: 2026-12-21
-HASH DE VALIDAÇÃO: 013E33964B67643D
+HASH DE VALIDAÇÃO: E6A56364D64CC773
 GATEKEEPER: synpraxis/toolbox/adr_janitor.py (spx adr archive)
 VEREDITO: GATE ESTRUTURAL/LIFECYCLE APROVADO
 ```
