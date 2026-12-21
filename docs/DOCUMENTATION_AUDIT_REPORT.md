@@ -53,9 +53,13 @@
 ## 5. Registro de Débito Técnico (`docs/governance/tech-debt-registry.json`)
 
 - **Total:** `11` itens (`6 OPEN`, `2 DEFERRED`, `3 ACCEPTED_RISK`, `0 RESOLVED`).
-- **Ownership policy:** adicionada em nível de projeto (`project-maintainers`, atribuição explícita obrigatória ao entrar em `IN_PROGRESS`; zero nomes pessoais inventados).
+- **Ownership policy:** adicionada em nível de projeto (`project-maintainers`, atribuição explícita obrigatória ao entrar em `IN_PROGRESS`; zero nomes pessoais inventados). Em **`TD-008`**, `project-maintainers` coordena o acompanhamento; `SynPraxis adr-archive` está registrado como dependência externa com **responsável upstream não confirmado**.
 - **`TD-009` desmembrado:** `TD-009` (`git_dirty=True` na proveniência do relatório Rev. 3) e `TD-011` (ausência de CI em `.github/workflows/`).
 - **`TD-008` expandido:** inclui explicitamente `docs/adr/ADR-007-ER.md`.
+- **Campos do relatório gerado pelo Janitor (`M0 Rev. 3`):**
+  - `Domínio: None` ocorría porque o registro canônico usava `category` em vez do campo `domain` esperado pelo template externo `adr-archive`. O campo `domain` foi adicionado a todos os 11 itens.
+  - `Mitigação: N/A` é emitido pelo template externo quando não há ADR de mitigação vinculada (`mitigated_by` / `mitigation_adr`). Mantido honestamente sem fabricar mitigações inexistentes.
+  - **Portabilidade de caminho absoluto:** a linha `READY_TO_GENERATE_ER: ADR-009 (Path: /home/loupan/...)` é gerada pelo template externo do `spx adr archive` com o path absoluto do host executor; relatórios brutos gerados **não** são editados manualmente.
 
 ---
 

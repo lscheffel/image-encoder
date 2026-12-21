@@ -12,6 +12,7 @@
     {
       "id": "TD-001",
       "owner": "project-maintainers (unassigned_for_execution)",
+      "domain": "calibration",
       "category": "known_limitation",
       "severity": "high",
       "priority": "P1",
@@ -33,6 +34,7 @@
     {
       "id": "TD-002",
       "owner": "project-maintainers (unassigned_for_execution)",
+      "domain": "hdr-validation",
       "category": "unverified_behavior",
       "severity": "high",
       "priority": "P1",
@@ -54,6 +56,7 @@
     {
       "id": "TD-003",
       "owner": "project-maintainers",
+      "domain": "perceptual-metrics",
       "category": "known_limitation",
       "severity": "medium",
       "priority": "P2",
@@ -75,6 +78,7 @@
     {
       "id": "TD-004",
       "owner": "project-maintainers (unassigned_for_execution)",
+      "domain": "encoding",
       "category": "known_limitation",
       "severity": "medium",
       "priority": "P2",
@@ -96,6 +100,7 @@
     {
       "id": "TD-005",
       "owner": "project-maintainers (unassigned_for_execution)",
+      "domain": "ingest-storage",
       "category": "unverified_behavior",
       "severity": "medium",
       "priority": "P2",
@@ -117,6 +122,7 @@
     {
       "id": "TD-006",
       "owner": "project-maintainers",
+      "domain": "api-ui",
       "category": "deferred_capability",
       "severity": "low",
       "priority": "P3",
@@ -138,6 +144,7 @@
     {
       "id": "TD-007",
       "owner": "project-maintainers",
+      "domain": "platform-durability",
       "category": "known_limitation",
       "severity": "medium",
       "priority": "P2",
@@ -158,14 +165,16 @@
     },
     {
       "id": "TD-008",
-      "owner": "synpraxis-adr-archive-maintainers",
+      "owner": "project-maintainers",
+      "upstream_dependency": "SynPraxis adr-archive (upstream owner unconfirmed)",
+      "domain": "governance",
       "category": "known_limitation",
       "severity": "low",
       "priority": "P3",
       "status": "ACCEPTED_RISK",
       "title": "Links quebrados gerados pelo template adr-archive em ERs (incluindo ADR-007-ER) e links históricos em ADRs arquivadas",
-      "description": "Defeito do gerador algorítmico adr-archive/audit.py (template v2.1.0 empacotado com skill v3.1.0): ADR-002-ER.md, ADR-003-ER.md, ADR-005-ER.md e o recém-gerado ADR-007-ER.md contêm links ./ADR-00X.md (em vez de ./archive/ADR-00X.md) e, nos casos 002/003/005, links para ./archive/ADR-00X-{BP,PI}.md inexistentes. Adicionalmente, ADRs em docs/adr/archive/ preservam slugs históricos.",
-      "origin": "M0 / M0 Rev. 2",
+      "description": "Defeito do gerador algorítmico adr-archive/audit.py (template v2.1.0 empacotado com skill v3.1.0): ADR-002-ER.md, ADR-003-ER.md, ADR-005-ER.md e o recém-gerado ADR-007-ER.md contêm links ./ADR-00X.md (em vez de ./archive/ADR-00X.md) e, nos casos 002/003/005, links para ./archive/ADR-00X-{BP,PI}.md inexistentes. Adicionalmente, ADRs em docs/adr/archive/ preservam slugs/caminhos históricos. Responsável upstream no SynPraxis ainda não confirmado; project-maintainers coordena o acompanhamento.",
+      "origin": "M0 / M0 Rev. 2 / M0 Rev. 3",
       "affected_components": [
         "docs/adr/ADR-002-ER.md",
         "docs/adr/ADR-003-ER.md",
@@ -181,11 +190,12 @@
       "target_milestone": null,
       "deferral_justification": "Proibido editar ou forjar *-ER.md manualmente (invariante adr-archive §2.2).",
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-21T08:45:00+00:00"
+      "updated_at": "2026-12-21T08:48:00+00:00"
     },
     {
       "id": "TD-009",
       "owner": "project-maintainers (unassigned_for_execution)",
+      "domain": "calibration-provenance",
       "category": "unverified_behavior",
       "severity": "low",
       "priority": "P3",
@@ -207,6 +217,7 @@
     {
       "id": "TD-010",
       "owner": "project-maintainers",
+      "domain": "cold-archive",
       "category": "future_enhancement",
       "severity": "low",
       "priority": "P3",
@@ -228,6 +239,7 @@
     {
       "id": "TD-011",
       "owner": "project-maintainers (unassigned_for_execution)",
+      "domain": "ci-automation",
       "category": "future_enhancement",
       "severity": "low",
       "priority": "P3",
