@@ -30,8 +30,8 @@ verification_gate_scope: lifecycle_and_structural_only
 | **Data de Início (Planejamento)** | 2026-12-20 |
 | **Data de Geração do Evidence Record** | 2026-12-21 |
 | **Tarefas registradas no TODO** | **25/25 (100% marcadas como concluídas)** |
-| **Branch Git** | `docs/adr-009-rev5-archival-consistency` |
-| **HEAD-base (no momento da geração)** | `e4e485d` |
+| **Branch Git** | `docs/adr-009-rev6-transactional-rollback` |
+| **HEAD-base (no momento da geração)** | `67d9e67` |
 | **Working tree (no momento da geração)** | `clean` |
 | **Commit de arquivamento** | definido após o commit deste snapshot (não autorreferenciável na geração) |
 | **Gatekeeper Algorítmico** | `synpraxis/toolbox/adr_janitor.py` (`spx adr archive`) |
@@ -129,7 +129,7 @@ A geração deste Evidence Record não executa movimentação física nem arquiv
 [CERTIFICADO DE FECHAMENTO DE LIFECYCLE E GOVERNANÇA]
 ADR: ADR-009
 DATA: 2026-12-21
-HASH DE VALIDAÇÃO: 1B5D24585D554B47
+HASH DE VALIDAÇÃO: 884E79AA5F36742C
 GATEKEEPER: synpraxis/toolbox/adr_janitor.py (spx adr archive)
 VEREDITO: GATE ESTRUTURAL/LIFECYCLE APROVADO
 ```
