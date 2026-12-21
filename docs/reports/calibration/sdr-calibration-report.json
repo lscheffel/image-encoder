@@ -1,0 +1,3597 @@
+{
+  "corpus": [
+    {
+      "bit_depth": 8,
+      "category": "photo_gradient",
+      "height": 384,
+      "lavfi": "testsrc2=size=512x384:rate=1",
+      "license": "CC0-1.0",
+      "origin": "ffmpeg_lavfi_synthetic_exploratory",
+      "relative_file": "corpus/photo_gradient_noise.png",
+      "sample_id": "photo_gradient_noise",
+      "seek_seconds": 0,
+      "sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "size_bytes": 26569,
+      "width": 512
+    },
+    {
+      "bit_depth": 8,
+      "category": "photo_color",
+      "height": 384,
+      "lavfi": "smptebars=size=512x384:rate=1",
+      "license": "CC0-1.0",
+      "origin": "ffmpeg_lavfi_synthetic_exploratory",
+      "relative_file": "corpus/photo_smpte_bars.png",
+      "sample_id": "photo_smpte_bars",
+      "seek_seconds": 0,
+      "sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "size_bytes": 6193,
+      "width": 512
+    },
+    {
+      "bit_depth": 8,
+      "category": "screenshot_ui",
+      "height": 384,
+      "lavfi": "rgbtestsrc=size=512x384:rate=1",
+      "license": "CC0-1.0",
+      "origin": "ffmpeg_lavfi_synthetic_exploratory",
+      "relative_file": "corpus/ui_sharp_lines.png",
+      "sample_id": "ui_sharp_lines",
+      "seek_seconds": 0,
+      "sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "size_bytes": 6326,
+      "width": 512
+    },
+    {
+      "bit_depth": 8,
+      "category": "photo_texture",
+      "height": 384,
+      "lavfi": "color=c=black:s=512x384:r=1,format=rgb24,geq=r='128+100*sin((pow(X-256,2)+pow(Y-192,2))/180.0)+27*sin(X/2.3)*cos(Y/1.9)':g='128+100*sin((pow(X-256,2)+pow(Y-192,2))/195.0)+27*cos(X/2.1)*sin(Y/2.7)':b='128+100*sin((pow(X-256,2)+pow(Y-192,2))/210.0)+27*sin((X+Y)/3.1)'",
+      "license": "CC0-1.0",
+      "origin": "ffmpeg_lavfi_synthetic_exploratory",
+      "relative_file": "corpus/photo_texture_zoneplate.png",
+      "sample_id": "photo_texture_zoneplate",
+      "seek_seconds": 0,
+      "sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "size_bytes": 590501,
+      "width": 512
+    }
+  ],
+  "encoder": {
+    "binary_name": "ffmpeg",
+    "capabilities": {
+      "normalizes_exif_orientation": true,
+      "output_formats": [
+        "avif"
+      ],
+      "supports_10bit": true,
+      "supports_alpha": false,
+      "supports_yuv444": true
+    },
+    "executable_sha256": "51ed6e2755d9e0a99607670e0783784be02bde417c933e7fc41ec5693b450983",
+    "tool_id": "ffmpeg",
+    "version": "7.1.6-0+deb13u1"
+  },
+  "generated_at": "2026-12-20T19:41:07.058583+00:00",
+  "measurement_domain": "yuv444p:out_range=pc:out_color_matrix=bt709",
+  "metadata_tool": {
+    "binary_name": "exiftool",
+    "capabilities": {
+      "copies_exif": true,
+      "copies_gps": true,
+      "copies_xmp": true
+    },
+    "executable_sha256": "aad164d81c96fe255fcc617532613b3288ba6ea2d607c58142ffbdfe408a02c4",
+    "tool_id": "exiftool",
+    "version": "13.25"
+  },
+  "perceptual_provider": {
+    "binary_name": "ffmpeg",
+    "capabilities": {
+      "color_matrix": "bt709",
+      "color_range": "pc",
+      "exiftool_binary": "exiftool",
+      "exiftool_sha256": "aad164d81c96fe255fcc617532613b3288ba6ea2d607c58142ffbdfe408a02c4",
+      "exiftool_version": "13.25",
+      "ffprobe_binary": "ffprobe",
+      "ffprobe_sha256": "026397cbb06826b42acfaf121526b77b4b08645ef4dd394a43ac0d0b8233f5b1",
+      "ffprobe_version": "7.1.6-0+deb13u1",
+      "filters": {
+        "psnr": true,
+        "ssim": true,
+        "xpsnr": true
+      },
+      "measurement_domain": "yuv444p"
+    },
+    "executable_sha256": "51ed6e2755d9e0a99607670e0783784be02bde417c933e7fc41ec5693b450983",
+    "tool_id": "ffmpeg_perceptual",
+    "version": "7.1.6-0+deb13u1"
+  },
+  "provenance": {
+    "corpus_id": "exploratory-sdr-8280d67014aea511",
+    "corpus_kind": "exploratory_synthetic",
+    "corpus_note": "Synthetic exploratory corpus only \u2014 does NOT authorize activating official calibration thresholds.",
+    "git_commit_sha": "646114296ab2581f037c8e079109f7f6d46951f8",
+    "git_dirty": true,
+    "script_path": "scripts/calibrate_sdr.py",
+    "script_sha256": "faa15e802a038138da4804de9b73cc301ad0f8f715584763e7521ef89dbdd96e",
+    "timing_definition": "encoding_time measures only the FFmpeg AVIF encode step (excludes metadata application and perceptual evaluation)."
+  },
+  "results": [
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 4796,
+      "candidate_sha256": "4c9a2f6c8d2305f1492546fc42f30f7764c588104054236de98111970d6d1cc6",
+      "category": "photo_gradient",
+      "cpu_used": 4,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        1.4951,
+        1.3874
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 1.4413,
+      "median_encoding_time_seconds_per_mp": 7.3306,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 33.60403,
+        "psnr_u_db": 34.01946,
+        "psnr_v_db": 30.45948,
+        "psnr_y_db": 49.06578,
+        "ssim_all": 0.95657,
+        "ssim_u": 0.93126,
+        "ssim_v": 0.93986,
+        "ssim_y": 0.9986,
+        "xpsnr_min_db": 34.7525,
+        "xpsnr_plane_mean_db": 41.29257,
+        "xpsnr_u_db": 38.8814,
+        "xpsnr_v_db": 34.7525,
+        "xpsnr_y_db": 50.2438
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 81.95,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 4139,
+      "candidate_sha256": "e77b688d9f50db7528d6b8da55b11bc2ac952faa8ac28fb6b6a6b55202252d53",
+      "category": "photo_gradient",
+      "cpu_used": 4,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        1.2315,
+        1.901
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 1.5663,
+      "median_encoding_time_seconds_per_mp": 7.9664,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 33.58934,
+        "psnr_u_db": 34.00138,
+        "psnr_v_db": 30.46759,
+        "psnr_y_db": 47.73222,
+        "ssim_all": 0.95693,
+        "ssim_u": 0.93091,
+        "ssim_v": 0.94175,
+        "ssim_y": 0.99811,
+        "xpsnr_min_db": 34.7611,
+        "xpsnr_plane_mean_db": 41.07867,
+        "xpsnr_u_db": 38.8654,
+        "xpsnr_v_db": 34.7611,
+        "xpsnr_y_db": 49.6095
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 84.42,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 3307,
+      "candidate_sha256": "a916255e86775578d662ff998b7fe606af951063a7032f749fe921d132e50e49",
+      "category": "photo_gradient",
+      "cpu_used": 4,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        3.2191,
+        1.8164
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 2.5177,
+      "median_encoding_time_seconds_per_mp": 12.8059,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 33.5314,
+        "psnr_u_db": 33.93362,
+        "psnr_v_db": 30.48344,
+        "psnr_y_db": 45.01664,
+        "ssim_all": 0.95352,
+        "ssim_u": 0.9298,
+        "ssim_v": 0.93369,
+        "ssim_y": 0.99707,
+        "xpsnr_min_db": 34.7309,
+        "xpsnr_plane_mean_db": 40.50993,
+        "xpsnr_u_db": 38.7846,
+        "xpsnr_v_db": 34.7309,
+        "xpsnr_y_db": 48.0143
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 87.55,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 4917,
+      "candidate_sha256": "6b2fcdc2cb48a8da180667ea03c7f4ae84185fa0ca8d3c71d1fb20cdcfb3780b",
+      "category": "photo_gradient",
+      "cpu_used": 6,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        0.9496,
+        0.9119
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.9307,
+      "median_encoding_time_seconds_per_mp": 4.734,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 33.61515,
+        "psnr_u_db": 33.98144,
+        "psnr_v_db": 30.49393,
+        "psnr_y_db": 48.96966,
+        "ssim_all": 0.95636,
+        "ssim_u": 0.93105,
+        "ssim_v": 0.93946,
+        "ssim_y": 0.99857,
+        "xpsnr_min_db": 34.7869,
+        "xpsnr_plane_mean_db": 41.26077,
+        "xpsnr_u_db": 38.83,
+        "xpsnr_v_db": 34.7869,
+        "xpsnr_y_db": 50.1654
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 81.49,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 4221,
+      "candidate_sha256": "7b887659218118393b3284a5f852855e016609af65691268af779e8dd7d5e3b2",
+      "category": "photo_gradient",
+      "cpu_used": 6,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.8465,
+        0.7834
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.815,
+      "median_encoding_time_seconds_per_mp": 4.1451,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 33.55254,
+        "psnr_u_db": 33.95644,
+        "psnr_v_db": 30.43588,
+        "psnr_y_db": 47.61686,
+        "ssim_all": 0.95613,
+        "ssim_u": 0.93064,
+        "ssim_v": 0.93963,
+        "ssim_y": 0.99811,
+        "xpsnr_min_db": 34.7346,
+        "xpsnr_plane_mean_db": 41.00493,
+        "xpsnr_u_db": 38.8176,
+        "xpsnr_v_db": 34.7346,
+        "xpsnr_y_db": 49.4626
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 84.11,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 3388,
+      "candidate_sha256": "816bfd9859dece2cfe2a4256e8afc3205a10e11a6ae67d29b80094955635bdfb",
+      "category": "photo_gradient",
+      "cpu_used": 6,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.7453,
+        0.8248
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.7851,
+      "median_encoding_time_seconds_per_mp": 3.993,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 33.40633,
+        "psnr_u_db": 33.88545,
+        "psnr_v_db": 30.32682,
+        "psnr_y_db": 44.81344,
+        "ssim_all": 0.95453,
+        "ssim_u": 0.92959,
+        "ssim_v": 0.93712,
+        "ssim_y": 0.99688,
+        "xpsnr_min_db": 34.6127,
+        "xpsnr_plane_mean_db": 40.39923,
+        "xpsnr_u_db": 38.7177,
+        "xpsnr_v_db": 34.6127,
+        "xpsnr_y_db": 47.8673
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 87.25,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 6811,
+      "candidate_sha256": "6b35dc0b246fb44d2557fc09e2f09983e3e2ef9a86933b96c4a373cf85f2c6c0",
+      "category": "photo_gradient",
+      "cpu_used": 4,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        1.6143,
+        1.5127
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 1.5635,
+      "median_encoding_time_seconds_per_mp": 7.9524,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 48.90062,
+        "psnr_u_db": 48.48686,
+        "psnr_v_db": 49.04567,
+        "psnr_y_db": 49.20231,
+        "ssim_all": 0.98847,
+        "ssim_u": 0.97033,
+        "ssim_v": 0.99641,
+        "ssim_y": 0.99867,
+        "xpsnr_min_db": 49.6109,
+        "xpsnr_plane_mean_db": 50.54213,
+        "xpsnr_u_db": 51.6648,
+        "xpsnr_v_db": 49.6109,
+        "xpsnr_y_db": 50.3507
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 74.36,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 6037,
+      "candidate_sha256": "2ef15261ebd75c617f58bbba12388743aa137ff4b16a338818180361febd756d",
+      "category": "photo_gradient",
+      "cpu_used": 4,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        1.2624,
+        1.468
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 1.3652,
+      "median_encoding_time_seconds_per_mp": 6.9438,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 47.87864,
+        "psnr_u_db": 47.82313,
+        "psnr_v_db": 48.07713,
+        "psnr_y_db": 47.74265,
+        "ssim_all": 0.98781,
+        "ssim_u": 0.96994,
+        "ssim_v": 0.9954,
+        "ssim_y": 0.99811,
+        "xpsnr_min_db": 49.0612,
+        "xpsnr_plane_mean_db": 49.95187,
+        "xpsnr_u_db": 51.1757,
+        "xpsnr_v_db": 49.0612,
+        "xpsnr_y_db": 49.6187
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 77.28,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 4827,
+      "candidate_sha256": "92d0b97beaa27eb8be14219a01949212a6b80a43d948cf63c2865d6e7d355ce7",
+      "category": "photo_gradient",
+      "cpu_used": 4,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        1.283,
+        1.5761
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 1.4295,
+      "median_encoding_time_seconds_per_mp": 7.2711,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 45.97388,
+        "psnr_u_db": 46.61485,
+        "psnr_v_db": 46.36736,
+        "psnr_y_db": 45.09666,
+        "ssim_all": 0.98725,
+        "ssim_u": 0.96919,
+        "ssim_v": 0.99532,
+        "ssim_y": 0.99724,
+        "xpsnr_min_db": 47.9265,
+        "xpsnr_plane_mean_db": 48.74773,
+        "xpsnr_u_db": 50.1955,
+        "xpsnr_v_db": 48.1212,
+        "xpsnr_y_db": 47.9265
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 81.83,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 6890,
+      "candidate_sha256": "e3bfe938f3ecf0c0bfad1bb9fd485d0c331c93db1f70dbcd2f649f00bbe198c3",
+      "category": "photo_gradient",
+      "cpu_used": 6,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        0.6923,
+        0.6957
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.694,
+      "median_encoding_time_seconds_per_mp": 3.5299,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 48.70592,
+        "psnr_u_db": 48.32706,
+        "psnr_v_db": 48.7985,
+        "psnr_y_db": 49.02138,
+        "ssim_all": 0.98813,
+        "ssim_u": 0.97013,
+        "ssim_v": 0.99565,
+        "ssim_y": 0.9986,
+        "xpsnr_min_db": 49.5228,
+        "xpsnr_plane_mean_db": 50.44163,
+        "xpsnr_u_db": 51.5563,
+        "xpsnr_v_db": 49.5228,
+        "xpsnr_y_db": 50.2458
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 74.07,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 6070,
+      "candidate_sha256": "d0deeed07085491118a1c0aceaee4ad5dba2f5f0345f698438e83cf10ec2eb28",
+      "category": "photo_gradient",
+      "cpu_used": 6,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.7184,
+        0.7001
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.7092,
+      "median_encoding_time_seconds_per_mp": 3.6074,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 47.73177,
+        "psnr_u_db": 47.56401,
+        "psnr_v_db": 47.95927,
+        "psnr_y_db": 47.68145,
+        "ssim_all": 0.98758,
+        "ssim_u": 0.96981,
+        "ssim_v": 0.9948,
+        "ssim_y": 0.99813,
+        "xpsnr_min_db": 49.1647,
+        "xpsnr_plane_mean_db": 49.89697,
+        "xpsnr_u_db": 50.9382,
+        "xpsnr_v_db": 49.1647,
+        "xpsnr_y_db": 49.588
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 77.15,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 5008,
+      "candidate_sha256": "eb8309d0a1e0ea1ac4419c66f784421577e5c39fb62d601d28252f62b3cdf0b0",
+      "category": "photo_gradient",
+      "cpu_used": 6,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        1.1431,
+        0.8231
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.9831,
+      "median_encoding_time_seconds_per_mp": 5.0003,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 45.93145,
+        "psnr_u_db": 46.46339,
+        "psnr_v_db": 46.37487,
+        "psnr_y_db": 45.0952,
+        "ssim_all": 0.98707,
+        "ssim_u": 0.969,
+        "ssim_v": 0.99511,
+        "ssim_y": 0.9971,
+        "xpsnr_min_db": 48.0485,
+        "xpsnr_plane_mean_db": 48.7797,
+        "xpsnr_u_db": 50.0342,
+        "xpsnr_v_db": 48.2564,
+        "xpsnr_y_db": 48.0485
+      },
+      "original_bytes": 26569,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_gradient_noise",
+      "savings_pct": 81.15,
+      "source_sha256": "5ad2ee40f109f8ff4faaf5982851e14a3e39354c8d32f9841229128b2483f2bf",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 668,
+      "candidate_sha256": "4d1fe0f85fe44a789bbaa3e8e93ed32f635d3b24e6e4d4fb6c8c69609a4852ea",
+      "category": "photo_color",
+      "cpu_used": 4,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        0.9148,
+        1.0045
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.9596,
+      "median_encoding_time_seconds_per_mp": 4.881,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 38.66817,
+        "psnr_u_db": 36.80724,
+        "psnr_v_db": 37.08348,
+        "psnr_y_db": 54.74103,
+        "ssim_all": 0.97696,
+        "ssim_u": 0.965,
+        "ssim_v": 0.96596,
+        "ssim_y": 0.99993,
+        "xpsnr_min_db": 37.5831,
+        "xpsnr_plane_mean_db": 43.91317,
+        "xpsnr_u_db": 37.5831,
+        "xpsnr_v_db": 38.2901,
+        "xpsnr_y_db": 55.8663
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 89.21,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 621,
+      "candidate_sha256": "cae6a10fc36d9b7757acb780d8697b25e1b835fbee4987f1f66df74a5e6789e1",
+      "category": "photo_color",
+      "cpu_used": 4,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        1.4951,
+        0.8514
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 1.1733,
+      "median_encoding_time_seconds_per_mp": 5.9675,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 38.71549,
+        "psnr_u_db": 36.83845,
+        "psnr_v_db": 37.14936,
+        "psnr_y_db": 54.71198,
+        "ssim_all": 0.97714,
+        "ssim_u": 0.96522,
+        "ssim_v": 0.96639,
+        "ssim_y": 0.99982,
+        "xpsnr_min_db": 37.6216,
+        "xpsnr_plane_mean_db": 43.72717,
+        "xpsnr_u_db": 37.6216,
+        "xpsnr_v_db": 38.3525,
+        "xpsnr_y_db": 55.2074
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 89.97,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 566,
+      "candidate_sha256": "616b84229126571714d1faf256d319129d4bb6537ccbe637066351b6d2947eb7",
+      "category": "photo_color",
+      "cpu_used": 4,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.7818,
+        0.8101
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.796,
+      "median_encoding_time_seconds_per_mp": 4.0484,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 38.78345,
+        "psnr_u_db": 36.849,
+        "psnr_v_db": 37.28744,
+        "psnr_y_db": 54.37235,
+        "ssim_all": 0.97705,
+        "ssim_u": 0.96542,
+        "ssim_v": 0.96645,
+        "ssim_y": 0.99926,
+        "xpsnr_min_db": 37.6378,
+        "xpsnr_plane_mean_db": 43.42353,
+        "xpsnr_u_db": 37.6378,
+        "xpsnr_v_db": 38.4547,
+        "xpsnr_y_db": 54.1781
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 90.86,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 720,
+      "candidate_sha256": "95a822d36d6bed532145219aaa521bc9fd52bb89d56e763024311f8a1bcb4e34",
+      "category": "photo_color",
+      "cpu_used": 6,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        0.56,
+        0.5702
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.5651,
+      "median_encoding_time_seconds_per_mp": 2.8742,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 38.67968,
+        "psnr_u_db": 36.80992,
+        "psnr_v_db": 37.10456,
+        "psnr_y_db": 54.74427,
+        "ssim_all": 0.97703,
+        "ssim_u": 0.96501,
+        "ssim_v": 0.96614,
+        "ssim_y": 0.99993,
+        "xpsnr_min_db": 37.5839,
+        "xpsnr_plane_mean_db": 43.9279,
+        "xpsnr_u_db": 37.5839,
+        "xpsnr_v_db": 38.3202,
+        "xpsnr_y_db": 55.8796
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 88.37,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 667,
+      "candidate_sha256": "201da85f3b20b58c94a3996037e5a4a4f4ed1ed3d31383badfd55dcb7e4b4c14",
+      "category": "photo_color",
+      "cpu_used": 6,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.5767,
+        0.5682
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.5725,
+      "median_encoding_time_seconds_per_mp": 2.9116,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 38.72484,
+        "psnr_u_db": 36.85891,
+        "psnr_v_db": 37.14697,
+        "psnr_y_db": 54.71198,
+        "ssim_all": 0.9772,
+        "ssim_u": 0.96536,
+        "ssim_v": 0.96641,
+        "ssim_y": 0.99982,
+        "xpsnr_min_db": 37.6368,
+        "xpsnr_plane_mean_db": 43.7086,
+        "xpsnr_u_db": 37.6368,
+        "xpsnr_v_db": 38.2816,
+        "xpsnr_y_db": 55.2074
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 89.23,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 654,
+      "candidate_sha256": "ccff7e16bd56c05cecdf4b8c971ada95ab38e62299fe1c7f29ed5137e8a2b0ea",
+      "category": "photo_color",
+      "cpu_used": 6,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.5366,
+        0.5586
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.5476,
+      "median_encoding_time_seconds_per_mp": 2.7852,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 38.74401,
+        "psnr_u_db": 36.89566,
+        "psnr_v_db": 37.18059,
+        "psnr_y_db": 53.1596,
+        "ssim_all": 0.97685,
+        "ssim_u": 0.96554,
+        "ssim_v": 0.96637,
+        "ssim_y": 0.99865,
+        "xpsnr_min_db": 37.67,
+        "xpsnr_plane_mean_db": 43.1814,
+        "xpsnr_u_db": 37.67,
+        "xpsnr_v_db": 38.3674,
+        "xpsnr_y_db": 53.5068
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 89.44,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 552,
+      "candidate_sha256": "8ecf26346101ca6456698578d718ea7bd6ad5b532b173768a6dc08b4377e7784",
+      "category": "photo_color",
+      "cpu_used": 4,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        0.8334,
+        0.7643
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.7989,
+      "median_encoding_time_seconds_per_mp": 4.0632,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 53.97593,
+        "psnr_u_db": 53.3436,
+        "psnr_v_db": 53.95246,
+        "psnr_y_db": 54.74427,
+        "ssim_all": 0.99992,
+        "ssim_u": 0.99993,
+        "ssim_v": 0.99991,
+        "ssim_y": 0.99993,
+        "xpsnr_min_db": 54.0913,
+        "xpsnr_plane_mean_db": 55.82423,
+        "xpsnr_u_db": 57.5018,
+        "xpsnr_v_db": 54.0913,
+        "xpsnr_y_db": 55.8796
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 91.09,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 551,
+      "candidate_sha256": "f1b2692d40f66fd8c12ddaacf9839ded8a04ac8bee2067a14a278849815d520c",
+      "category": "photo_color",
+      "cpu_used": 4,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.5925,
+        0.6437
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.6181,
+      "median_encoding_time_seconds_per_mp": 3.1438,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 53.96688,
+        "psnr_u_db": 53.3436,
+        "psnr_v_db": 53.95246,
+        "psnr_y_db": 54.71198,
+        "ssim_all": 0.99989,
+        "ssim_u": 0.99993,
+        "ssim_v": 0.99991,
+        "ssim_y": 0.99982,
+        "xpsnr_min_db": 54.0913,
+        "xpsnr_plane_mean_db": 55.60017,
+        "xpsnr_u_db": 57.5018,
+        "xpsnr_v_db": 54.0913,
+        "xpsnr_y_db": 55.2074
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 91.1,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 550,
+      "candidate_sha256": "89924021c00ceaa76f1c9bb2e5db0d9684ce8de9880a74a7464101e1ffb3d806",
+      "category": "photo_color",
+      "cpu_used": 4,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.921,
+        0.9439
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.9325,
+      "median_encoding_time_seconds_per_mp": 4.7427,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 53.86702,
+        "psnr_u_db": 53.3436,
+        "psnr_v_db": 53.95246,
+        "psnr_y_db": 54.36631,
+        "ssim_all": 0.99811,
+        "ssim_u": 0.99993,
+        "ssim_v": 0.99991,
+        "ssim_y": 0.9945,
+        "xpsnr_min_db": 52.6707,
+        "xpsnr_plane_mean_db": 54.7546,
+        "xpsnr_u_db": 57.5018,
+        "xpsnr_v_db": 54.0913,
+        "xpsnr_y_db": 52.6707
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 91.12,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 641,
+      "candidate_sha256": "43bd1e983b683438340a1a92cb7f29ddf7f8cafb08a57cf2a44ccfa86fcb5c71",
+      "category": "photo_color",
+      "cpu_used": 6,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        0.7136,
+        0.911
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.8123,
+      "median_encoding_time_seconds_per_mp": 4.1316,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 53.98317,
+        "psnr_u_db": 53.3436,
+        "psnr_v_db": 53.95246,
+        "psnr_y_db": 54.77027,
+        "ssim_all": 0.99993,
+        "ssim_u": 0.99993,
+        "ssim_v": 0.99991,
+        "ssim_y": 0.99995,
+        "xpsnr_min_db": 54.0913,
+        "xpsnr_plane_mean_db": 55.96173,
+        "xpsnr_u_db": 57.5018,
+        "xpsnr_v_db": 54.0913,
+        "xpsnr_y_db": 56.2921
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 89.65,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 641,
+      "candidate_sha256": "79da2486c0fc2f4c5259a83c8db726b48df895f1ba388da51e0aca84bdc993c8",
+      "category": "photo_color",
+      "cpu_used": 6,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.7297,
+        1.5468
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 1.1382,
+      "median_encoding_time_seconds_per_mp": 5.7894,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 53.97231,
+        "psnr_u_db": 53.3436,
+        "psnr_v_db": 53.95246,
+        "psnr_y_db": 54.73132,
+        "ssim_all": 0.99947,
+        "ssim_u": 0.99993,
+        "ssim_v": 0.99991,
+        "ssim_y": 0.99858,
+        "xpsnr_min_db": 54.0913,
+        "xpsnr_plane_mean_db": 55.9125,
+        "xpsnr_u_db": 57.5018,
+        "xpsnr_v_db": 54.0913,
+        "xpsnr_y_db": 56.1444
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 89.65,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 662,
+      "candidate_sha256": "b5f3ab9437de74ce9916f92a9bda9434934dd5763d8065cb78ac1c9ab5cdba5f",
+      "category": "photo_color",
+      "cpu_used": 6,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.7375,
+        0.6433
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.6904,
+      "median_encoding_time_seconds_per_mp": 3.5116,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 53.09493,
+        "psnr_u_db": 53.3436,
+        "psnr_v_db": 53.95246,
+        "psnr_y_db": 52.17885,
+        "ssim_all": 0.99925,
+        "ssim_u": 0.99993,
+        "ssim_v": 0.99991,
+        "ssim_y": 0.9979,
+        "xpsnr_min_db": 52.8207,
+        "xpsnr_plane_mean_db": 54.8046,
+        "xpsnr_u_db": 57.5018,
+        "xpsnr_v_db": 54.0913,
+        "xpsnr_y_db": 52.8207
+      },
+      "original_bytes": 6193,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_smpte_bars",
+      "savings_pct": 89.31,
+      "source_sha256": "988b335d1051fa0f1665b27bcaf2110de664b116ca68a2b9f84dd2a92103e8d6",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 781,
+      "candidate_sha256": "b9adf65f32088d4a79bb03e435f68c02c15caee8af6eedcea4ab98274e6cb7d5",
+      "category": "screenshot_ui",
+      "cpu_used": 4,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        1.385,
+        1.1
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 1.2425,
+      "median_encoding_time_seconds_per_mp": 6.3197,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 41.16656,
+        "psnr_u_db": 40.04459,
+        "psnr_v_db": 39.01632,
+        "psnr_y_db": 53.06859,
+        "ssim_all": 0.98523,
+        "ssim_u": 0.98174,
+        "ssim_v": 0.97915,
+        "ssim_y": 0.99479,
+        "xpsnr_min_db": 40.4576,
+        "xpsnr_plane_mean_db": 42.82867,
+        "xpsnr_u_db": 41.3681,
+        "xpsnr_v_db": 40.4576,
+        "xpsnr_y_db": 46.6603
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 87.65,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 680,
+      "candidate_sha256": "58431bd73b252e0ecb4fb9ddaa0ab3b5fcd96ee0e0be2fa464e5f5eb6f1a60ff",
+      "category": "screenshot_ui",
+      "cpu_used": 4,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.5615,
+        0.5948
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.5781,
+      "median_encoding_time_seconds_per_mp": 2.9406,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 41.20291,
+        "psnr_u_db": 40.11661,
+        "psnr_v_db": 39.02467,
+        "psnr_y_db": 53.10607,
+        "ssim_all": 0.98487,
+        "ssim_u": 0.98211,
+        "ssim_v": 0.97939,
+        "ssim_y": 0.99311,
+        "xpsnr_min_db": 40.6138,
+        "xpsnr_plane_mean_db": 42.814,
+        "xpsnr_u_db": 41.3626,
+        "xpsnr_v_db": 40.6138,
+        "xpsnr_y_db": 46.4656
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 89.25,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 629,
+      "candidate_sha256": "40788cc3ab500a4c09f8f9d753f723be5bcefcb2f5d54eb57eb122b5b845104e",
+      "category": "screenshot_ui",
+      "cpu_used": 4,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.6897,
+        0.7308
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.7103,
+      "median_encoding_time_seconds_per_mp": 3.6125,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 41.36249,
+        "psnr_u_db": 40.2477,
+        "psnr_v_db": 39.24453,
+        "psnr_y_db": 52.39609,
+        "ssim_all": 0.98377,
+        "ssim_u": 0.98207,
+        "ssim_v": 0.97935,
+        "ssim_y": 0.9899,
+        "xpsnr_min_db": 40.5817,
+        "xpsnr_plane_mean_db": 42.52543,
+        "xpsnr_u_db": 41.152,
+        "xpsnr_v_db": 40.5817,
+        "xpsnr_y_db": 45.8426
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 90.06,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 819,
+      "candidate_sha256": "2c820e5c6223d5c5f6047c2e0a238d510177e4a65207e983b173360d3a85a844",
+      "category": "screenshot_ui",
+      "cpu_used": 6,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        0.5017,
+        0.4478
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.4748,
+      "median_encoding_time_seconds_per_mp": 2.4147,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 41.22213,
+        "psnr_u_db": 40.08718,
+        "psnr_v_db": 39.08603,
+        "psnr_y_db": 53.02719,
+        "ssim_all": 0.98538,
+        "ssim_u": 0.98187,
+        "ssim_v": 0.9795,
+        "ssim_y": 0.99477,
+        "xpsnr_min_db": 40.5305,
+        "xpsnr_plane_mean_db": 42.91087,
+        "xpsnr_u_db": 41.4616,
+        "xpsnr_v_db": 40.5305,
+        "xpsnr_y_db": 46.7405
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 87.05,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 754,
+      "candidate_sha256": "9fb3b981e60947d6447cd96d1748a4c1e93036286cb50a9aab6f4dc00ad85f9c",
+      "category": "screenshot_ui",
+      "cpu_used": 6,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.5796,
+        0.5522
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.5659,
+      "median_encoding_time_seconds_per_mp": 2.8783,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 41.17101,
+        "psnr_u_db": 39.98948,
+        "psnr_v_db": 39.06791,
+        "psnr_y_db": 53.0839,
+        "ssim_all": 0.98487,
+        "ssim_u": 0.98193,
+        "ssim_v": 0.97961,
+        "ssim_y": 0.99309,
+        "xpsnr_min_db": 40.6289,
+        "xpsnr_plane_mean_db": 42.77787,
+        "xpsnr_u_db": 41.2542,
+        "xpsnr_v_db": 40.6289,
+        "xpsnr_y_db": 46.4505
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 88.08,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 688,
+      "candidate_sha256": "1536020c554e230da70426e2cc7a06ebafdd8c14b75e31150336594422891281",
+      "category": "screenshot_ui",
+      "cpu_used": 6,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.4256,
+        0.426
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.4258,
+      "median_encoding_time_seconds_per_mp": 2.1657,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 41.39653,
+        "psnr_u_db": 40.28708,
+        "psnr_v_db": 39.278,
+        "psnr_y_db": 52.35482,
+        "ssim_all": 0.98385,
+        "ssim_u": 0.98198,
+        "ssim_v": 0.97958,
+        "ssim_y": 0.98999,
+        "xpsnr_min_db": 40.276,
+        "xpsnr_plane_mean_db": 42.41443,
+        "xpsnr_u_db": 41.2009,
+        "xpsnr_v_db": 40.276,
+        "xpsnr_y_db": 45.7664
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 89.12,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 807,
+      "candidate_sha256": "63a42153d674bfc87f0cd4078364a5772a0a2d2322ff59731e14aa67b2d4a34c",
+      "category": "screenshot_ui",
+      "cpu_used": 4,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        0.9797,
+        0.9648
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.9723,
+      "median_encoding_time_seconds_per_mp": 4.9451,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 52.83932,
+        "psnr_u_db": 52.51665,
+        "psnr_v_db": 52.97519,
+        "psnr_y_db": 53.04531,
+        "ssim_all": 0.99547,
+        "ssim_u": 0.99633,
+        "ssim_v": 0.99701,
+        "ssim_y": 0.99308,
+        "xpsnr_min_db": 45.6128,
+        "xpsnr_plane_mean_db": 46.12517,
+        "xpsnr_u_db": 45.6128,
+        "xpsnr_v_db": 46.5325,
+        "xpsnr_y_db": 46.2302
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 87.24,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 728,
+      "candidate_sha256": "a8e708abb97889b47b46309848637f28cac0b6618a69d769bf3cb6d39a334e6b",
+      "category": "screenshot_ui",
+      "cpu_used": 4,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.7955,
+        0.7606
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.7781,
+      "median_encoding_time_seconds_per_mp": 3.9574,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 52.46769,
+        "psnr_u_db": 52.04439,
+        "psnr_v_db": 52.53543,
+        "psnr_y_db": 52.8625,
+        "ssim_all": 0.99542,
+        "ssim_u": 0.99621,
+        "ssim_v": 0.9969,
+        "ssim_y": 0.99316,
+        "xpsnr_min_db": 44.5304,
+        "xpsnr_plane_mean_db": 45.63233,
+        "xpsnr_u_db": 44.5304,
+        "xpsnr_v_db": 45.8725,
+        "xpsnr_y_db": 46.4941
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 88.49,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 687,
+      "candidate_sha256": "f6945b6ce3ea2e965fe470c2cb2cad89c10de6f7eebb22af4fcb5f2313b2981f",
+      "category": "screenshot_ui",
+      "cpu_used": 4,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.757,
+        0.9332
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.8451,
+      "median_encoding_time_seconds_per_mp": 4.2984,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 51.89481,
+        "psnr_u_db": 51.67647,
+        "psnr_v_db": 51.6248,
+        "psnr_y_db": 52.42883,
+        "ssim_all": 0.99489,
+        "ssim_u": 0.99584,
+        "ssim_v": 0.99655,
+        "ssim_y": 0.99227,
+        "xpsnr_min_db": 44.6922,
+        "xpsnr_plane_mean_db": 45.19947,
+        "xpsnr_u_db": 44.6922,
+        "xpsnr_v_db": 45.1739,
+        "xpsnr_y_db": 45.7323
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 89.14,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 1146,
+      "candidate_sha256": "7b80cb781f7caee0f80d7ab431b577940d47e26401aa52b4106f62a94f309ea0",
+      "category": "screenshot_ui",
+      "cpu_used": 6,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        0.5486,
+        0.5631
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.5558,
+      "median_encoding_time_seconds_per_mp": 2.8272,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 52.93292,
+        "psnr_u_db": 52.74614,
+        "psnr_v_db": 53.00644,
+        "psnr_y_db": 53.0525,
+        "ssim_all": 0.99604,
+        "ssim_u": 0.99652,
+        "ssim_v": 0.99701,
+        "ssim_y": 0.99457,
+        "xpsnr_min_db": 45.7478,
+        "xpsnr_plane_mean_db": 46.33337,
+        "xpsnr_u_db": 45.7478,
+        "xpsnr_v_db": 46.6301,
+        "xpsnr_y_db": 46.6222
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 81.88,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 971,
+      "candidate_sha256": "1256ce342613f19aa33cb8093a14d3c0419b530712e238381ba11f483f831024",
+      "category": "screenshot_ui",
+      "cpu_used": 6,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.4894,
+        0.5887
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.5391,
+      "median_encoding_time_seconds_per_mp": 2.7418,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 52.54899,
+        "psnr_u_db": 51.97784,
+        "psnr_v_db": 52.64391,
+        "psnr_y_db": 53.09892,
+        "ssim_all": 0.99558,
+        "ssim_u": 0.99621,
+        "ssim_v": 0.99679,
+        "ssim_y": 0.99375,
+        "xpsnr_min_db": 44.4439,
+        "xpsnr_plane_mean_db": 45.63963,
+        "xpsnr_u_db": 44.4439,
+        "xpsnr_v_db": 45.9413,
+        "xpsnr_y_db": 46.5337
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 84.65,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 842,
+      "candidate_sha256": "468b9b494bda58645df309ba2e63ec98b10892b28836f060f41e772c91559dc3",
+      "category": "screenshot_ui",
+      "cpu_used": 6,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.5077,
+        0.7793
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgba",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.6435,
+      "median_encoding_time_seconds_per_mp": 3.273,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 51.92659,
+        "psnr_u_db": 51.68652,
+        "psnr_v_db": 51.76854,
+        "psnr_y_db": 52.35482,
+        "ssim_all": 0.99422,
+        "ssim_u": 0.99599,
+        "ssim_v": 0.99668,
+        "ssim_y": 0.98999,
+        "xpsnr_min_db": 44.5784,
+        "xpsnr_plane_mean_db": 45.09847,
+        "xpsnr_u_db": 44.5784,
+        "xpsnr_v_db": 44.9506,
+        "xpsnr_y_db": 45.7664
+      },
+      "original_bytes": 6326,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "ui_sharp_lines",
+      "savings_pct": 86.69,
+      "source_sha256": "2c4c29bf91921929fa4c81edd86d7ddef940283ebc882b908158abee041f3621",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 49389,
+      "candidate_sha256": "66603d8b34ad1afdb4c49284d9ed95411eb6a274435350c2de5b2fe89ae8d27e",
+      "category": "photo_texture",
+      "cpu_used": 4,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        1.5731,
+        1.2448
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 1.4089,
+      "median_encoding_time_seconds_per_mp": 7.1663,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 18.72778,
+        "psnr_u_db": 17.53771,
+        "psnr_v_db": 16.48359,
+        "psnr_y_db": 39.5923,
+        "ssim_all": 0.69564,
+        "ssim_u": 0.58689,
+        "ssim_v": 0.50139,
+        "ssim_y": 0.99864,
+        "xpsnr_min_db": 24.7612,
+        "xpsnr_plane_mean_db": 32.6899,
+        "xpsnr_u_db": 26.0137,
+        "xpsnr_v_db": 24.7612,
+        "xpsnr_y_db": 47.2948
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 91.64,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 42166,
+      "candidate_sha256": "beceac9dc497d3fb21060357e1b727009e272bc0bcbc13c87afe53cf184a3da5",
+      "category": "photo_texture",
+      "cpu_used": 4,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        2.1895,
+        1.5669
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 1.8782,
+      "median_encoding_time_seconds_per_mp": 9.553,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 18.70737,
+        "psnr_u_db": 17.52161,
+        "psnr_v_db": 16.47143,
+        "psnr_y_db": 37.67684,
+        "ssim_all": 0.69387,
+        "ssim_u": 0.58486,
+        "ssim_v": 0.49885,
+        "ssim_y": 0.99791,
+        "xpsnr_min_db": 24.7442,
+        "xpsnr_plane_mean_db": 32.0458,
+        "xpsnr_u_db": 25.9911,
+        "xpsnr_v_db": 24.7442,
+        "xpsnr_y_db": 45.4021
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 92.86,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 31044,
+      "candidate_sha256": "9d945ad10260901ff428115851d1f93637abf40de071762609dc24b8578bc42e",
+      "category": "photo_texture",
+      "cpu_used": 4,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        4.5197,
+        4.4466
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 4.4832,
+      "median_encoding_time_seconds_per_mp": 22.8025,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 18.6417,
+        "psnr_u_db": 17.46265,
+        "psnr_v_db": 16.43265,
+        "psnr_y_db": 34.65539,
+        "ssim_all": 0.68675,
+        "ssim_u": 0.57483,
+        "ssim_v": 0.48958,
+        "ssim_y": 0.99584,
+        "xpsnr_min_db": 24.6918,
+        "xpsnr_plane_mean_db": 31.0138,
+        "xpsnr_u_db": 25.9105,
+        "xpsnr_v_db": 24.6918,
+        "xpsnr_y_db": 42.4391
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 94.74,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 49505,
+      "candidate_sha256": "e9b4c299a92ed1db2ee19e0a1dfc2bc6efff2ab37842e9499d0ba099313791f4",
+      "category": "photo_texture",
+      "cpu_used": 6,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        3.5253,
+        1.6222
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 2.5737,
+      "median_encoding_time_seconds_per_mp": 13.0908,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 18.7269,
+        "psnr_u_db": 17.53659,
+        "psnr_v_db": 16.48375,
+        "psnr_y_db": 39.42061,
+        "ssim_all": 0.69541,
+        "ssim_u": 0.58669,
+        "ssim_v": 0.50093,
+        "ssim_y": 0.9986,
+        "xpsnr_min_db": 24.7609,
+        "xpsnr_plane_mean_db": 32.62137,
+        "xpsnr_u_db": 26.0123,
+        "xpsnr_v_db": 24.7609,
+        "xpsnr_y_db": 47.0909
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 91.62,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 42191,
+      "candidate_sha256": "d41a3225da9e4ed0c19d63d0c8a06b08d5e5297648f5bd136d4d76cdd1593253",
+      "category": "photo_texture",
+      "cpu_used": 6,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.5992,
+        0.5926
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.5959,
+      "median_encoding_time_seconds_per_mp": 3.0309,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 18.70752,
+        "psnr_u_db": 17.52389,
+        "psnr_v_db": 16.47083,
+        "psnr_y_db": 37.55594,
+        "ssim_all": 0.69384,
+        "ssim_u": 0.58486,
+        "ssim_v": 0.49882,
+        "ssim_y": 0.99785,
+        "xpsnr_min_db": 24.7435,
+        "xpsnr_plane_mean_db": 32.00243,
+        "xpsnr_u_db": 25.9944,
+        "xpsnr_v_db": 24.7435,
+        "xpsnr_y_db": 45.2694
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 92.86,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 30913,
+      "candidate_sha256": "06919dae5e1bce0352602b8931bf75d354c20ae9b14af54b9d08605b164cb2f0",
+      "category": "photo_texture",
+      "cpu_used": 6,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.5811,
+        0.6481
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv420p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.6146,
+      "median_encoding_time_seconds_per_mp": 3.126,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 18.63938,
+        "psnr_u_db": 17.46252,
+        "psnr_v_db": 16.4331,
+        "psnr_y_db": 34.36483,
+        "ssim_all": 0.68685,
+        "ssim_u": 0.57471,
+        "ssim_v": 0.49029,
+        "ssim_y": 0.99555,
+        "xpsnr_min_db": 24.691,
+        "xpsnr_plane_mean_db": 30.90907,
+        "xpsnr_u_db": 25.91,
+        "xpsnr_v_db": 24.691,
+        "xpsnr_y_db": 42.1262
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv420p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 94.76,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 84745,
+      "candidate_sha256": "21c6f2ed5d9ca0fd812d4f6e5b4208b94bf135eac4412fdba6fd41c03fd3c782",
+      "category": "photo_texture",
+      "cpu_used": 4,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        6.4885,
+        7.7186
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 7.1036,
+      "median_encoding_time_seconds_per_mp": 36.1305,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 39.84347,
+        "psnr_u_db": 40.13543,
+        "psnr_v_db": 39.84206,
+        "psnr_y_db": 39.57122,
+        "ssim_all": 0.99772,
+        "ssim_u": 0.99735,
+        "ssim_v": 0.99717,
+        "ssim_y": 0.99863,
+        "xpsnr_min_db": 47.2643,
+        "xpsnr_plane_mean_db": 47.56237,
+        "xpsnr_u_db": 47.8659,
+        "xpsnr_v_db": 47.5569,
+        "xpsnr_y_db": 47.2643
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 85.65,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 72518,
+      "candidate_sha256": "c2ec7be90fd346a94c863a6f3593657566744a0b49a56ec23cb48fec6276327f",
+      "category": "photo_texture",
+      "cpu_used": 4,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        3.4002,
+        4.4567
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 3.9284,
+      "median_encoding_time_seconds_per_mp": 19.9811,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 37.92762,
+        "psnr_u_db": 38.19852,
+        "psnr_v_db": 37.92589,
+        "psnr_y_db": 37.67426,
+        "ssim_all": 0.99655,
+        "ssim_u": 0.996,
+        "ssim_v": 0.99573,
+        "ssim_y": 0.99791,
+        "xpsnr_min_db": 45.4009,
+        "xpsnr_plane_mean_db": 45.61337,
+        "xpsnr_u_db": 45.8475,
+        "xpsnr_v_db": 45.5917,
+        "xpsnr_y_db": 45.4009
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 87.72,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 54084,
+      "candidate_sha256": "1aafe988218690467af499160d372368cd199b04d5e349bf1a3d201b000a7678",
+      "category": "photo_texture",
+      "cpu_used": 4,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        2.1159,
+        2.0821
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 2.099,
+      "median_encoding_time_seconds_per_mp": 10.6761,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 34.93828,
+        "psnr_u_db": 35.28566,
+        "psnr_v_db": 34.89453,
+        "psnr_y_db": 34.65767,
+        "ssim_all": 0.99334,
+        "ssim_u": 0.99254,
+        "ssim_v": 0.99163,
+        "ssim_y": 0.99585,
+        "xpsnr_min_db": 42.4363,
+        "xpsnr_plane_mean_db": 42.67093,
+        "xpsnr_u_db": 42.9805,
+        "xpsnr_v_db": 42.596,
+        "xpsnr_y_db": 42.4363
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 90.84,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 90107,
+      "candidate_sha256": "4f7ff73ed810d299d14291875a6d8234182881e8b08bdee9fe403cbc255f2750",
+      "category": "photo_texture",
+      "cpu_used": 6,
+      "crf": 20,
+      "encoding_time_runs_seconds": [
+        0.8307,
+        0.8657
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.8482,
+      "median_encoding_time_seconds_per_mp": 4.3142,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 39.63805,
+        "psnr_u_db": 39.90331,
+        "psnr_v_db": 39.63933,
+        "psnr_y_db": 39.38685,
+        "ssim_all": 0.99765,
+        "ssim_u": 0.99727,
+        "ssim_v": 0.99709,
+        "ssim_y": 0.99858,
+        "xpsnr_min_db": 47.0465,
+        "xpsnr_plane_mean_db": 47.3377,
+        "xpsnr_u_db": 47.6461,
+        "xpsnr_v_db": 47.3205,
+        "xpsnr_y_db": 47.0465
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 84.74,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 77384,
+      "candidate_sha256": "489f48dda5a6d13e3d84aa7c10731b6ac3baa8873e0b9e6662d5380a9917662c",
+      "category": "photo_texture",
+      "cpu_used": 6,
+      "crf": 25,
+      "encoding_time_runs_seconds": [
+        0.865,
+        0.7483
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.8066,
+      "median_encoding_time_seconds_per_mp": 4.1028,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 37.75308,
+        "psnr_u_db": 37.96157,
+        "psnr_v_db": 37.76377,
+        "psnr_y_db": 37.54395,
+        "ssim_all": 0.99644,
+        "ssim_u": 0.99589,
+        "ssim_v": 0.99559,
+        "ssim_y": 0.99785,
+        "xpsnr_min_db": 45.2446,
+        "xpsnr_plane_mean_db": 45.4257,
+        "xpsnr_u_db": 45.6195,
+        "xpsnr_v_db": 45.413,
+        "xpsnr_y_db": 45.2446
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 86.9,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    },
+    {
+      "applied_transforms": [
+        "ref:in_color_matrix=rgb_identity,in_range=pc->out_range=pc,out_color_matrix=bt709,format=yuv444p",
+        "dist:in_color_matrix=bt709,in_range=tv->out_range=pc,out_color_matrix=bt709,format=yuv444p"
+      ],
+      "candidate_final_bytes": 57702,
+      "candidate_sha256": "a5001e73d65b0064467e88816946dde2df5a0f4d0eae9025a5cede8a35150419",
+      "category": "photo_texture",
+      "cpu_used": 6,
+      "crf": 32,
+      "encoding_time_runs_seconds": [
+        0.8944,
+        0.8147
+      ],
+      "height": 384,
+      "icc_comparison": {
+        "candidate_sha256": null,
+        "original_sha256": null,
+        "status": "both_absent"
+      },
+      "input_domain": {
+        "candidate": {
+          "color_primaries": null,
+          "color_range": "tv",
+          "color_space": "bt709",
+          "color_space_kind": "sdr_matrix",
+          "color_transfer": null,
+          "pix_fmt": "yuv444p",
+          "resolved_in_color_matrix": "bt709"
+        },
+        "original": {
+          "color_primaries": null,
+          "color_range": "pc",
+          "color_space": "gbr",
+          "color_space_kind": "rgb_identity",
+          "color_transfer": null,
+          "pix_fmt": "rgb24",
+          "resolved_in_color_matrix": null
+        }
+      },
+      "median_encoding_time_seconds": 0.8545,
+      "median_encoding_time_seconds_per_mp": 4.3465,
+      "metadata_applied": true,
+      "metrics": {
+        "psnr_avg_db": 34.64411,
+        "psnr_u_db": 34.94349,
+        "psnr_v_db": 34.66287,
+        "psnr_y_db": 34.34653,
+        "ssim_all": 0.99296,
+        "ssim_u": 0.99203,
+        "ssim_v": 0.99133,
+        "ssim_y": 0.99552,
+        "xpsnr_min_db": 42.0849,
+        "xpsnr_plane_mean_db": 42.34843,
+        "xpsnr_u_db": 42.6288,
+        "xpsnr_v_db": 42.3316,
+        "xpsnr_y_db": 42.0849
+      },
+      "original_bytes": 590501,
+      "pix_fmt": "yuv444p",
+      "psnr_capped": false,
+      "rejection_reasons": [],
+      "sample_id": "photo_texture_zoneplate",
+      "savings_pct": 90.23,
+      "source_sha256": "c03e37f2c2df6fb5b8880f6b20ca5f9aa8ed7935ae56625244c9b747bc5163a8",
+      "unavailable_metrics": [],
+      "warnings": [
+        "color_range_normalized:pc->pc,tv->pc"
+      ],
+      "width": 512,
+      "xpsnr_capped": false
+    }
+  ],
+  "schema_version": "3.0",
+  "sweep": {
+    "color_range_tag": "tv",
+    "colorspace_tag": "bt709",
+    "cpu_used": [
+      4,
+      6
+    ],
+    "crfs": [
+      20,
+      25,
+      32
+    ],
+    "pix_fmts": [
+      "yuv420p",
+      "yuv444p"
+    ],
+    "repeats": 2
+  }
+}

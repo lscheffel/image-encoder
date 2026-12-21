@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from image_encoder.adapters.ffmpeg_perceptual import FfmpegPerceptualMetricProvider
 from image_encoder.application.contracts import CommandResult, ExitCode, error_result
 from image_encoder.core.identity import generate_uuidv7
 from image_encoder.core.quality_gate.aggregation import map_verdict_to_asset_gate_status
@@ -333,9 +334,19 @@ def evaluate_from_cli_request(
     candidate_path: Path | None = None,
     inspect: bool = False,
     stay_open: bool = False,
+    perceptual: bool = False,
     dry_run: bool = False,
 ) -> CommandResult:
     """CLI-friendly adapter constructing ``QualityGateRequest`` without leaking core types to CLI."""
+    if perceptual and (original_path is None or candidate_path is None):
+        return error_result(
+            "gate.evaluate",
+            exit_code=ExitCode.INVALID_USAGE,
+            code="perceptual_requires_paths",
+            message="--perceptual requires both --original-path and --candidate-path.",
+            dry_run=dry_run,
+        )
+
     req = QualityGateRequest(
         asset_id=asset_id,
         original_blob_sha256=original_blob_sha256,
@@ -348,13 +359,18 @@ def evaluate_from_cli_request(
         original_path=original_path,
         candidate_path=candidate_path,
     )
+    perceptual_provider = FfmpegPerceptualMetricProvider() if perceptual else None
     if not inspect:
-        return evaluate(
+        res = evaluate(
             catalog_path=catalog_path,
             journal_dir=journal_dir,
             request=req,
+            perceptual_provider=perceptual_provider,
             dry_run=dry_run,
         )
+        if perceptual_provider is not None:
+            _attach_perceptual_diagnostics(res, perceptual_provider)
+        return res
 
     inspector = build_default_composite_inspector(stay_open=stay_open)
     try:
@@ -363,6 +379,7 @@ def evaluate_from_cli_request(
             journal_dir=journal_dir,
             request=req,
             inspector=inspector,
+            perceptual_provider=perceptual_provider,
             dry_run=dry_run,
         )
         if inspector.last_conflicts:
@@ -373,6 +390,43 @@ def evaluate_from_cli_request(
             res.data["inspection_errors"] = inspector.last_errors
         if inspector.last_provenance:
             res.data["inspection_provenance"] = inspector.last_provenance
+        if perceptual_provider is not None:
+            _attach_perceptual_diagnostics(res, perceptual_provider)
         return res
     finally:
         inspector.close()
+
+
+def _attach_perceptual_diagnostics(
+    res: CommandResult,
+    provider: FfmpegPerceptualMetricProvider,
+) -> None:
+    diag = provider.last_diagnostics
+    if diag.warnings:
+        res.warnings.extend(f"perceptual:{w}" for w in diag.warnings)
+    if diag.rejection_reasons:
+        res.warnings.extend(f"perceptual_rejected:{r}" for r in diag.rejection_reasons)
+    icc_status = diag.icc_comparison.get("status")
+    if icc_status and icc_status not in ("equal", "both_absent"):
+        res.warnings.append(f"perceptual_icc:{icc_status}")
+    if diag.unavailable_metrics:
+        res.warnings.append(f"perceptual_unavailable:{','.join(diag.unavailable_metrics)}")
+    res.data["perceptual_diagnostics"] = {
+        "measurement_domain": diag.measurement_domain,
+        "color_normalization": diag.color_normalization,
+        "input_domain": diag.input_domain,
+        "applied_transforms": diag.applied_transforms,
+        "icc_comparison": diag.icc_comparison,
+        "rejection_reasons": diag.rejection_reasons,
+        "available_filters": diag.available_filters,
+        "unavailable_metrics": diag.unavailable_metrics,
+        "warnings": diag.warnings,
+        "psnr_capped": diag.psnr_capped,
+        "xpsnr_capped": diag.xpsnr_capped,
+        "ffmpeg_version": diag.ffmpeg_version,
+        "ffmpeg_sha256": diag.ffmpeg_sha256,
+        "ffprobe_version": diag.ffprobe_version,
+        "ffprobe_sha256": diag.ffprobe_sha256,
+        "exiftool_version": diag.exiftool_version,
+        "exiftool_sha256": diag.exiftool_sha256,
+    }
