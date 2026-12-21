@@ -122,7 +122,7 @@ def test_bootstrap_plan_debian_and_windows(monkeypatch: pytest.MonkeyPatch) -> N
     )
     assert deb_plan.package_manager == "apt-get"
     assert deb_plan.missing_active_tools == ["ffmpeg", "ffprobe", "exiftool"]
-    assert deb_plan.uv_sync_command == ["uv", "sync", "--extra", "perceptual", "--extra", "dev"]
+    assert deb_plan.uv_sync_command == ["uv", "sync", "--locked", "--extra", "perceptual", "--extra", "dev"]
     joined = " ".join(" ".join(c) for c in deb_plan.system_install_commands)
     assert "ffmpeg" in joined and "libimage-exiftool-perl" in joined
     assert "libavif-bin" not in joined  # reserved excluded by default
@@ -137,7 +137,7 @@ def test_bootstrap_plan_debian_and_windows(monkeypatch: pytest.MonkeyPatch) -> N
     )
     joined_res = " ".join(" ".join(c) for c in deb_res.system_install_commands)
     assert "libavif-bin" in joined_res and "libjpeg-turbo-progs" in joined_res
-    assert deb_res.uv_sync_command == ["uv", "sync", "--extra", "perceptual"]
+    assert deb_res.uv_sync_command == ["uv", "sync", "--locked", "--extra", "perceptual"]
 
     # Windows with winget present
     monkeypatch.setattr(bs.shutil, "which", lambda name: "C:\\winget.exe" if name == "winget" else None)
@@ -149,6 +149,10 @@ def test_bootstrap_plan_debian_and_windows(monkeypatch: pytest.MonkeyPatch) -> N
         distro_override=None,
     )
     assert win_plan.package_manager == "winget"
-    assert win_plan.uv_sync_command == ["uv", "sync"]
+    assert win_plan.uv_sync_command == ["uv", "sync", "--locked"]
     win_cmds = " ".join(" ".join(c) for c in win_plan.system_install_commands)
     assert "Gyan.FFmpeg" in win_cmds and "OliverBetz.ExifTool" in win_cmds
+
+    # Confirm every bootstrap profile enforces --locked
+    for profile_name, cmd in bs.PROFILE_UV_COMMANDS.items():
+        assert cmd[:3] == ["uv", "sync", "--locked"], f"Profile {profile_name!r} missing --locked: {cmd}"

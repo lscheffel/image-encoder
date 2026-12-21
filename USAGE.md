@@ -36,7 +36,7 @@ python3 scripts/bootstrap.py --profile full
 # Saída JSON para automação
 python3 scripts/bootstrap.py --format json --include-reserved
 
-# Instalar ambiente Python completo (perceptual + dev) e rodar doctor ao final
+# Instalar ambiente Python completo (perceptual + dev, com --locked) e rodar doctor ao final
 python3 scripts/bootstrap.py --profile full --install-python
 ```
 

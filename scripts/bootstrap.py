@@ -40,10 +40,10 @@ WINDOWS_WINGET_PACKAGES: dict[str, str] = {
 }
 
 PROFILE_UV_COMMANDS: dict[str, list[str]] = {
-    "full": ["uv", "sync", "--extra", "perceptual", "--extra", "dev"],
-    "runtime-full": ["uv", "sync", "--extra", "perceptual"],
-    "minimal": ["uv", "sync"],
-    "dev": ["uv", "sync", "--extra", "dev"],
+    "full": ["uv", "sync", "--locked", "--extra", "perceptual", "--extra", "dev"],
+    "runtime-full": ["uv", "sync", "--locked", "--extra", "perceptual"],
+    "minimal": ["uv", "sync", "--locked"],
+    "dev": ["uv", "sync", "--locked", "--extra", "dev"],
 }
 
 

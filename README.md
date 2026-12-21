@@ -76,7 +76,7 @@ tests/                     # 11 arquivos de teste (Fases 3A–5B Rev. 4)
 
 - **Core mínimo (obrigatório):** **Python `>=3.12,<3.15`** e `sqlite3` (stdlib). `pyproject.toml` mantém `dependencies = []` (zero dependências Python obrigatórias no core).
 - **Extras Python (`[project.optional-dependencies]`):**
-  - `perceptual`: `pillow` + `imagehash` (runtime completo com backend perceptual de deduplicação L3).
+  - `perceptual`: `pillow` + `imagehash` (backend Python opcional para deduplicação perceptual L3 / pHash; **não** provisiona `ffmpeg`, `ffprobe` ou `exiftool`).
   - `dev`: `pytest`, `ruff`, `mypy`.
 - **Ferramentas externas de sistema:**
   - *Ativas no `src/`:* `ffmpeg`, `ffprobe`, `exiftool` (conversão AVIF, inspeção/Quality Gate e validação ICC).
@@ -86,11 +86,11 @@ tests/                     # 11 arquivos de teste (Fases 3A–5B Rev. 4)
 # 1. Verificar pré-requisitos e ver os comandos exatos para seu SO (somente leitura)
 python3 scripts/bootstrap.py --profile full
 
-# 2. Instalação completa padrão (runtime perceptual + dev)
-uv sync --extra perceptual --extra dev
+# 2. Instalação completa padrão (perceptual + dev, lockfile reproduzível)
+uv sync --locked --extra perceptual --extra dev
 
 # Alternativa: instalação reduzida (apenas core stdlib, sem backend perceptual)
-uv sync
+uv sync --locked
 
 # 3. Validar ambiente efetivamente disponível
 uv run image-encoder doctor --format text
