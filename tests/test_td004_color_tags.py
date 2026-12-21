@@ -141,6 +141,87 @@ def test_real_avif_encode_emits_color_tags_and_passes_perceptual_provider(tmp_pa
     assert orig_png.read_bytes() == orig_bytes
 
 
+@pytest.mark.skipif(
+    not shutil.which("ffmpeg") or not shutil.which("ffprobe") or not shutil.which("exiftool"),
+    reason="Real ffmpeg/ffprobe/exiftool required for real YCbCr SDR TD-004 test",
+)
+def test_real_ycbcr_sdr_avif_encode_preserves_color_tags(tmp_path: Path) -> None:
+    """Real YCbCr SDR input (explicit bt709/tv) preserves tags in AVIF output and passes compare()."""
+    orig_ycbcr = tmp_path / "orig_bt709.avif"
+    cand_avif = tmp_path / "cand_from_ycbcr.avif"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=size=128x96:rate=1",
+            "-vf",
+            "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p",
+            "-colorspace",
+            "bt709",
+            "-color_range",
+            "tv",
+            "-c:v",
+            "libaom-av1",
+            "-crf",
+            "20",
+            "-cpu-used",
+            "6",
+            "-still-picture",
+            "1",
+            "-frames:v",
+            "1",
+            str(orig_ycbcr),
+        ],
+        check=True,
+        shell=False,
+    )
+    orig_bytes = orig_ycbcr.read_bytes()
+
+    enc = FfmpegEncoderAdapter()
+    prof = BUILTIN_ENCODE_PROFILES["sdr_default"]
+    enc_res = enc.encode(
+        source_path=orig_ycbcr,
+        dest_partial_path=cand_avif,
+        profile=prof,
+        timeout_seconds=60.0,
+    )
+    assert enc_res.exit_code == 0 and enc_res.output_bytes > 0
+
+    probe = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=pix_fmt,color_space,color_range",
+            "-of",
+            "json",
+            str(cand_avif),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        shell=False,
+    )
+    stream = json.loads(probe.stdout)["streams"][0]
+    assert stream.get("color_space") == "bt709"
+    assert stream.get("color_range") == "tv"
+
+    perc = FfmpegPerceptualMetricProvider()
+    metrics = perc.compare(orig_ycbcr, cand_avif)
+    assert "ssim_all" in metrics and 0.0 < metrics["ssim_all"] <= 1.0
+    assert "psnr_avg_db" in metrics
+    assert perc.last_diagnostics.rejection_reasons == []
+    assert orig_ycbcr.read_bytes() == orig_bytes
+
+
 def test_evaluation_journal_segment_rollover(tmp_path: Path) -> None:
     """Verify EvaluationJournal rollover (DEFAULT_MAX_SEGMENT_BYTES = 16 MiB) preserves all entries."""
     assert DEFAULT_MAX_SEGMENT_BYTES == 16 * 1024 * 1024
