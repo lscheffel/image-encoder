@@ -272,7 +272,7 @@ image-encoder encode resume \
 python3 scripts/benchmark_oracle.py --source /caminho/amostra --out-dir /caminho/bench_out --copy-stage
 
 # Sweep exploratório SDR (não altera perfis oficiais nem Ledger)
-uv run --extra dev python scripts/calibrate_sdr.py --out-dir docs/reports/calibration
+uv run --locked --extra dev python scripts/calibrate_sdr.py --out-dir docs/reports/calibration
 ```
 
 ---

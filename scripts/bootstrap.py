@@ -46,6 +46,8 @@ PROFILE_UV_COMMANDS: dict[str, list[str]] = {
     "dev": ["uv", "sync", "--locked", "--extra", "dev"],
 }
 
+DOCTOR_UV_COMMAND: list[str] = ["uv", "run", "--locked", "image-encoder", "doctor", "--format", "text"]
+
 
 @dataclass(frozen=True)
 class PlatformPlan:
@@ -265,7 +267,7 @@ def main() -> int:
             print(f"ERROR: uv sync failed (exit {proc.returncode}).", file=sys.stderr)
             return proc.returncode
         doc_proc = subprocess.run(
-            ["uv", "run", "image-encoder", "doctor", "--format", "text"],
+            DOCTOR_UV_COMMAND,
             check=False,
             shell=False,
         )

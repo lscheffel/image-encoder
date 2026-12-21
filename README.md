@@ -93,15 +93,15 @@ uv sync --locked --extra perceptual --extra dev
 uv sync --locked
 
 # 3. Validar ambiente efetivamente disponível
-uv run image-encoder doctor --format text
+uv run --locked image-encoder doctor --format text
 ```
 
 ### Qualidade e Testes
 
 ```bash
-uv run --extra dev ruff check src/ tests/ scripts/calibrate_sdr.py scripts/bootstrap.py
-uv run --extra dev mypy src/
-uv run --extra dev pytest -q
+uv run --locked --extra dev ruff check src/ tests/ scripts/calibrate_sdr.py scripts/bootstrap.py
+uv run --locked --extra dev mypy src/
+uv run --locked --extra dev pytest -q
 ```
 
 Consulte [USAGE.md](./USAGE.md#1-instalação-dependências-e-diagnóstico) para a matriz completa de dependências por funcionalidade, instalação por sistema operacional (Debian/Ubuntu e Windows WinGet) e resolução de problemas.

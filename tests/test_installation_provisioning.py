@@ -156,3 +156,30 @@ def test_bootstrap_plan_debian_and_windows(monkeypatch: pytest.MonkeyPatch) -> N
     # Confirm every bootstrap profile enforces --locked
     for profile_name, cmd in bs.PROFILE_UV_COMMANDS.items():
         assert cmd[:3] == ["uv", "sync", "--locked"], f"Profile {profile_name!r} missing --locked: {cmd}"
+    assert bs.DOCTOR_UV_COMMAND == ["uv", "run", "--locked", "image-encoder", "doctor", "--format", "text"]
+
+
+def test_bootstrap_install_python_invokes_locked_doctor(monkeypatch: pytest.MonkeyPatch) -> None:
+    bs = _load_bootstrap_module()
+    recorded: list[list[str]] = []
+
+    class _FakeProc:
+        returncode = 0
+
+    def _fake_run(cmd: list[str], **_kwargs: Any) -> _FakeProc:
+        recorded.append(list(cmd))
+        return _FakeProc()
+
+    monkeypatch.setattr(
+        bs.shutil,
+        "which",
+        lambda name: "/usr/bin/uv" if name == "uv" else f"/usr/bin/{name}",
+    )
+    monkeypatch.setattr(bs.subprocess, "run", _fake_run)
+    monkeypatch.setattr(sys, "argv", ["bootstrap.py", "--profile", "full", "--install-python"])
+
+    assert bs.main() == 0
+    assert recorded == [
+        ["uv", "sync", "--locked", "--extra", "perceptual", "--extra", "dev"],
+        ["uv", "run", "--locked", "image-encoder", "doctor", "--format", "text"],
+    ]
