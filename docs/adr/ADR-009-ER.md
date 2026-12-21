@@ -16,7 +16,7 @@ verification_gate_scope: lifecycle_and_structural_only
 
 > **Documento de Evidência de Lifecycle e Arquivamento**  
 > Gerado automaticamente pelo Gatekeeper Janitor (`spx adr archive` / `synpraxis/toolbox/adr_janitor.py`).  
-> Este artefato registra que **25/25** tarefas estão marcadas como concluídas no TODO da `ADR-009` e que o gate estrutural/lifecycle de arquivamento foi aprovado. Não comprova, por si só, execução ou auditoria técnica integral dos testes individuais.  
+> Este artefato registra que **25/25 (100%)** tarefas estão marcadas como concluídas no TODO da `ADR-009` e que o gate estrutural/lifecycle de arquivamento foi aprovado. Não comprova, por si só, execução ou auditoria técnica integral dos testes individuais.  
 > **Escopo de `verification_gate: PASSED`:** aprovação exclusiva do gate estrutural/lifecycle de arquivamento (consistência de TODO/ER, dependências e evidências declaradas). O Janitor **não executa** testes técnicos individuais de cada tarefa.
 
 ---
@@ -30,8 +30,8 @@ verification_gate_scope: lifecycle_and_structural_only
 | **Data de Início (Planejamento)** | 2026-12-20 |
 | **Data de Conclusão (Auditoria)** | 2026-12-21 |
 | **Tarefas registradas no TODO** | **25/25 (100% marcadas como concluídas)** |
-| **Branch Git** | `docs/adr-009-rev2-evidence-classification` |
-| **HEAD-base (no momento da geração)** | `0a2f0bf` |
+| **Branch Git** | `docs/adr-009-rev3-certification-language` |
+| **HEAD-base (no momento da geração)** | `25dc7c1` |
 | **Working tree (no momento da geração)** | `clean` |
 | **Commit de arquivamento** | definido após o commit deste snapshot (não autorreferenciável na geração) |
 | **Gatekeeper Algorítmico** | `synpraxis/toolbox/adr_janitor.py` (`spx adr archive`) |
@@ -40,13 +40,13 @@ verification_gate_scope: lifecycle_and_structural_only
 
 ---
 
-## 2. Contexto Arquitetural & Decisão Implementada
+## 2. Contexto Arquitetural & Decisão (Síntese Declarativa)
 
 ### Diagnóstico e Motivação
-Implementação governada dos requisitos estabelecidos na decisão arquitetural ADR-009.
+Referência declarativa ao contexto registrado em `ADR-009` (sem verificação técnica independente pelo Janitor).
 
-### Solução Arquitetural Efetivada
-Arquitetura prescrita em ADR-009 aplicada em conformidade com o Blueprint e Implementation Plan associados.
+### Síntese Declarativa da Decisão
+Referência declarativa aos documentos da `ADR-009` (sem verificação técnica independente da implementação pelo Janitor).
 
 ---
 
@@ -126,10 +126,10 @@ Com a geração deste Evidence Record, os artefatos de trabalho da `ADR-009` for
 ## 7. Certificado Algorítmico de Fechamento
 
 ```text
-[CERTIFICADO DE IMPLEMENTAÇÃO E GOVERNANÇA]
+[CERTIFICADO DE FECHAMENTO DE LIFECYCLE E GOVERNANÇA]
 ADR: ADR-009
 DATA: 2026-12-21
-HASH DE VALIDAÇÃO: C3DB1969C2A408A6
+HASH DE VALIDAÇÃO: 013E33964B67643D
 GATEKEEPER: synpraxis/toolbox/adr_janitor.py (spx adr archive)
-VEREDITO: DECISION SET CONSOLIDADO COM SUCESSO
+VEREDITO: GATE ESTRUTURAL/LIFECYCLE APROVADO
 ```
