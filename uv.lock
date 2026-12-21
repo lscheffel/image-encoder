@@ -22,10 +22,6 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
-full = [
-    { name = "imagehash" },
-    { name = "pillow" },
-]
 perceptual = [
     { name = "imagehash" },
     { name = "pillow" },
@@ -33,14 +29,13 @@ perceptual = [
 
 [package.metadata]
 requires-dist = [
-    { name = "image-encoder", extras = ["perceptual"], marker = "extra == 'full'" },
     { name = "imagehash", marker = "extra == 'perceptual'", specifier = ">=4.3.1,<5.0.0" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.13.0,<2.0.0" },
     { name = "pillow", marker = "extra == 'perceptual'", specifier = ">=11.0.0,<14.0.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=8.3.0,<9.0.0" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.7.0,<1.0.0" },
 ]
-provides-extras = ["perceptual", "full", "dev"]
+provides-extras = ["perceptual", "dev"]
 
 [[package]]
 name = "imagehash"

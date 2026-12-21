@@ -76,8 +76,7 @@ tests/                     # 11 arquivos de teste (Fases 3A–5B Rev. 4)
 
 - **Core mínimo (obrigatório):** **Python `>=3.12,<3.15`** e `sqlite3` (stdlib). `pyproject.toml` mantém `dependencies = []` (zero dependências Python obrigatórias no core).
 - **Extras Python (`[project.optional-dependencies]`):**
-  - `perceptual`: `pillow` + `imagehash` (backend perceptual de deduplicação L3).
-  - `full`: alias de runtime completo (`image-encoder[perceptual]`).
+  - `perceptual`: `pillow` + `imagehash` (runtime completo com backend perceptual de deduplicação L3).
   - `dev`: `pytest`, `ruff`, `mypy`.
 - **Ferramentas externas de sistema:**
   - *Ativas no `src/`:* `ffmpeg`, `ffprobe`, `exiftool` (conversão AVIF, inspeção/Quality Gate e validação ICC).

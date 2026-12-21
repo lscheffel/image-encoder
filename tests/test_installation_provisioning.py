@@ -26,13 +26,16 @@ def _load_bootstrap_module() -> Any:
 def test_pyproject_keeps_zero_mandatory_deps_and_declares_extras() -> None:
     pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    pkg_name = data["project"]["name"].lower()
     assert data["project"]["dependencies"] == []
     extras = data["project"]["optional-dependencies"]
-    assert "perceptual" in extras
+    assert set(extras.keys()) == {"perceptual", "dev"}
     assert any(p.startswith("pillow") for p in extras["perceptual"])
     assert any(p.startswith("imagehash") for p in extras["perceptual"])
-    assert "full" in extras
-    assert "dev" in extras
+    # Ensure no extra contains a self-referential dependency on image-encoder.
+    for extra_name, deps in extras.items():
+        for dep in deps:
+            assert not dep.lower().startswith(pkg_name), f"Self-reference in extra {extra_name!r}: {dep!r}"
 
 
 def test_doctor_reports_full_vs_reduced_without_failing_on_optional_deps(
@@ -53,6 +56,26 @@ def test_doctor_reports_full_vs_reduced_without_failing_on_optional_deps(
     )
     full_res = run_doctor()
     assert full_res.ok is True
+    # Verify backward compatibility of legacy doctor JSON keys
+    for key in (
+        "package_version",
+        "python_version",
+        "platform",
+        "os_name",
+        "cpu_count",
+        "sqlite_version",
+        "external_tools",
+        "inspection_providers",
+        "optional_perceptual_backend",
+    ):
+        assert key in full_res.data
+    for skey in (
+        "python_version",
+        "external_tools_available",
+        "external_tools_total",
+        "perceptual_backend_available",
+    ):
+        assert skey in full_res.summary
     assert full_res.summary["external_tools_available"] == 5
     assert full_res.summary["active_external_available"] == 3
     assert full_res.summary["reserved_external_available"] == 2
