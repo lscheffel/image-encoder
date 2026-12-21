@@ -8,9 +8,58 @@ Todas as operações abaixo refletem exatamente o parser definido em [`src/image
 
 ---
 
-## 1. Diagnóstico do Ambiente (`doctor`)
+## 1. Instalação, Dependências e Diagnóstico
 
-Verifica Python, SQLite, binários externos (`ffmpeg`, `ffprobe`, `exiftool`), provedores de inspeção e catálogo opcional:
+### 1.1 Matriz Real de Dependências
+
+| Componente | Tipo | Usado efetivamente em `src/` | Impacto se ausente |
+| :--- | :--- | :--- | :--- |
+| **Python `>=3.12,<3.15`** | Obrigatório | Todo o projeto | Não executa |
+| **`sqlite3`** | Runtime stdlib | `persistence/` | Não executa |
+| **`ffmpeg`** | Externa ativa | `adapters/ffmpeg_encoder.py`, `adapters/ffmpeg_perceptual.py`, `providers/decoder.py` | Sem encode AVIF, decode check e métricas perceptuais |
+| **`ffprobe`** | Externa ativa | `providers/ffprobe.py`, `adapters/ffmpeg_perceptual.py` | Sem inspeção de stream/cor e sem métricas perceptuais |
+| **`exiftool`** | Externa ativa | `providers/exiftool.py`, `adapters/exiftool_applier.py`, `adapters/ffmpeg_perceptual.py` | Sem cópia/inspeção de metadados e validação ICC fail-closed |
+| **`avifenc`** | Externa reservada | *Apenas verificada no `doctor`* | Nenhum impacto atual no `src/` |
+| **`jpegtran`** | Externa reservada | *Apenas verificada no `doctor`* | Nenhum impacto atual no `src/` (usada pelo irmão `image-rotation`) |
+| **`pillow` (`PIL`)** | Python opcional (`perceptual`) | `core/dedup.py` (detecção pHash) | `dedup perceptual` fica indisponível |
+| **`imagehash`** | Python opcional (`perceptual`) | `core/dedup.py` (detecção pHash) | `dedup perceptual` fica indisponível |
+| **`pytest` / `ruff` / `mypy`** | Dev (`dev`) | Testes, lint e typecheck | Apenas desenvolvimento |
+
+### 1.2 Provisionamento Assistido (`scripts/bootstrap.py`)
+
+O script `scripts/bootstrap.py` (zero dependências) é **somente leitura por padrão** e nunca instala pacotes privilegiados sem opt-in explícito:
+
+```bash
+# Diagnostica SO, uv, ferramentas externas e módulos Python (sem alterar o sistema)
+python3 scripts/bootstrap.py --profile full
+
+# Saída JSON para automação
+python3 scripts/bootstrap.py --format json --include-reserved
+
+# Instalar ambiente Python completo (perceptual + dev) e rodar doctor ao final
+python3 scripts/bootstrap.py --profile full --install-python
+```
+
+### 1.3 Ferramentas Externas por Sistema Operacional
+
+- **Debian / Ubuntu e derivados (`apt-get`):**
+  ```bash
+  sudo apt-get update && sudo apt-get install -y ffmpeg libimage-exiftool-perl
+  # Opcionais / reservadas (para parity 5/5 no doctor e uso futuro/image-rotation):
+  sudo apt-get install -y libavif-bin libjpeg-turbo-progs
+  ```
+- **Windows (`winget`):**
+  ```powershell
+  winget install --id Gyan.FFmpeg -e --accept-source-agreements
+  winget install --id OliverBetz.ExifTool -e --accept-source-agreements
+  ```
+  *(No Windows, `avifenc` e `jpegtran` são reservadas/opcionais e não têm ID WinGet garantido universalmente; instale manualmente se precisar para benchmarks ou `image-rotation`.)*
+
+### 1.4 Diagnóstico do Ambiente (`doctor`)
+
+Verifica Python, SQLite, classificação das ferramentas externas (`external_active` vs `external_reserved`), módulos Python (`pillow`, `imagehash`), disponibilidade por funcionalidade (`feature_availability`) e catálogo opcional. **Ausência de dependência opcional gera aviso, não falha (`exit 0`).**
+
+> Executáveis externos são verificados por presença no `PATH` (`shutil.which`) e módulos Python via `importlib.util.find_spec`; isso **não** equivale a validação funcional completa.
 
 ```bash
 image-encoder doctor --format text

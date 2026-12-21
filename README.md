@@ -74,27 +74,38 @@ tests/                     # 11 arquivos de teste (Fases 3A–5B Rev. 4)
 
 ## Requisitos e Instalação
 
-- **Python `>=3.12,<3.15`** (zero dependências obrigatórias em runtime).
-- **Ferramentas externas opcionais (necessárias para inspeção, metadados, encode e métricas):** `ffmpeg`, `ffprobe` e `exiftool`.
-- **Ferramentas de desenvolvimento (`[project.optional-dependencies].dev`):** `pytest`, `ruff`, `mypy`.
+- **Core mínimo (obrigatório):** **Python `>=3.12,<3.15`** e `sqlite3` (stdlib). `pyproject.toml` mantém `dependencies = []` (zero dependências Python obrigatórias no core).
+- **Extras Python (`[project.optional-dependencies]`):**
+  - `perceptual`: `pillow` + `imagehash` (backend perceptual de deduplicação L3).
+  - `full`: alias de runtime completo (`image-encoder[perceptual]`).
+  - `dev`: `pytest`, `ruff`, `mypy`.
+- **Ferramentas externas de sistema:**
+  - *Ativas no `src/`:* `ffmpeg`, `ffprobe`, `exiftool` (conversão AVIF, inspeção/Quality Gate e validação ICC).
+  - *Reservadas/opcionais (apenas verificadas pelo `doctor`):* `avifenc`, `jpegtran`.
 
 ```bash
-# Instalação em modo editável + ferramentas de dev (via uv)
-uv sync --extra dev
+# 1. Verificar pré-requisitos e ver os comandos exatos para seu SO (somente leitura)
+python3 scripts/bootstrap.py --profile full
 
-# Diagnóstico do ambiente
+# 2. Instalação completa padrão (runtime perceptual + dev)
+uv sync --extra perceptual --extra dev
+
+# Alternativa: instalação reduzida (apenas core stdlib, sem backend perceptual)
+uv sync
+
+# 3. Validar ambiente efetivamente disponível
 uv run image-encoder doctor --format text
 ```
 
 ### Qualidade e Testes
 
 ```bash
-uv run --extra dev ruff check src/ tests/ scripts/calibrate_sdr.py
+uv run --extra dev ruff check src/ tests/ scripts/calibrate_sdr.py scripts/bootstrap.py
 uv run --extra dev mypy src/
 uv run --extra dev pytest -q
 ```
 
-Consulte [USAGE.md](./USAGE.md) para fluxos completos de CLI e [STATE.md](./STATE.md) para o resumo atualizado de validações multiplataforma.
+Consulte [USAGE.md](./USAGE.md#1-instalação-dependências-e-diagnóstico) para a matriz completa de dependências por funcionalidade, instalação por sistema operacional (Debian/Ubuntu e Windows WinGet) e resolução de problemas.
 
 ---
 

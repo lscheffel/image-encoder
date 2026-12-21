@@ -1,0 +1,131 @@
+"""Tests for pyproject extras, doctor dependency classification, and bootstrap planning."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from image_encoder.application.doctor import run_doctor
+
+
+def _load_bootstrap_module() -> Any:
+    path = Path(__file__).resolve().parents[1] / "scripts" / "bootstrap.py"
+    spec = importlib.util.spec_from_file_location("bootstrap_script", path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["bootstrap_script"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_pyproject_keeps_zero_mandatory_deps_and_declares_extras() -> None:
+    pyproject = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
+    assert data["project"]["dependencies"] == []
+    extras = data["project"]["optional-dependencies"]
+    assert "perceptual" in extras
+    assert any(p.startswith("pillow") for p in extras["perceptual"])
+    assert any(p.startswith("imagehash") for p in extras["perceptual"])
+    assert "full" in extras
+    assert "dev" in extras
+
+
+def test_doctor_reports_full_vs_reduced_without_failing_on_optional_deps(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # 1. Full environment: all 5 external tools + both Python modules present
+    monkeypatch.setattr(
+        "image_encoder.application.doctor.shutil.which",
+        lambda name: f"/usr/bin/{name}",
+    )
+    monkeypatch.setattr(
+        "image_encoder.application.doctor._module_present",
+        lambda _name: True,
+    )
+    monkeypatch.setattr(
+        "image_encoder.application.doctor.detect_optional_pillow_adapter",
+        lambda: "pillow+imagehash",
+    )
+    full_res = run_doctor()
+    assert full_res.ok is True
+    assert full_res.summary["external_tools_available"] == 5
+    assert full_res.summary["active_external_available"] == 3
+    assert full_res.summary["reserved_external_available"] == 2
+    assert full_res.summary["perceptual_backend_available"] is True
+    assert full_res.data["feature_availability"]["dedup_perceptual_phash"]["available"] is True
+    assert full_res.data["dependency_classification"]["external_reserved"]["avifenc"]["used_by_src"] is False
+    assert full_res.warnings == []
+
+    # 2. Reduced environment: missing active tools and only imagehash missing
+    monkeypatch.setattr(
+        "image_encoder.application.doctor.shutil.which",
+        lambda _name: None,
+    )
+    monkeypatch.setattr(
+        "image_encoder.application.doctor._module_present",
+        lambda name: name == "PIL",
+    )
+    monkeypatch.setattr(
+        "image_encoder.application.doctor.detect_optional_pillow_adapter",
+        lambda: None,
+    )
+    red_res = run_doctor()
+    assert red_res.ok is True  # Optional deps missing must NOT fail doctor
+    assert red_res.summary["active_external_available"] == 0
+    assert red_res.summary["perceptual_backend_available"] is False
+    assert red_res.data["optional_python_modules"] == {"pillow": True, "imagehash": False}
+    assert red_res.data["feature_availability"]["core_ledger_ingest_archive"]["available"] is True
+    assert red_res.data["feature_availability"]["batch_encode_avif"]["available"] is False
+    assert red_res.data["feature_availability"]["dedup_perceptual_phash"]["missing"] == ["imagehash"]
+    assert any("Missing active external tools" in w for w in red_res.warnings)
+    assert any("imagehash" in w for w in red_res.warnings)
+
+
+def test_bootstrap_plan_debian_and_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    bs = _load_bootstrap_module()
+
+    # Debian/Ubuntu missing all tools
+    deb_plan = bs.build_install_plan(
+        profile="full",
+        include_reserved=False,
+        tools_override={t: None for t in ("ffmpeg", "ffprobe", "exiftool", "avifenc", "jpegtran")},
+        os_override="linux",
+        distro_override="debian",
+    )
+    assert deb_plan.package_manager == "apt-get"
+    assert deb_plan.missing_active_tools == ["ffmpeg", "ffprobe", "exiftool"]
+    assert deb_plan.uv_sync_command == ["uv", "sync", "--extra", "perceptual", "--extra", "dev"]
+    joined = " ".join(" ".join(c) for c in deb_plan.system_install_commands)
+    assert "ffmpeg" in joined and "libimage-exiftool-perl" in joined
+    assert "libavif-bin" not in joined  # reserved excluded by default
+
+    # Debian/Ubuntu including reserved
+    deb_res = bs.build_install_plan(
+        profile="runtime-full",
+        include_reserved=True,
+        tools_override={t: None for t in ("ffmpeg", "ffprobe", "exiftool", "avifenc", "jpegtran")},
+        os_override="linux",
+        distro_override="ubuntu",
+    )
+    joined_res = " ".join(" ".join(c) for c in deb_res.system_install_commands)
+    assert "libavif-bin" in joined_res and "libjpeg-turbo-progs" in joined_res
+    assert deb_res.uv_sync_command == ["uv", "sync", "--extra", "perceptual"]
+
+    # Windows with winget present
+    monkeypatch.setattr(bs.shutil, "which", lambda name: "C:\\winget.exe" if name == "winget" else None)
+    win_plan = bs.build_install_plan(
+        profile="minimal",
+        include_reserved=False,
+        tools_override={t: None for t in ("ffmpeg", "ffprobe", "exiftool", "avifenc", "jpegtran")},
+        os_override="windows",
+        distro_override=None,
+    )
+    assert win_plan.package_manager == "winget"
+    assert win_plan.uv_sync_command == ["uv", "sync"]
+    win_cmds = " ".join(" ".join(c) for c in win_plan.system_install_commands)
+    assert "Gyan.FFmpeg" in win_cmds and "OliverBetz.ExifTool" in win_cmds
