@@ -12,5 +12,5 @@
 | ADR-006 | Core Headless, Execução Windows Nativa e Contrato de Handoff image-rotation (C5) | Sim | N/A | CONSOLIDADA | ADR-002, ADR-003 | ARCHIVED_OK |
 | ADR-007 | Application Services e Contrato da CLI Operacional | Sim | 20/20 | CONSOLIDADA | ADR-002, ADR-003, ADR-005 | ARCHIVED_OK |
 | ADR-008 | Quality Gate Operacional Independente do Encoder | Sim | 34/34 | CONSOLIDADA | ADR-002, ADR-003, ADR-004, ADR-007 | ARCHIVED_OK |
-| ADR-009 | Contrato de Handoff e Integração Desacoplada com image-rotation | Não | 25/25 | CONCLUIDA | ADR-002, ADR-003, ADR-006, ADR-008 | READY_TO_GENERATE_ER |
+| ADR-009 | Contrato de Handoff e Integração Desacoplada com image-rotation | Sim | 25/25 | CONSOLIDADA | ADR-002, ADR-003, ADR-006, ADR-008 | ARCHIVED_OK |
 | ADR-010 | Motor de Conversão em Lote Declarativo e Política No-Worse-Off | Sim | N/A | CONSOLIDADA | ADR-002, ADR-003, ADR-004, ADR-007, ADR-008 | ARCHIVED_OK |

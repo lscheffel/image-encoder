@@ -7,7 +7,7 @@ decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-0
 
 # ADR-009-PI: Plano de Implementação Incremental
 
-> **Pré-condição:** `ADR-009` está `PROPOSED`. Nenhuma etapa de código deve iniciar antes da aprovação formal (`ACCEPTED`).
+> **Status:** `ACCEPTED` — **Fase 4C `COMPLETE`** (`25/25` no `ADR-009-TODO.md`). A decisão foi promovida de `PROPOSED` para `ACCEPTED` e implementada conforme as etapas abaixo. `DEC-011` e a validação real de HEIC 10-bit HDR / Display P3 permanecem em aberto (`TD-002` `OPEN`, destinados à `M1`, não iniciada). Fase 4D permanece postergada (`TD-006`).
 
 ## 1. Estratégia Incremental
 
