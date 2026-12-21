@@ -37,6 +37,6 @@ Nenhum — esta é a primeira consolidação de baseline (`0.1.0`) antes de merg
 
 ## Métricas de Governança (`M0`)
 
-- **ADRs totais:** `10` (`ADR-001` `FROZEN`, `ADR-002`/`003`/`005`/`007` `ARCHIVED_OK` com ER, `ADR-004`/`006` fundacionais `NO_TODO`, `ADR-008` `IN_PROGRESS 33/34`, `ADR-009` `CONCLUIDA 25/25` aguardando deps, `ADR-010` Rev. 4 `CONCLUIDA / NO_TODO`).
-- **Débitos registrados em `tech-debt-registry.json`:** `11` (`6 OPEN`, `2 DEFERRED`, `3 ACCEPTED_RISK`, `0 RESOLVED`).
+- **ADRs totais:** `10` (`ADR-001` `FROZEN`, `ADR-002`/`003`/`004`/`005`/`006`/`007`/`008`/`010` `ARCHIVED_OK` com ERs legítimos, `ADR-009` `CONCLUIDA 25/25` mantida aberta até reconciliação de `DEC-011`).
+- **Débitos registrados em `tech-debt-registry.json`:** `11` (`5 OPEN`, `1 RESOLVED` [`TD-004`], `2 DEFERRED`, `3 ACCEPTED_RISK`).
 - **Suíte de testes:** `11` arquivos em `tests/` cobrindo Fases 3A–5B Rev. 4. Consulte [STATE.md](./STATE.md) para a separação exata entre execuções reproduzidas e resultados históricos reportados.

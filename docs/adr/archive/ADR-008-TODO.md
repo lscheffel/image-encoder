@@ -42,4 +42,4 @@ decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-0
   - [x] Cenário 11: Original ou candidato corrompido (`rejected`).
   - [x] Cenário 12: Reavaliação com perfil diferente preserva histórico anterior.
   - [x] Guardrail: zero mutação em originais, Blobs, Locations ou proveniência.
-- [ ] **Pendência residual (não bloqueia 4B):** validação operacional de `hdr_strict` com amostra real HEIC 10-bit HDR (`ADR-001` congelada).
+- [x] **Item 34 — Reconciliação formal de encerramento do MVP (`Decisão A`):** validação operacional de `hdr_strict` com amostra real HEIC 10-bit HDR/Display P3 **NÃO foi concluída**; transferida formalmente para **`M1` (`TD-002`, `OPEN`)**, juntamente com a calibração oficial (`TD-001`, `OPEN`). `hdr_strict` permanece **fail-closed e NÃO OPERACIONAL**.
