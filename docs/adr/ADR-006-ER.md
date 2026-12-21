@@ -30,7 +30,7 @@ verification_gate: PASSED
 | **Data de Conclusão (Auditoria)** | 2026-12-21 |
 | **Natureza do Registro** | **Fundacional / Sem TODO próprio** (`NO_TODO_INTENTIONAL`) |
 | **Branch Git** | `feat/adr-lifecycle-remediation-and-td004` |
-| **Commit SHA de Validação** | `53c9773` |
+| **Commit SHA de Validação** | `d2e2a51` |
 | **Gatekeeper Algorítmico** | `synpraxis/toolbox/adr_janitor.py` (`spx adr archive`) |
 | **Status Final de Governança** | `CONSOLIDADA` ✅ |
 
@@ -103,7 +103,7 @@ Com a geração deste Evidence Record, os artefatos de trabalho da `ADR-006` for
 [CERTIFICADO DE IMPLEMENTAÇÃO E GOVERNANÇA]
 ADR: ADR-006
 DATA: 2026-12-21
-HASH DE VALIDAÇÃO: C79505B933AC1A9B
+HASH DE VALIDAÇÃO: B9ED608ED94614F9
 GATEKEEPER: synpraxis/toolbox/adr_janitor.py (spx adr archive)
 VEREDITO: DECISION SET CONSOLIDADO COM SUCESSO
 ```
