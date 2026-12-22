@@ -1,9 +1,9 @@
 # STATE — Memória Persistente do Projeto (`image-encoder`)
 
-> **Última consolidação (`ADR Lifecycle Remediation & TD-004`):** `2026-12-21`
-> **Branch ativa:** `feat/adr-lifecycle-remediation-and-td004`
-> **Base `main` atual (inclui Fase 5B, `M0` e `Installation & Dependency Provisioning`):** `b62107ff12a0bd6e50e90545c088711d64b4c62d`
-> **Escopo de garantia vigente:** `structural_only` (`parameters_calibrated=False`, `min_savings_pct=None`; `M1` **não iniciado**)
+> **Última consolidação (`M1 + Corpus + GUI Web Roadmap`):** `2026-12-21`
+> **Branch ativa:** `docs/m1-corpus-gui-roadmap`
+> **Base `main` atual (inclui Fase 5B, `M0`, `Installation & Provisioning`, `ADR-009` Rev. 6 e cadência de validação):** `ad8a605`
+> **Escopo de garantia vigente:** `structural_only` (`parameters_calibrated=False`, `min_savings_pct=None`, `hdr_strict.operational=False`; `M1` **não iniciada / bloqueada por ausência de corpora reais**)
 
 ---
 
@@ -38,7 +38,7 @@
 | `ADR-006` | Core Headless e Contrato `image-rotation` | `ACCEPTED` | `CONSOLIDADA` | **`archive/` + `ADR-006-ER.md` (fundacional)** | `ADR-002`, `ADR-003` | **`ARCHIVED_OK`** (`realized_via: 007, 009`; 4D `DEFERRED`) |
 | `ADR-007` | Application Services e CLI Operacional | `ACCEPTED` | `CONSOLIDADA` | `archive/` + `ADR-007-ER.md` | `ADR-002`, `ADR-003`, `ADR-005` | `ARCHIVED_OK` |
 | `ADR-008` | Quality Gate Operacional Independente (MVP) | `ACCEPTED` | `CONSOLIDADA` (`34/34` MVP) | **`archive/` + `ADR-008-ER.md`** | `ADR-002`, `003`, `004`, `007` | **`ARCHIVED_OK`** (`hdr_strict` fail-closed; `TD-001`/`TD-002` `OPEN` em `M1`) |
-| `ADR-009` | Handoff e Integração `image-rotation` | `ACCEPTED` | `CONCLUIDA` (`25/25`, 4C `COMPLETE`) | Ativa (`READY_TO_GENERATE_ER`) | `ADR-002`, `003`, `006`, `008` | Mantida aberta até reconciliar `DEC-011` (HDR/Display P3) |
+| `ADR-009` | Handoff e Integração `image-rotation` | `ACCEPTED` | `CONSOLIDADA` (`25/25`, 4C `COMPLETE`) | **`archive/` + `ADR-009-ER.md`** | `ADR-002`, `003`, `006`, `008` | **`ARCHIVED_OK`** (`DEC-011` permanece `PENDING`/`OPEN` em `M1-B`) |
 | `ADR-010` | Conversão Declarativa e *No-Worse-Off* (Rev. 5) | `ACCEPTED` | `CONSOLIDADA` | **`archive/` + `ADR-010-ER.md` (fundacional)** | `ADR-002`, `003`, `004`, `007`, `008` | **`ARCHIVED_OK`** (`TD-004` `RESOLVED`; perfis não calibrados) |
 
 > **Esclarecimento crítico sobre `DEC-014`:** existem dois `DEC-014` distintos em ledgers locais diferentes:
@@ -69,4 +69,4 @@ Fonte canônica: [`docs/governance/tech-debt-registry.json`](./docs/governance/t
 
 ## 4. Próximo Passo Recomendado
 
-Ver [`docs/NEXT_MILESTONE_READINESS.md`](./docs/NEXT_MILESTONE_READINESS.md) — marco recomendado: **`M1 — Real-Corpus Calibration, Encoder Color Tagging & HDR Validation`**, sem iniciar Fase 4D.
+Ver [`docs/NEXT_MILESTONE_READINESS.md`](./docs/NEXT_MILESTONE_READINESS.md) e [`docs/M1-CORPUS-GUI-ROADMAP.md`](./docs/M1-CORPUS-GUI-ROADMAP.md) — `M1-A` (SDR) e `M1-B` (HDR) seguem bloqueadas por ausência de corpora reais (`TD-001`, `TD-002`, `DEC-011` `OPEN`; `TD-004` já `RESOLVED`). A topologia **GUI Web** foi selecionada pelo usuário e exige adjudicação da especificação e reavaliação da Fase 4D (`TD-006` segue `DEFERRED`).

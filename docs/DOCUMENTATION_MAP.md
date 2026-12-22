@@ -20,6 +20,10 @@
 | **Registro de débito técnico** | [`docs/governance/tech-debt-registry.json`](./governance/tech-debt-registry.json) | Fonte única estruturada de débitos (`TD-001`..`TD-011`) |
 | **Roadmap reconciliado** | [`docs/PLANO-ACAO-BILATERAL-GARIMPO.md`](./PLANO-ACAO-BILATERAL-GARIMPO.md) | Histórico de fases e direção estratégica |
 | **Prontidão do próximo marco** | [`docs/NEXT_MILESTONE_READINESS.md`](./NEXT_MILESTONE_READINESS.md) | Avaliação comparativa e critérios de entrada/saída para `M1` |
+| **Roadmap consolidado M1 + Corpus + GUI Web** | [`docs/M1-CORPUS-GUI-ROADMAP.md`](./M1-CORPUS-GUI-ROADMAP.md) | Especificação para adjudicação bilateral (corpora, fontes, GUI Web standalone/hosted, contratos mínimos e reavaliação 4D) |
+| **Plano de aquisição do corpus e licenças** | [`docs/CORPUS-ACQUISITION-PLAN.md`](./CORPUS-ACQUISITION-PLAN.md) | Lista mínima de aquisição, segregação por licença (`CC0`/`Permissiva`/`Freeware`/`CC-BY-SA`/excluídos) e manifesto |
+| **Contratos de aplicação (GUI Web)** | [`docs/APPLICATION-CONTRACTS-GUI.md`](./APPLICATION-CONTRACTS-GUI.md) | Especificação técnica de `ProgressEvent`, `CancellationToken` e consultas paginadas read-only |
+| **Proposta ADR-011 (API Loopback Standalone)** | [`docs/adr/ADR-011.md`](./adr/ADR-011.md) (`BP`, `TODO`, `PI`) | Quadra SOTA `PROPOSED` para API HTTP loopback mínima do modo Standalone (`TD-006` segue `DEFERRED`) |
 | **Auditoria de documentação** | [`docs/DOCUMENTATION_AUDIT_REPORT.md`](./DOCUMENTATION_AUDIT_REPORT.md) | Relatório de conformidade `technical-documentation` (Fase 7) |
 | **Protocolo de benchmark** | [`docs/BENCHMARK-PROTOCOL.md`](./BENCHMARK-PROTOCOL.md) | Protocolo pronto para reativação de `ADR-001` |
 | **Evidência de calibração** | [`docs/reports/calibration/sdr-calibration-report.md`](./reports/calibration/sdr-calibration-report.md) (`.json`) | Evidência exploratória sintética (Rev. 3) — **não** ativa limiares |
@@ -37,10 +41,7 @@
 | `docs/adr/frozen/ADR-001.md` | Congelada (`FROZEN`) | **Mantida** (link corrigido) | Gatilhos de descongelamento preservados |
 | `docs/adr/archive/ADR-002*.md`, `003*.md`, `005*.md` | Arquivadas (histórico) | **Mantidas intactas** | Evidência histórica preservada; possuem ERs na raiz |
 | `docs/adr/ADR-007*.md` | Concluída (`20/20`) | **Arquivada via `spx adr archive`** | Gerado `ADR-007-ER.md`; Decision Set movido para `archive/` |
-| `docs/adr/ADR-004.md`, `ADR-006.md` | Fundacionais ativas (`NO_TODO`) | **Mantidas** (links e notas atualizados) | Não possuem TODO próprio; realizadas por `008`/`010` e `007`/`009` |
-| `docs/adr/ADR-008*.md` | Ativa (`IN_PROGRESS 33/34`) | **Mantida** | `DEC-014` parcial (`hdr_strict` / limiares abertos) |
-| `docs/adr/ADR-009*.md` | Ativa (`25/25`, `READY_TO_GENERATE_ER`) | **Mantida** | Bloqueada por `UNRESOLVED_DEPENDENCY` (`006`/`008`) |
-| `docs/adr/ADR-010.md` | Ativa (`CONCLUIDA / NO_TODO`, Rev. 4) | **Mantida intacta** | Garantias normativas preservadas (`structural_only`) |
+| `docs/adr/ADR-004-ER.md`, `006-ER.md`, `008-ER.md`, `009-ER.md`, `010-ER.md` | Certificados gerados (`ARCHIVED_OK`) | **Arquivadas via `spx adr archive`** | Decision Sets movidos para `docs/adr/archive/`; ERs na raiz (`ADR-009/DEC-011` segue `PENDING`/`OPEN` em `M1-B`) |
 | `docs/adr/ADR-002-ER.md`, `003-ER.md`, `005-ER.md`, `007-ER.md` | Certificados gerados | **Mantidos intactos** | Invariante proíbe edição manual; links `./ADR-00X.md` (incluindo `ADR-007-ER.md`) registrados em `TD-008` |
 | `docs/reports/adr-archive-report-*.md` (21 arquivos anteriores) | Evidência histórica gerada | **Retidos sem exclusão** | Registram histórico de auditoria do Janitor; não são status atual |
 | `docs/reports/adr-archive-report-20261220_173447.md` | Saída `--dry-run` **não rastreada** | **Removida apenas localmente** | Nunca foi commitada no Git (`git show --name-status 3158942`: `0` deleções) |
