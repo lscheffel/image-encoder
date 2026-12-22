@@ -7,7 +7,7 @@ decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-0
 
 # ADR-009-TODO: Checklist de Implementação
 
-> **Status:** `ACCEPTED` — **Fase 4C `COMPLETE — APROVADA`** (validada em WSL2 e Windows nativo `3.12.10` NTFS; checklist `25/25`; arquivamento bloqueado no Janitor por `UNRESOLVED_DEPENDENCY` de `ADR-006`/`ADR-008`; nenhum ER forjado; `DEC-011` permanece aberto; Fase 4D postergada).
+> **Status:** `ACCEPTED` — **Fase 4C `COMPLETE — APROVADA`** (validada em WSL2 e Windows nativo `3.12.10` NTFS; checklist `25/25`). Dependências `ADR-006` e `ADR-008` arquivadas com ERs validados (`ADR-006-ER.md` `5/5`, `ADR-008-ER.md` `34/34` no escopo revisado do MVP). Bloqueio histórico `UNRESOLVED_DEPENDENCY` superado; apta à geração do ER e arquivamento formal. `DEC-011` permanece `OPEN`, `TD-002` permanece `OPEN` (HDR real não validado; destinado à `M1`, não iniciada) e Fase 4D permanece postergada (`TD-006`).
 
 - [x] **T0 — Decisões arquiteturais adjudicadas (`DEC-013`..`DEC-016`):**
   - [x] `DEC-013` — Dual Deployment (Standalone + Plugin/Extension).
