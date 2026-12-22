@@ -1,0 +1,285 @@
+{
+  "schema_version": "1.0",
+  "package_id": "CORPUS-DROP-20261222-001",
+  "source": {
+    "name": "Toolster/jpeg-variants-test-images",
+    "url": "https://huggingface.co/datasets/Toolster/jpeg-variants-test-images",
+    "files_url": "https://huggingface.co/datasets/Toolster/jpeg-variants-test-images/tree/main",
+    "license_declared": "CC0-1.0",
+    "license_evidence": "Hugging Face dataset card, license field; Gemini must inspect source repository license and pin the exact revision before staging.",
+    "dataset_card_reports_file_count": 78,
+    "source_class": "synthetic_conformance",
+    "caveats": [
+      "Fixtures use synthetic chart/landscape content, not real camera captures.",
+      "GPS values in chart_exif_gps.jpg are synthetic and must not be treated as capture provenance.",
+      "All selected file hashes and byte sizes below are transcribed from the dataset viewer and must be checked after download."
+    ],
+    "resolve_url_pattern": "https://huggingface.co/datasets/Toolster/jpeg-variants-test-images/resolve/<REVISION>/<PATH>?download=true"
+  },
+  "priority_fixtures": [
+    {
+      "path": "files/subsampling/chart_422.jpg",
+      "size_bytes": 75258,
+      "sha256": "664adf208c3ee9ada2cd8b0279562f67e2c5d22f3806e8749d0182ef5bf1d66a",
+      "subsampling": "4:2:2",
+      "sampling_factors": "2x1 1x1 1x1",
+      "app_markers": [
+        "APP0:JFIF"
+      ],
+      "icc": false,
+      "exif": false,
+      "xmp": false,
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "4:2:2 decoder path",
+        "JFIF-only/no embedded ICC or EXIF baseline"
+      ]
+    },
+    {
+      "path": "files/subsampling/landscape_422.jpg",
+      "size_bytes": 86023,
+      "sha256": "90590bbcc6539575b4a2b970ee94ce1ad6a5b0f25d37af9698ae185e2006e782",
+      "subsampling": "4:2:2",
+      "sampling_factors": "2x1 1x1 1x1",
+      "app_markers": [
+        "APP0:JFIF"
+      ],
+      "icc": false,
+      "exif": false,
+      "xmp": false,
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "4:2:2 naturalistic synthetic scene",
+        "JFIF-only baseline"
+      ]
+    },
+    {
+      "path": "files/subsampling/chart_420.jpg",
+      "size_bytes": 68469,
+      "sha256": "e236332879665c2d1ecbe2a01f1716cece9d9081850a5361246d868078b326a1",
+      "subsampling": "4:2:0",
+      "sampling_factors": "2x2 1x1 1x1",
+      "app_markers": [
+        "APP0:JFIF"
+      ],
+      "icc": false,
+      "exif": false,
+      "xmp": false,
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "4:2:0 control",
+        "JFIF-only/no embedded ICC or EXIF baseline"
+      ]
+    },
+    {
+      "path": "files/subsampling/landscape_420.jpg",
+      "size_bytes": 77968,
+      "sha256": "36372aa613c0004044c057ba99bb9458636ed2a43fef43f2632a2afdbdf8e68f",
+      "subsampling": "4:2:0",
+      "sampling_factors": "2x2 1x1 1x1",
+      "app_markers": [
+        "APP0:JFIF"
+      ],
+      "icc": false,
+      "exif": false,
+      "xmp": false,
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "4:2:0 naturalistic synthetic scene"
+      ]
+    },
+    {
+      "path": "files/subsampling/chart_444.jpg",
+      "size_bytes": 92297,
+      "sha256": "6e6ce1b5acd15cdbed9aa697b01c17cc1d71247d60892a90c6be450edda658a3",
+      "subsampling": "4:4:4",
+      "sampling_factors": "1x1 1x1 1x1",
+      "app_markers": [
+        "APP0:JFIF"
+      ],
+      "icc": false,
+      "exif": false,
+      "xmp": false,
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "4:4:4 control paired with 4:2:2/4:2:0"
+      ]
+    },
+    {
+      "path": "files/color/chart_srgb_icc.jpg",
+      "size_bytes": 69075,
+      "sha256": "dd156f3e9102989dcd63f5671d9db81d4a77f6ddc5319952c80455bff6284b2d",
+      "subsampling": "4:2:0",
+      "app_markers": [
+        "APP0:JFIF",
+        "APP2:ICC"
+      ],
+      "icc": true,
+      "exif": false,
+      "xmp": false,
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "embedded sRGB ICC preservation"
+      ]
+    },
+    {
+      "path": "files/orientation/chart_orientation_6.jpg",
+      "size_bytes": 70006,
+      "sha256": "1c21dd3c931efa480cc12d8d38e7b934ccd438e3a432f453b415d5c2a1256354",
+      "subsampling": "4:2:0",
+      "app_markers": [
+        "APP0:JFIF",
+        "APP1:Exif"
+      ],
+      "icc": false,
+      "exif": true,
+      "xmp": false,
+      "exif_orientation": 6,
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "EXIF orientation transform"
+      ]
+    },
+    {
+      "path": "files/metadata/chart_exif_gps.jpg",
+      "size_bytes": 68783,
+      "sha256": "4a6294fc5bbfe00a723d3b1b0606312b58caa3739aebc652fb7e479a94f274d7",
+      "subsampling": "4:2:0",
+      "app_markers": [
+        "APP0:JFIF",
+        "APP1:Exif"
+      ],
+      "icc": false,
+      "exif": true,
+      "xmp": false,
+      "gps": "synthetic Greenwich coordinates",
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "EXIF/GPS extraction and stripping; GPS is not real capture data"
+      ]
+    },
+    {
+      "path": "files/metadata/chart_xmp.jpg",
+      "size_bytes": 68954,
+      "sha256": "d0cc65fc319b983395499ddddc668b107c1ea512fe9daf599628f4893549b786",
+      "subsampling": "4:2:0",
+      "app_markers": [
+        "APP0:JFIF",
+        "APP1:XMP"
+      ],
+      "icc": false,
+      "exif": false,
+      "xmp": true,
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "XMP extraction/preservation"
+      ]
+    },
+    {
+      "path": "files/color/chart_cmyk_adobe.jpg",
+      "size_bytes": 167851,
+      "sha256": "b07ff8a71c48014390597598fb04e268de9977fe53d61a05ecec1840998fe167",
+      "subsampling": "CMYK 1x1/1x1/1x1/1x1",
+      "app_markers": [
+        "APP14:Adobe"
+      ],
+      "icc": false,
+      "exif": false,
+      "xmp": false,
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "4-component CMYK and Adobe APP14 handling"
+      ]
+    },
+    {
+      "path": "files/process/chart_progressive.jpg",
+      "size_bytes": 52345,
+      "sha256": "fc6249aa54125ee221ee442613d3376bd4bd905880f53bdab097aadc277eb28c",
+      "subsampling": "4:2:0",
+      "scans": 10,
+      "app_markers": [
+        "APP0:JFIF"
+      ],
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "progressive JPEG decoding"
+      ]
+    },
+    {
+      "path": "files/process/chart_restart_markers.jpg",
+      "size_bytes": 68476,
+      "sha256": "0f015466693391a80c91edae70a811034dd157810d45e3f2d073d8625e30a453",
+      "subsampling": "4:2:0",
+      "restart_interval": 50,
+      "app_markers": [
+        "APP0:JFIF"
+      ],
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "restart marker parsing"
+      ]
+    },
+    {
+      "path": "files/color/chart_grayscale.jpg",
+      "size_bytes": 55729,
+      "sha256": "25c7f4e38795ff95a1df72a2c1605bab96696c7ae63ad5584b34bdb096957a20",
+      "subsampling": "grayscale 1x1",
+      "components": 1,
+      "app_markers": [
+        "APP0:JFIF"
+      ],
+      "classification": "SYNTHETIC_CONFORMANCE",
+      "purpose": [
+        "single-component grayscale JPEG"
+      ]
+    }
+  ],
+  "recommended_additional_families": [
+    {
+      "family": "EXIF orientation",
+      "paths": "files/orientation/chart_orientation_1.jpg through chart_orientation_8.jpg",
+      "purpose": "Complete all eight EXIF orientation cases."
+    },
+    {
+      "family": "landscape orientation",
+      "paths": "files/orientation/landscape_orientation_1.jpg through landscape_orientation_8.jpg",
+      "purpose": "Repeat orientation coverage with a second synthetic scene."
+    },
+    {
+      "family": "quality variants",
+      "paths": "files/quality/chart_q010.jpg through chart_q100.jpg and files/quality/landscape_q010.jpg through landscape_q100.jpg",
+      "purpose": "Quantization/quality robustness."
+    },
+    {
+      "family": "malformed/mislabeled files",
+      "paths": "Remaining files in repository; inspect metadata.csv",
+      "purpose": "Robustness and format-detection negatives; never treat invalid files as calibration inputs."
+    }
+  ],
+  "additional_leads": [
+    {
+      "name": "Hitokage Panasonic Lumix S5 II sample collection",
+      "url": "https://hitokageproduction.com/article/88",
+      "license_claim": "CC0",
+      "status": "CANDIDATE_CODEC_VERIFICATION_REQUIRED",
+      "note": "Page describes its JPG-labelled YUV420/YUV422 downloads as JPEG 2000; verify actual codec before classifying. The source photograph is reported as Panasonic Lumix S5 II capture."
+    },
+    {
+      "name": "CIPA Exif standard 4:2:2 example",
+      "url": "https://www.cipa.jp/std/documents/e/DC-008-2012_E.pdf",
+      "status": "REFERENCE_ONLY",
+      "note": "Contains a documented JPEG YCC 4:2:2 sample structure; no redistribution rights for extracting/reconstructing a binary fixture are asserted."
+    }
+  ],
+  "required_gemini_actions": [
+    "Pin exact source dataset revision.",
+    "Verify CC0-1.0 evidence in repository files, not only the dataset card.",
+    "Download selected fixtures and verify size and SHA-256.",
+    "Inspect actual JPEG markers/SOF sampling factors with at least one independent parser.",
+    "Store binaries in external corpus staging, not Git.",
+    "Classify every Toolster file as synthetic conformance, never camera-original calibration.",
+    "If deriving camera-based 4:2:2/4:2:0 variants, preserve source provenance and exact transformation recipe; classify as DERIVED_CONFORMANCE.",
+    "Do not claim missing matrix/range tags unless the exact container markers and decoder-reported fields have been inspected.",
+    "Update only auxiliary staging inventories; do not alter official manifests, code, ADRs, main docs, calibration, or tests."
+  ]
+}
