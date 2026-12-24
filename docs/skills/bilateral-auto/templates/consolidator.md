@@ -1,8 +1,8 @@
 ---
 bilateral:
   protocol: BILATERAL
-  version: "2.4.0"
-  schema: "2.0"
+  version: "2.5.0"
+  schema: "2.1"
   artifact: consolidation
   mode: AUTO
   role: CONSOLIDATOR
@@ -20,16 +20,16 @@ bilateral:
   open_items: []
 ---
 # CONSOLIDATOR — Decision and Artifact Consolidation
-## Basis
-Identify source handoffs/returns, actual state, and limitations.
+## Sources and state
+Identify handoffs, returns, decisions, artifacts, exact versions/refs, evidence inspected, limitations, and repository state.
 ## Decision register
-For each item: ID, status (approved-by-operator/proposed/conditional/superseded/rejected), decision, rationale, trade-offs, evidence, validation. Never infer operator approval.
-## Domain artifact
-Produce the requested ADR, specification, plan, backlog, protocol, or equivalent; keep it self-contained and evidence-consistent.
-## Traceability
-Map material decisions and requirements to evidence/source rounds.
+For each item record ID, status (operator-approved/proposed/conditional/superseded/rejected), decision, authority/date, rationale, trade-offs, evidence, and validation. Never infer approval.
+## Durable artifact
+Produce the requested ADR, specification, plan, backlog, code/documentation change, or equivalent. Keep it self-contained, consistent, traceable, and scoped.
+## Engineering and Git record
+Report changed paths/hashes, tests/outcomes, branch/base/HEAD/upstream, worktree state, and commit/push/merge status. Documentation-only is not implementation.
 ## Open issues and risks
-Separate blockers, validations, operator decisions, and optional improvements.
+Separate blockers, required validation, operator decisions, and optional improvements. Preserve unresolved disagreement.
 ## Execution boundary
-State whether documentation-only, implementation, or other authorized scope. Consolidation does not authorize implementation/publication.
+State exactly what was authorized and performed. Consolidation does not authorize commit, push, merge, release, or deployment.
 **Close:** deliver artifact and identify next authorized step.
