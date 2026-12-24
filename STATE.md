@@ -1,9 +1,9 @@
 # STATE — Memória Persistente do Projeto (`image-encoder`)
 
-> **Última consolidação (`GUI-7.1 / GUI-7.2`):** `2026-12-24`
-> **Branch ativa:** `feat/gui-mvp` (HEAD funcional `e1db0613c90eecfa8e8dac3884c33d1114cac03d`, sem merge em `main`)
+> **Última consolidação (`GUI-7.2 / GUI-7.3` — somente documentação):** `2026-12-24`
+> **Branch ativa:** `feat/gui-mvp` (HEAD pós-`GUI-7.2`: `4f19cab17c651e5fdbfade3a0d31fb858ebf6aac`; HEAD funcional `GUI-7.1`: `e1db0613c90eecfa8e8dac3884c33d1114cac03d`; sem merge em `main`)
 > **Base `main` atual (inclui preservação ICC `9f3179e`):** `9f3179e739e7c3e9273f03c186a8a1e7ebc3fc91`
-> **Escopo de garantia vigente:** `structural_only` (`parameters_calibrated=False`, `min_savings_pct=None`, `hdr_strict.operational=False`; `GUI-1`..`GUI-6` aprovadas e encerradas; `GUI-7`/`GUI-7.1` **implementadas e aguardando adjudicação independente final**; `ADR-011` permanece `ACCEPTED — NOT ARCHIVED`)
+> **Escopo de garantia vigente:** `structural_only` (`parameters_calibrated=False`, `min_savings_pct=None`, `hdr_strict.operational=False`; `GUI-1`..`GUI-6` aprovadas e encerradas; `GUI-7`/`GUI-7.1` implementadas; `GUI-7.2` reconciliou documentação [não é implementação nem aprovação]; adjudicação independente final de `GUI-7` pendente; `ADR-011` permanece `ACCEPTED — NOT ARCHIVED`)
 
 ---
 

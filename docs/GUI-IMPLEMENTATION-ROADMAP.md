@@ -1,7 +1,7 @@
 # GUI — Roadmap Faseado de Implementação (`GUI-1` a `GUI-7`)
 
 - **Base:** [`GUI-ARCHITECTURE-ADJUDICATION.md`](./GUI-ARCHITECTURE-ADJUDICATION.md) · [`GUI-MVP-SCOPE.md`](./GUI-MVP-SCOPE.md) · [`ADR-011`](./adr/ADR-011.md) · [`APPLICATION-CONTRACTS-GUI.md`](./APPLICATION-CONTRACTS-GUI.md)
-- **Status:** `GUI-1`..`GUI-6` aprovadas e encerradas; **`GUI-7` / `GUI-7.1` (serving estático `--static-dir` com allowlist SPA, URL routing/History/`popstate`, testes E2E HTTP reais e reconciliação documental) implementadas e aguardando adjudicação independente** (`ADR-011` permanece `ACCEPTED — NOT ARCHIVED`; validação Win32 via mocks determinísticos em Linux/WSL2; sem Chrome/Playwright E2E).
+- **Status:** `GUI-1`..`GUI-6` aprovadas e encerradas; `GUI-7` / `GUI-7.1` implementadas (serving estático `--static-dir` com allowlist SPA, URL routing/History/`popstate`, testes E2E HTTP reais); `GUI-7.2` (reconciliação documental) concluída; **adjudicação independente final de `GUI-7` pendente** (`ADR-011` permanece `ACCEPTED — NOT ARCHIVED`; arquivamento fora dos critérios de `GUI-7`; validação Win32 via mocks determinísticos em Linux/WSL2; sem Chrome/Playwright E2E).
 
 ---
 
