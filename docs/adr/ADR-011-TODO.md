@@ -21,15 +21,15 @@ decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-0
 - [ ] Estender `CancellationToken` aos demais serviços de lote (`ingest`, `dedup`, `archive`) quando necessário para `GUI-5`.
 - [x] Implementar consultas paginadas read-only (`list_assets`, `list_derivations`, `list_review_queue`) com cursor keyset opaco e `snapshot_ts` (`per_page_read_snapshot`).
 
-## Fase 2 — Camada `src/image_encoder/api/` e Segurança Loopback (`GUI-1` — pendente)
-- [ ] Criar `LoopbackSecurityMiddleware` (bind `127.0.0.1`, `bootstrap_nonce` máx. 5 falhas, cookie `HttpOnly; SameSite=Strict`, `X-Session-Token`, checagem de `Host`/`Origin`, TTL 24h/4h).
-- [ ] Criar `PathGuard` validando raízes permitidas (`--root`), `validate_safe_rel_path`, symlinks e nomes reservados Windows.
-- [ ] Criar `JobRegistry` em memória com fila de `ProgressEvent` (SSE autenticado por cookie + `Host`/`Origin`, **encerrando streams abertos quando o TTL absoluto ou ocioso expirar**) e `CancellationToken`.
+## Fase 2 — Camada `src/image_encoder/api/` e Segurança Loopback (`GUI-1` — concluída)
+- [x] Criar `LoopbackSecurityMiddleware` (bind `127.0.0.1`, `bootstrap_nonce` máx. 5 falhas, cookie `HttpOnly; SameSite=Strict`, `X-Session-Token`, checagem de `Host`/`Origin`, TTL 24h/4h).
+- [x] Criar `PathGuard` validando raízes permitidas (`--root`), `validate_safe_rel_path`, symlinks e nomes reservados Windows.
+- [x] Criar `JobRegistry` em memória com fila de `ProgressEvent` (SSE autenticado por cookie + `Host`/`Origin`, **encerrando streams abertos quando o TTL absoluto ou ocioso expirar**) e `CancellationToken`.
 
-## Fase 3 — Rotas MVP e Entrypoint CLI
-- [ ] Expor rotas `system/doctor`, `catalog/{status,assets,derivations}`, `inspection/{review-queue,profiles}`, `operations/{kind,events,cancel}` e `handoff`.
-- [ ] Adicionar subcomando `image-encoder serve` com shutdown gracioso (aguarda `promotion_intent`, zero servidores órfãos).
-- [ ] Garantir preservação integral de `warnings`, `errors`, `assurance_scope="structural_only"` e `parameters_calibrated`.
+## Fase 3 — Rotas MVP e Entrypoint CLI (`GUI-1` — concluída)
+- [x] Expor rotas `system/doctor`, `catalog/{status,assets,derivations}`, `inspection/{review-queue,profiles}`, `operations/{kind,events,cancel}` e `handoff`.
+- [x] Adicionar subcomando `image-encoder serve` com shutdown gracioso (aguarda `promotion_intent`, zero servidores órfãos).
+- [x] Garantir preservação integral de `warnings`, `errors`, `assurance_scope="structural_only"` e `parameters_calibrated`.
 
 ## Fase 4 — Verificação e Encerramento
 - [ ] Executar bateria consolidada (`ruff`, `mypy --strict`, `pytest`, incluindo testes de segurança loopback, PathGuard, SSE e cancelamento pós-`promotion_intent`).

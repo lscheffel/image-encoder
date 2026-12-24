@@ -14,7 +14,7 @@
 | **A. `M1-A` — Calibração SDR em Corpus Real** | Avaliação empírica de `sdr_default` e `screenshot_ui` em árvore limpa (`git_dirty=False`) | `TD-001`, `TD-009` | Fechamento `M1-A.3c` concluído (`21` utilizáveis, `2` excluídos para regressão, `GAP_420_SRGB` residual) | **Não autorizada** |
 | **B. `M1-B` — Validação HDR Real (`hdr_strict`)** | Validação ponta a ponta HEIC 10-bit HDR / Display P3 / GainMap / GPS (incluindo `image-rotation`) | `TD-002`, `ADR-009/DEC-011` | Amostras reais HEIC 10-bit HDR / Display P3 | **Bloqueada (aguarda corpus)** |
 | **C. Preparação GUI Web (`GUI-0` / `GUI-0.1`)** | Adjudicação `ADR-011`, `DEC-012` e roadmap faseado `GUI-1`..`GUI-7` | Desbloqueia implementação da GUI | Nenhum bloqueio de corpus | **Concluída (`ACCEPTED`)** |
-| **D. GUI Web Standalone MVP (`TD-006`)** | Contratos `application/` (`GUI-2`), API loopback (`GUI-1`) e UI React (`GUI-3`..`GUI-7`) | `TD-006` | `ADR-011` + `DEC-012` aprovadas | **`IN_PROGRESS` (`GUI-2` autorizada)** |
+| **D. GUI Web Standalone MVP (`TD-006`)** | Contratos `application/` (`GUI-2` concluída), API loopback (`GUI-1` concluída) e UI React (`GUI-3`..`GUI-7` pendentes) | `TD-006` | `ADR-011` + `DEC-012` aprovadas | **`IN_PROGRESS` (`GUI-3` próxima)** |
 | **E. `M2` — Operational Hardening & CI** | Teste em `G:\` (`TD-005`) e CI automatizado (`TD-011`) | `TD-005`, `TD-011` | Pasta controlada em `G:\` | Secundário (`M2`) |
 
 > **Correção material aplicada:** `TD-004` (emissão de tags explícitas `-colorspace`/`-color_range` em `FfmpegEncoderAdapter`) já está **`RESOLVED`** (`ADR-010` Rev. 5, `tech-debt-registry.json`) e foi removido do escopo e critérios de saída de `M1`.

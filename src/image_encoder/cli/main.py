@@ -291,6 +291,31 @@ def build_parser() -> _StructuredArgumentParser:
         p_er.add_argument("--timeout", type=float, default=120.0)
         _add_common_flags(p_er)
 
+    # serve (optional [web] extra — ADR-011)
+    p_srv = sub.add_parser("serve", help="Start standalone loopback HTTP API (requires [web] extra).")
+    p_srv.add_argument("--catalog", type=Path, required=True, help="Path to local catalog SQLite file.")
+    p_srv.add_argument(
+        "--root",
+        dest="roots",
+        type=Path,
+        action="append",
+        required=True,
+        help="Allowed root directory for PathGuard (repeatable; at least one required).",
+    )
+    p_srv.add_argument(
+        "--host",
+        type=str,
+        default="127.0.0.1",
+        help="Loopback bind host only (127.0.0.1 or localhost; default: 127.0.0.1).",
+    )
+    p_srv.add_argument(
+        "--port",
+        type=int,
+        default=0,
+        help="Bind port (default: 0 for OS-assigned ephemeral port).",
+    )
+    _add_common_flags(p_srv)
+
     return parser
 
 
@@ -298,6 +323,48 @@ def _dispatch(args: argparse.Namespace) -> CommandResult:
     group: str = args.group
     if group == "doctor":
         return run_doctor(catalog_path=args.catalog)
+
+    if group == "serve":
+        from image_encoder.api import WebDependencyError
+        from image_encoder.api.security import validate_bind_host
+        from image_encoder.api.server import serve_loopback
+
+        try:
+            validate_bind_host(str(args.host))
+        except ValueError as exc:
+            return error_result(
+                "serve",
+                exit_code=ExitCode.INVALID_USAGE,
+                code="invalid_host",
+                message=str(exc),
+            )
+        try:
+            serve_loopback(
+                catalog_path=args.catalog,
+                allowed_roots=list(args.roots),
+                host=str(args.host),
+                port=int(args.port),
+            )
+        except WebDependencyError as exc:
+            return error_result(
+                "serve",
+                exit_code=ExitCode.ENVIRONMENT_ERROR,
+                code="missing_web_dependencies",
+                message=str(exc),
+            )
+        except ValueError as exc:
+            return error_result(
+                "serve",
+                exit_code=ExitCode.INVALID_USAGE,
+                code="invalid_serve_config",
+                message=str(exc),
+            )
+        return CommandResult(
+            command="serve",
+            ok=True,
+            exit_code=ExitCode.OK,
+            summary={"status": "stopped"},
+        )
 
     action: str = args.action
     if group == "catalog":

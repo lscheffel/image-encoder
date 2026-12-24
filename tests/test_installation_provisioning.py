@@ -29,7 +29,7 @@ def test_pyproject_keeps_zero_mandatory_deps_and_declares_extras() -> None:
     pkg_name = data["project"]["name"].lower()
     assert data["project"]["dependencies"] == []
     extras = data["project"]["optional-dependencies"]
-    assert set(extras.keys()) == {"perceptual", "dev"}
+    assert set(extras.keys()) == {"perceptual", "web", "dev"}
     assert any(p.startswith("pillow") for p in extras["perceptual"])
     assert any(p.startswith("imagehash") for p in extras["perceptual"])
     # Ensure no extra contains a self-referential dependency on image-encoder.

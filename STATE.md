@@ -40,7 +40,7 @@
 | `ADR-008` | Quality Gate Operacional Independente (MVP) | `ACCEPTED` | `CONSOLIDADA` (`34/34` MVP) | **`archive/` + `ADR-008-ER.md`** | `ADR-002`, `003`, `004`, `007` | **`ARCHIVED_OK`** (`hdr_strict` fail-closed; `TD-001`/`TD-002` `OPEN` em `M1`) |
 | `ADR-009` | Handoff e Integração `image-rotation` | `ACCEPTED` | `CONSOLIDADA` (`25/25`, 4C `COMPLETE`) | **`archive/` + `ADR-009-ER.md`** | `ADR-002`, `003`, `006`, `008` | **`ARCHIVED_OK`** (`DEC-011` permanece `PENDING`/`OPEN` em `M1-B`) |
 | `ADR-010` | Conversão Declarativa e *No-Worse-Off* (Rev. 5) | `ACCEPTED` | `CONSOLIDADA` | **`archive/` + `ADR-010-ER.md` (fundacional)** | `ADR-002`, `003`, `004`, `007`, `008` | **`ARCHIVED_OK`** (`TD-004` `RESOLVED`; perfis não calibrados) |
-| `ADR-011` | API HTTP Loopback Mínima para GUI Web Standalone | **`ACCEPTED`** | `EM ANDAMENTO` (`GUI-2`) | `ADR-011.md` / `BP` / `TODO` / `PI` | `ADR-002, 003, 006, 007, 008, 009` | **`ACCEPTED` (`DEC-012`: `FastAPI + Uvicorn` em `[web]`)** |
+| `ADR-011` | API HTTP Loopback Mínima para GUI Web Standalone | **`ACCEPTED`** | `EM ANDAMENTO` (`GUI-1` + `GUI-2` concluídas; `GUI-3..7` pendentes) | `ADR-011.md` / `BP` / `TODO` / `PI` | `ADR-002, 003, 006, 007, 008, 009` | **`ACCEPTED` (`DEC-012`: `FastAPI + Uvicorn` em `[web]`)** |
 
 > **Esclarecimento crítico sobre `DEC-014`:** existem dois `DEC-014` distintos em ledgers locais diferentes:
 > - **`ADR-008/DEC-014`:** limiares perceptuais, tolerâncias `ΔE` e adaptadores de inspeção — **parcialmente resolvido** (adaptadores em 4B.5/4B.6 e infra perceptual em 5B), **limiares e validação real `hdr_strict` permanecem abertos**.
