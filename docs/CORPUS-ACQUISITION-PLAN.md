@@ -32,7 +32,7 @@
 
 | ID do Lote | Fonte / Subconjunto | URL de Origem | Licença | Uso Local | Redistribuição | Incorporável ao Distribuível | Atribuição | Evidência Documental | Corpus Alvo |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
-| `ACQ-HEIC-01` | **HEIC.fyi** (29 arquivos HEIC/HEIF: Display P3 10-bit, HDR PQ BT.2020, orientações 1–8, grids, depth, corrompidos) | `https://heic.fyi/heic-sample-files` | `CC0-1.0` *(declared)* | Sim | Sim *(declared)* | **`PROVISIONAL`** *(verificar por arquivo)* | Não | Termos da página `heic.fyi` + registro individual (`license_evidence_ref` + UTC) no download | `HDR`, `Conformance`, `Bilateral` |
+| `ACQ-HEIC-01` | **HEIC.fyi** (29 arquivos HEIC/HEIF: Display P3 10-bit, HDR PQ BT.2020, orientações 1–8, grids, depth, corrompidos) | `https://heic.fyi/heic-sample-files` | `CC0-1.0` *(verificado em `LICENSE.txt`)* | Sim | Sim | Sim *(`LICENSE.txt` + `SHA256SUMS` verificados; **procedural test charts**, não fotos de câmera)* | Não | `LICENSE.txt` + `SHA256SUMS` (`29/29` OK) no ZIP oficial | `HDR estrutural`, `Conformance`, `Bilateral` |
 | `ACQ-IMZ-GB82` | **imazen/codec-corpus** → `gb82/` (25 fotos de benchmark) | `https://github.com/imazen/codec-corpus/tree/main/gb82` | `CC0-1.0` *(declared)* | Sim | Sim *(declared)* | **`PROVISIONAL`** *(verificar `LICENSE` + SHA)* | Não | `LICENSE`/README do subdiretório + commit SHA do clone | `Calibration SDR` |
 | `ACQ-IMZ-GB82SC` | **imazen/codec-corpus** → `gb82-sc/` (10 capturas *screen content*) | `https://github.com/imazen/codec-corpus/tree/main/gb82-sc` | `CC0-1.0` *(declared)* | Sim | Sim *(declared)* | **`PROVISIONAL`** *(verificar `LICENSE` + SHA)* | Não | `LICENSE`/README do subdiretório + commit SHA do clone | `Calibration SDR` |
 
@@ -53,6 +53,7 @@
 
 | ID do Lote | Fonte / Subconjunto | URL de Origem | Licença | Uso Local | Redistribuição | Incorporável ao Distribuível | Atribuição | Evidência Documental | Corpus Alvo |
 | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- | :--- |
+| `ACQ-WIKIMEDIA-META` | **Wikimedia Metadata Test** (`Metadata_test_file_-_includes_data_in_IIM,_XMP,_and_Exif.jpg`) | `https://commons.wikimedia.org/wiki/File:Metadata_test_file_-_includes_data_in_IIM,_XMP,_and_Exif.jpg` | `CC-BY-SA-4.0` *(verificado via API Wikimedia)* | Sim | Apenas ShareAlike | **Não** *(segregado)* | **Obrigatória** (`Carlseibert`) | API Wikimedia Commons (`SHA-1` `561faf8fcd3ab4849d7ec03c9a513b7943924e12` conferido) | `Conformance (Metadados)`, `Bilateral` |
 | `ACQ-IMZ-CID22` | **imazen/codec-corpus** → `CID22/` (opcional, se `gb82` + `clic2025` não bastarem) | `https://github.com/imazen/codec-corpus/tree/main/CID22` | `CC-BY-SA 4.0` | Sim | Apenas ShareAlike | **Não** *(segregado)* | **Obrigatória** (+ citação) | `LICENSE` da pasta `CID22/` + commit SHA | `Calibration SDR` (segregado) |
 | `ACQ-AVIF-LINKU` | **link-u/avif-sample-images** (opcional, se `imazen/avif/` não cobrir edge case) | `https://github.com/link-u/avif-sample-images` | `CC-BY-SA` | Sim | Apenas ShareAlike | **Não** *(segregado)* | **Obrigatória** | `LICENSE` do repo + commit SHA | `Conformance` (segregado) |
 
@@ -62,7 +63,6 @@
 | :--- | :---: | :---: | :---: | :---: | :--- |
 | **DIV2K** (`https://data.vision.ee.ethz.ch/cvl/DIV2K/`) | Restrita (acadêmica) | Não autorizado neste ciclo | Não | **Não** | **EXCLUÍDO** por decisão consolidada |
 | **`raw.pixls.us`** (`https://raw.pixls.us/`) | **`UNKNOWN`** *(pendente confirmação individual)* | Somente após confirmação por arquivo | `UNKNOWN` | **Não** *(quarentena)* | Não presumir CC0 em lote; registrar evidência individual de cada RAW selecionado |
-| **Wikimedia Metadata Test** (`Metadata_test_file_-_includes_data_in_IIM,_XMP,_and_Exif.jpg`) | **`UNKNOWN`** *(pendente verificação da página)* | Uso local pontual após checagem | `UNKNOWN` | **Não** *(quarentena)* | Verificar licença específica na página Wikimedia antes de incluir |
 | **ColourManagement.net / PDI Test Images** | **`UNKNOWN`** | Não | Não | **Não** | Direitos autorais e redistribuição não confirmados |
 | **ExifTool `t/images/`** | **`UNKNOWN`** *(mista por subarquivo)* | Somente após checagem por arquivo | `UNKNOWN` | **Não** *(quarentena)* | Subarquivos podem herdar licenças distintas |
 
