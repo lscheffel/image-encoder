@@ -24,8 +24,10 @@ ACTIVE_EXTERNAL_TOOLS: dict[str, tuple[str, ...]] = {
     "ffprobe": ("gate.evaluate --inspect", "perceptual_metrics"),
     "exiftool": ("encode.run", "gate.evaluate --inspect", "icc_validation"),
 }
+OPTIONAL_EXTERNAL_TOOLS: dict[str, tuple[str, ...]] = {
+    "avifenc": ("avif_icc_preservation",),
+}
 RESERVED_EXTERNAL_TOOLS: dict[str, tuple[str, ...]] = {
-    "avifenc": ("future_optional_encoder",),
     "jpegtran": ("companion_image_rotation_lossless_jpeg",),
 }
 
@@ -91,6 +93,14 @@ def run_doctor(*, catalog_path: Path | None = None) -> CommandResult:
             "missing": [t for t in ("ffmpeg", "ffprobe", "exiftool") if tools.get(t) is None],
             "verification": "executable_presence_only",
         },
+        "avif_icc_preservation": {
+            "available": tools.get("avifenc") is not None and tools.get("exiftool") is not None,
+            "adapter_available": tools.get("avifenc") is not None and tools.get("exiftool") is not None,
+            "workflow_integrated": True,
+            "requires": ["avifenc", "exiftool"],
+            "missing": [t for t in ("avifenc", "exiftool") if tools.get(t) is None],
+            "verification": "executable_presence_and_code_integrated_not_runtime_encode_probed",
+        },
         "dedup_perceptual_phash": {
             "available": optional_phash is not None,
             "requires": ["pillow", "imagehash"],
@@ -112,6 +122,15 @@ def run_doctor(*, catalog_path: Path | None = None) -> CommandResult:
                 "verification": "executable_presence_only" if tools[name] is not None else "missing",
             }
             for name, used_by in ACTIVE_EXTERNAL_TOOLS.items()
+        },
+        "external_optional": {
+            name: {
+                "path": tools[name],
+                "available": tools[name] is not None,
+                "used_by": list(used_by),
+                "verification": "executable_presence_only" if tools[name] is not None else "missing",
+            }
+            for name, used_by in OPTIONAL_EXTERNAL_TOOLS.items()
         },
         "external_reserved": {
             name: {

@@ -6,6 +6,7 @@ import os
 import shutil
 from pathlib import Path
 
+from image_encoder.adapters.avifenc_encoder import compute_icc_sha256
 from image_encoder.adapters.process_utils import compute_executable_sha256, run_safe_process
 from image_encoder.core.encoder.contracts import MetadataPolicy, ToolIdentity
 
@@ -35,7 +36,13 @@ class ExifToolMetadataApplier:
             binary_name=Path(exe).name,
             version=ver,
             executable_sha256=compute_executable_sha256(exe),
-            capabilities={"copies_exif": True, "copies_gps": True, "copies_xmp": True},
+            capabilities={
+                "copies_exif": True,
+                "copies_gps": True,
+                "copies_xmp": True,
+                "preserves_icc": True,
+                "preserves_icc_avif": False,
+            },
         )
 
     def apply_metadata(
@@ -75,6 +82,28 @@ class ExifToolMetadataApplier:
                 f"exiftool metadata copy failed (rc={res.exit_code}, timeout={res.timed_out}): "
                 f"{res.stderr.strip()}"
             )
+        # Fail closed when preserve_icc=True on AVIF targets: ExifTool may exit rc=0
+        # without writing ICC_Profile into ISOBMFF/AVIF containers.
+        if policy.preserve_icc and target_partial_path.suffix.lower() == ".avif":
+            src_icc_sha, src_ok = compute_icc_sha256(
+                source_path,
+                exiftool_executable=exe,
+                timeout_seconds=min(timeout_seconds, 15.0),
+            )
+            if not src_ok:
+                raise RuntimeError("Failed to verify source ICC profile via exiftool.")
+            if src_icc_sha is not None:
+                out_icc_sha, out_ok = compute_icc_sha256(
+                    target_partial_path,
+                    exiftool_executable=exe,
+                    timeout_seconds=min(timeout_seconds, 15.0),
+                )
+                if not out_ok or out_icc_sha != src_icc_sha:
+                    raise RuntimeError(
+                        "ExifTool did not preserve ICC profile in AVIF output "
+                        f"(src={src_icc_sha}, out={out_icc_sha}, ok={out_ok}). "
+                        "Use AvifencEncoderAdapter (libavif) for ICC-preserving AVIF output."
+                    )
         with target_partial_path.open("r+b") as fh:
             fh.flush()
             os.fsync(fh.fileno())

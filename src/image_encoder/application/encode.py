@@ -7,11 +7,22 @@ import os
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
+from image_encoder.adapters.avifenc_encoder import (
+    AvifencEncoderAdapter,
+    _crf_to_qcolor,
+    compute_icc_sha256,
+    extract_icc_bytes,
+    validate_icc_profile_bytes,
+)
 from image_encoder.adapters.exiftool_applier import ExifToolMetadataApplier
-from image_encoder.adapters.ffmpeg_encoder import FfmpegEncoderAdapter
-from image_encoder.adapters.ffmpeg_perceptual import FfmpegPerceptualMetricProvider
+from image_encoder.adapters.ffmpeg_encoder import FfmpegEncoderAdapter, SourceColorInfo
+from image_encoder.adapters.ffmpeg_perceptual import (
+    HDR_COLOR_SPACES,
+    HDR_TRANSFER_OR_PRIMARIES,
+    FfmpegPerceptualMetricProvider,
+)
 from image_encoder.application.contracts import CommandResult, ExitCode, error_result
 from image_encoder.application.quality_gate import evaluate as qg_evaluate
 from image_encoder.core.archiver import UnsupportedAtomicPromoteError
@@ -146,6 +157,7 @@ def plan_encode(
     uncalibrated_perceptual_opt_in: bool = False,
     perceptual_metrics_enabled: bool = False,
     encoder_adapter: EncoderAdapter | None = None,
+    avifenc_adapter: AvifencEncoderAdapter | None = None,
     metadata_applier: MetadataApplier | None = None,
     metadata_policy: MetadataPolicy | None = None,
     perceptual_provider: FfmpegPerceptualMetricProvider | None = None,
@@ -314,6 +326,60 @@ def plan_encode(
     )
 
 
+_KNOWN_SDR_MATRICES: frozenset[str] = frozenset(
+    {"bt709", "bt470bg", "bt470m", "smpte170m", "fcc", "smpte240m"}
+)
+_KNOWN_SDR_PRIMARIES: frozenset[str] = frozenset(
+    {"bt709", "bt470bg", "bt470m", "smpte170m", "smpte240m"}
+)
+_KNOWN_SDR_TRANSFERS: frozenset[str] = frozenset(
+    {"bt709", "bt470bg", "bt470m", "smpte170m", "smpte240m", "iec61966-2-1", "gamma22", "gamma28"}
+)
+_RGB_LIKE_ROUTING_FMTS: frozenset[str] = frozenset(
+    {"rgb24", "bgr24", "rgba", "bgra", "argb", "abgr", "rgb48le", "rgb48be", "pal8", "gray", "gray8"}
+)
+_MISSING_COLOR_TOKENS: frozenset[str] = frozenset({"", "unknown", "unspecified", "none"})
+
+
+def _probe_source_color_for_routing(source_path: Path) -> SourceColorInfo | None:
+    """Probe source stream color tags via FfmpegEncoderAdapter; return ``None`` on failure."""
+    return FfmpegEncoderAdapter()._probe_source_color(source_path)  # noqa: SLF001
+
+
+def _norm_routing_token(val: str | None) -> str | None:
+    if val is None:
+        return None
+    tok = val.strip().lower()
+    return None if tok in _MISSING_COLOR_TOKENS else tok
+
+
+def _classify_source_color_for_routing(
+    info: SourceColorInfo | None,
+) -> Literal["sdr", "hdr", "unknown"]:
+    """Classify source color interpretation strictly into ``sdr``, ``hdr``, or ``unknown``."""
+    if info is None:
+        return "unknown"
+    cs = _norm_routing_token(info.color_space)
+    cp = _norm_routing_token(info.color_primaries)
+    ct = _norm_routing_token(info.color_transfer)
+    pf = (info.pix_fmt or "").strip().lower()
+
+    if cs in HDR_COLOR_SPACES or cp in HDR_TRANSFER_OR_PRIMARIES or ct in HDR_TRANSFER_OR_PRIMARIES:
+        return "hdr"
+
+    # Reject present primaries/transfer that are not known SDR tokens.
+    if cp is not None and cp not in _KNOWN_SDR_PRIMARIES:
+        return "unknown"
+    if ct is not None and ct not in _KNOWN_SDR_TRANSFERS:
+        return "unknown"
+
+    if cs in _KNOWN_SDR_MATRICES:
+        return "sdr"
+    if cs in ("gbr", "rgb") or (cs is None and pf in _RGB_LIKE_ROUTING_FMTS):
+        return "sdr"
+    return "unknown"
+
+
 def _record_ledger_outcome(
     *,
     catalog_path: Path,
@@ -326,6 +392,7 @@ def _record_ledger_outcome(
     outcome: str,
     plan: EncodePlan,
     gate_evaluation_id: str | None,
+    provenance_extra: dict[str, Any] | None = None,
 ) -> None:
     now = _utc_now()
     with CatalogDatabase(catalog_path) as db:
@@ -375,6 +442,17 @@ def _record_ledger_outcome(
                 d.parent_blob_sha256 == item.source_blob_sha256 and d.child_blob_sha256 == final_sha
                 for d in existing_derivs
             ):
+                prov = provenance_extra or {}
+                recipe_payload: dict[str, Any] = {
+                    "profile_id": plan.encode_profile_id,
+                    "profile_version": plan.encode_profile_version,
+                    "profile_fingerprint_sha256": plan.encode_profile_fingerprint_sha256,
+                    "gate_profile_fingerprint_sha256": plan.gate_profile_fingerprint_sha256,
+                    "uncalibrated_perceptual_opt_in": plan.uncalibrated_perceptual_opt_in,
+                    "assurance_scope": "structural_only",
+                    "gate_evaluation_id": gate_evaluation_id,
+                    **prov,
+                }
                 repo.add_derivation(
                     DerivationRecord(
                         derivation_id=deriv_id,
@@ -382,20 +460,9 @@ def _record_ledger_outcome(
                         parent_blob_sha256=item.source_blob_sha256,
                         child_blob_sha256=final_sha,
                         kind="optimized",
-                        tool=plan.encoder.tool_id,
-                        tool_version=plan.encoder.version,
-                        recipe_json=json.dumps(
-                            {
-                                "profile_id": plan.encode_profile_id,
-                                "profile_version": plan.encode_profile_version,
-                                "profile_fingerprint_sha256": plan.encode_profile_fingerprint_sha256,
-                                "gate_profile_fingerprint_sha256": plan.gate_profile_fingerprint_sha256,
-                                "uncalibrated_perceptual_opt_in": plan.uncalibrated_perceptual_opt_in,
-                                "assurance_scope": "structural_only",
-                                "gate_evaluation_id": gate_evaluation_id,
-                            },
-                            sort_keys=True,
-                        ),
+                        tool=str(prov.get("encoder_id") or plan.encoder.tool_id),
+                        tool_version=str(prov.get("encoder_version") or plan.encoder.version),
+                        recipe_json=json.dumps(recipe_payload, sort_keys=True),
                         fallback_reason=None,
                         gate_result_json="{}",
                         created_at=now,
@@ -425,6 +492,7 @@ def execute_encode(
     catalog_path: Path,
     journal_dir: Path,
     encoder_adapter: EncoderAdapter | None = None,
+    avifenc_adapter: AvifencEncoderAdapter | None = None,
     metadata_applier: MetadataApplier | None = None,
     inspector: MediaInspector | None = None,
     perceptual_provider: FfmpegPerceptualMetricProvider | None = None,
@@ -453,6 +521,7 @@ def execute_encode(
         )
 
     enc = encoder_adapter or _default_encoder_adapter()
+    avifenc = avifenc_adapter or AvifencEncoderAdapter()
     meta_app = metadata_applier or _default_metadata_applier()
     perc_tool: FfmpegPerceptualMetricProvider | None = None
     if plan.perceptual_metrics_enabled:
@@ -530,6 +599,10 @@ def execute_encode(
                     if dest_path.is_file():
                         actual_sha = compute_full_sha256(dest_path)
                         if actual_sha == expected_sha:
+                            raw_prov = intent.get("provenance")
+                            recovered_prov: dict[str, Any] = (
+                                dict(raw_prov) if isinstance(raw_prov, dict) else {}
+                            )
                             journal.append(
                                 event_id=generate_uuidv7(),
                                 item_key=item.item_key,
@@ -550,6 +623,7 @@ def execute_encode(
                                 outcome=str(intent["outcome"]),
                                 plan=plan,
                                 gate_evaluation_id=None,
+                                provenance_extra=recovered_prov or None,
                             )
                             journal.append(
                                 event_id=generate_uuidv7(),
@@ -558,6 +632,7 @@ def execute_encode(
                                 state="completed",
                                 outcome=intent["outcome"],
                                 created_at=_utc_now(),
+                                payload={"reconciled": True, "final_sha256": actual_sha, **recovered_prov},
                             )
                             counts[str(intent["outcome"])] += 1
                             continue
@@ -683,6 +758,94 @@ def execute_encode(
                     )
                     continue
 
+                # Selective SDR ICC routing (C1 + C2):
+                # - FFmpeg remains default for NO_ICC sources.
+                # - HDR or unknown/incomplete color interpretation NEVER routes to avifenc.
+                # - ICC bytes are structurally validated before avifenc routing.
+                # - NO silent fallback to FFmpeg when ICC preservation is required.
+                src_color_opt = _probe_source_color_for_routing(src_path)
+                color_cls = _classify_source_color_for_routing(src_color_opt)
+                src_color = src_color_opt if src_color_opt is not None else SourceColorInfo()
+                src_icc_sha: str | None = None
+                use_avifenc = False
+                if (
+                    plan.metadata_policy.preserve_icc
+                    and profile.output_format == "avif"
+                    and plan.encode_profile_id != "hdr_strict"
+                ):
+                    src_icc_bytes, icc_ok = extract_icc_bytes(src_path, timeout_seconds=15.0)
+                    if not icc_ok:
+                        journal.append(
+                            event_id=generate_uuidv7(),
+                            item_key=item.item_key,
+                            event_type="failed",
+                            state="failed",
+                            created_at=_utc_now(),
+                            payload={"error": "source_icc_unreadable"},
+                        )
+                        counts["failed"] += 1
+                        item_reports.append(
+                            {"item_key": item.item_key, "state": "failed", "error": "source_icc_unreadable"}
+                        )
+                        continue
+                    if src_icc_bytes is not None:
+                        icc_valid, icc_reason = validate_icc_profile_bytes(src_icc_bytes)
+                        if not icc_valid:
+                            err_tok = f"invalid_source_icc:{icc_reason}"
+                            journal.append(
+                                event_id=generate_uuidv7(),
+                                item_key=item.item_key,
+                                event_type="failed",
+                                state="failed",
+                                created_at=_utc_now(),
+                                payload={"error": err_tok},
+                            )
+                            counts["failed"] += 1
+                            item_reports.append(
+                                {"item_key": item.item_key, "state": "failed", "error": err_tok}
+                            )
+                            continue
+                        if color_cls == "hdr":
+                            journal.append(
+                                event_id=generate_uuidv7(),
+                                item_key=item.item_key,
+                                event_type="failed",
+                                state="failed",
+                                created_at=_utc_now(),
+                                payload={"error": "hdr_source_not_supported_for_avifenc_route"},
+                            )
+                            counts["failed"] += 1
+                            item_reports.append(
+                                {
+                                    "item_key": item.item_key,
+                                    "state": "failed",
+                                    "error": "hdr_source_not_supported_for_avifenc_route",
+                                }
+                            )
+                            continue
+                        if color_cls != "sdr":
+                            journal.append(
+                                event_id=generate_uuidv7(),
+                                item_key=item.item_key,
+                                event_type="failed",
+                                state="failed",
+                                created_at=_utc_now(),
+                                payload={"error": "unknown_color_interpretation_for_avifenc_route"},
+                            )
+                            counts["failed"] += 1
+                            item_reports.append(
+                                {
+                                    "item_key": item.item_key,
+                                    "state": "failed",
+                                    "error": "unknown_color_interpretation_for_avifenc_route",
+                                }
+                            )
+                            continue
+                        import hashlib as _hashlib
+
+                        src_icc_sha = _hashlib.sha256(src_icc_bytes).hexdigest()
+                        use_avifenc = True
+
                 # Full encode pipeline: encode -> staging -> metadata -> inspect -> gate -> decide -> promote.
                 staged_partial = work_root / f"{generate_uuidv7()}.partial.{profile.output_format}"
                 journal.append(
@@ -692,12 +855,62 @@ def execute_encode(
                     state="encoding",
                     created_at=_utc_now(),
                 )
-                enc_res = enc.encode(
-                    source_path=src_path,
-                    dest_partial_path=staged_partial,
-                    profile=profile,
-                    timeout_seconds=timeout_seconds,
-                )
+                provenance_extra: dict[str, Any] = {
+                    "encoder_id": plan.encoder.tool_id,
+                    "encoder_version": plan.encoder.version,
+                    "source_icc_sha256": src_icc_sha,
+                    "output_icc_sha256": None,
+                    "source_color_primaries": src_color.color_primaries,
+                    "source_color_transfer": src_color.color_transfer,
+                    "source_color_matrix": src_color.color_space,
+                    "source_color_range": src_color.color_range,
+                    "effective_quality_parameter": profile.crf,
+                    "quality_parameter_name": "crf",
+                }
+                if use_avifenc:
+                    av_ident = avifenc.detect()
+                    if av_ident is None:
+                        staged_partial.unlink(missing_ok=True)
+                        journal.append(
+                            event_id=generate_uuidv7(),
+                            item_key=item.item_key,
+                            event_type="failed",
+                            state="failed",
+                            created_at=_utc_now(),
+                            payload={"error": "avifenc_unavailable_for_icc_preservation"},
+                        )
+                        counts["failed"] += 1
+                        item_reports.append(
+                            {
+                                "item_key": item.item_key,
+                                "state": "failed",
+                                "error": "avifenc_unavailable_for_icc_preservation",
+                            }
+                        )
+                        continue
+                    qcolor = _crf_to_qcolor(profile.crf)
+                    provenance_extra.update(
+                        {
+                            "encoder_id": av_ident.tool_id,
+                            "encoder_version": av_ident.version,
+                            "effective_quality_parameter": qcolor,
+                            "quality_parameter_name": "qcolor_provisional",
+                        }
+                    )
+                    enc_res = avifenc.encode_with_icc(
+                        source_path=src_path,
+                        dest_partial_path=staged_partial,
+                        profile=profile,
+                        policy=plan.metadata_policy,
+                        timeout_seconds=timeout_seconds,
+                    )
+                else:
+                    enc_res = enc.encode(
+                        source_path=src_path,
+                        dest_partial_path=staged_partial,
+                        profile=profile,
+                        timeout_seconds=timeout_seconds,
+                    )
                 if enc_res.timed_out or enc_res.exit_code != 0 or enc_res.output_bytes <= 0:
                     staged_partial.unlink(missing_ok=True)
                     journal.append(
@@ -721,10 +934,15 @@ def execute_encode(
                 )
                 try:
                     if plan.metadata_tool is not None:
+                        meta_pol_apply = (
+                            replace(plan.metadata_policy, preserve_icc=False)
+                            if use_avifenc
+                            else plan.metadata_policy
+                        )
                         meta_app.apply_metadata(
                             source_path=src_path,
                             target_partial_path=staged_partial,
-                            policy=plan.metadata_policy,
+                            policy=meta_pol_apply,
                             timeout_seconds=timeout_seconds,
                         )
                 except RuntimeError as exc:
@@ -739,6 +957,33 @@ def execute_encode(
                     )
                     counts["failed"] += 1
                     continue
+
+                if use_avifenc and src_icc_sha is not None:
+                    out_icc_sha, out_icc_ok = compute_icc_sha256(staged_partial, timeout_seconds=15.0)
+                    if not out_icc_ok or out_icc_sha != src_icc_sha:
+                        staged_partial.unlink(missing_ok=True)
+                        journal.append(
+                            event_id=generate_uuidv7(),
+                            item_key=item.item_key,
+                            event_type="failed",
+                            state="failed",
+                            created_at=_utc_now(),
+                            payload={
+                                "error": "icc_verification_failed_post_metadata",
+                                "source_icc_sha256": src_icc_sha,
+                                "output_icc_sha256": out_icc_sha,
+                            },
+                        )
+                        counts["failed"] += 1
+                        item_reports.append(
+                            {
+                                "item_key": item.item_key,
+                                "state": "failed",
+                                "error": "icc_verification_failed_post_metadata",
+                            }
+                        )
+                        continue
+                    provenance_extra["output_icc_sha256"] = out_icc_sha
 
                 journal.append(
                     event_id=generate_uuidv7(),
@@ -856,6 +1101,7 @@ def execute_encode(
                             "assurance_scope": decision.assurance_scope,
                             "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
                             "reason_codes": list(decision.reason_codes),
+                            **provenance_extra,
                         },
                     )
                     counts[decision.outcome] += 1
@@ -867,6 +1113,7 @@ def execute_encode(
                             "assurance_scope": decision.assurance_scope,
                             "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
                             "reason_codes": list(decision.reason_codes),
+                            **provenance_extra,
                         }
                     )
                     continue
@@ -899,7 +1146,7 @@ def execute_encode(
                     state="promoting",
                     outcome=decision.outcome,
                     created_at=_utc_now(),
-                    payload=asdict(intent_obj),
+                    payload={**asdict(intent_obj), "provenance": provenance_extra},
                 )
 
                 if promo_mode == "copy_original":
@@ -939,6 +1186,7 @@ def execute_encode(
                     outcome=decision.outcome,
                     plan=plan,
                     gate_evaluation_id=gate_eval_id,
+                    provenance_extra=provenance_extra,
                 )
                 journal.append(
                     event_id=generate_uuidv7(),
@@ -952,6 +1200,7 @@ def execute_encode(
                         "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
                         "savings_pct": decision.savings_pct,
                         "final_sha256": fsha,
+                        **provenance_extra,
                     },
                 )
                 counts[decision.outcome] += 1
@@ -964,6 +1213,7 @@ def execute_encode(
                         "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
                         "savings_pct": decision.savings_pct,
                         "final_sha256": fsha,
+                        **provenance_extra,
                     }
                 )
 
