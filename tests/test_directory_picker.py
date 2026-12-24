@@ -25,6 +25,8 @@ from image_encoder.adapters.directory_picker import (
     CREATE_NO_WINDOW,
     CREATE_SUSPENDED,
     CREATE_UNICODE_ENVIRONMENT,
+    EXTENDED_STARTUPINFO_PRESENT,
+    PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
     STARTF_USESTDHANDLES,
     DirectoryPicker,
     PickerError,
@@ -160,14 +162,20 @@ def test_configure_kernel32_signatures_uses_pointer_sized_handles() -> None:
         "WaitForSingleObject",
         "GetExitCodeProcess",
         "CreateFileW",
+        "InitializeProcThreadAttributeList",
+        "UpdateProcThreadAttribute",
+        "DeleteProcThreadAttributeList",
     )
-    fake_k32 = SimpleNamespace(**{name: SimpleNamespace(argtypes=None, restype=None) for name in fn_names})
+    fake_k32 = SimpleNamespace(**{name: SimpleNamespace(argtypes=None, restype="UNSET") for name in fn_names})
     configure_kernel32_signatures(fake_k32)
 
     for name in fn_names:
         fn = getattr(fake_k32, name)
         assert fn.argtypes is not None, f"{name} missing argtypes"
-        assert fn.restype is not None, f"{name} missing restype"
+        if name == "DeleteProcThreadAttributeList":
+            assert fn.restype is None
+        else:
+            assert fn.restype not in (None, "UNSET"), f"{name} missing restype"
 
     # Handle-returning APIs MUST use pointer-sized wintypes.HANDLE (c_void_p), never c_int.
     for handle_ret in ("CreateJobObjectW", "OpenProcess", "CreateFileW"):
@@ -197,6 +205,38 @@ def test_real_win32_create_suspended_env_order_std_handles_and_cleanup(
     h_in_val = 0x100000001
     h_out_val = 0x100000002
     h_calls: list[str] = []
+    attr_events: list[str] = []
+    attr_handle_list: list[int] = []
+    attr_id_seen: list[int] = []
+
+    def _init_attr_list(buf: object, count: int, flags: int, size_ptr: object) -> bool:
+        assert count == 1 and flags == 0
+        if buf is None:
+            size_ptr._obj.value = 64  # type: ignore[attr-defined]
+            attr_events.append("init_size")
+            return False
+        attr_events.append("init_buf")
+        return True
+
+    def _update_attr(
+        _buf: object,
+        flags: int,
+        attr_id: int,
+        value_ptr: object,
+        cb_size: int,
+        _prev: object,
+        _ret: object,
+    ) -> bool:
+        assert flags == 0
+        attr_id_seen.append(int(attr_id))
+        arr = value_ptr._obj  # type: ignore[attr-defined]
+        assert cb_size == ctypes.sizeof(arr)
+        attr_handle_list.extend(int(h) for h in arr)
+        attr_events.append("update")
+        return True
+
+    def _delete_attr_list(_buf: object) -> None:
+        attr_events.append("delete")
 
     def _create_file_w(
         lp_name: str,
@@ -227,10 +267,10 @@ def test_real_win32_create_suspended_env_order_std_handles_and_cleanup(
         # Decode exact Unicode env block (excluding create_unicode_buffer's extra NUL).
         raw_env = "".join(lp_env[:-1])  # type: ignore[index]
         captured["env_prefix"] = raw_env
-        # Read STARTUPINFO fields directly from the ctypes pointer
-        si_ptr = ctypes.cast(lp_si, ctypes.POINTER(ctypes.c_byte))
-        captured["si_obj"] = lp_si._obj  # type: ignore[attr-defined]
-        assert si_ptr
+        si_ex_obj = lp_si._obj  # type: ignore[attr-defined]
+        captured["si_ex_size"] = ctypes.sizeof(si_ex_obj)
+        captured["si_obj"] = si_ex_obj.StartupInfo
+        captured["lp_attr_list"] = si_ex_obj.lpAttributeList
         if create_proc_ok:
             pi_obj = lp_pi._obj  # type: ignore[attr-defined]
             pi_obj.dwProcessId = 4242
@@ -246,6 +286,9 @@ def test_real_win32_create_suspended_env_order_std_handles_and_cleanup(
         CreateFileW=_create_file_w,
         CreateProcessW=_create_process_w,
         CloseHandle=_close_handle,
+        InitializeProcThreadAttributeList=_init_attr_list,
+        UpdateProcThreadAttribute=_update_attr,
+        DeleteProcThreadAttributeList=_delete_attr_list,
     )
     out_file = tmp_path / "picker.out"
 
@@ -269,10 +312,21 @@ def test_real_win32_create_suspended_env_order_std_handles_and_cleanup(
 
     assert h_calls == ["NUL", str(out_file)]
     assert captured["inherit"] is True
-    assert captured["flags"] == (CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT)
+    assert captured["flags"] == (
+        CREATE_SUSPENDED
+        | CREATE_NO_WINDOW
+        | CREATE_UNICODE_ENVIRONMENT
+        | EXTENDED_STARTUPINFO_PRESENT
+    )
     assert captured["env_prefix"] == "Alpha=a\x00PATH=p\x00zeta=z\x00\x00"
 
+    assert attr_events == ["init_size", "init_buf", "update", "delete"]
+    assert attr_id_seen == [PROC_THREAD_ATTRIBUTE_HANDLE_LIST]
+    assert attr_handle_list == [h_in_val, h_out_val]
+    assert captured["lp_attr_list"] is not None
+
     si_obj = captured["si_obj"]
+    assert si_obj.cb == captured["si_ex_size"]  # type: ignore[attr-defined]
     assert si_obj.dwFlags == STARTF_USESTDHANDLES  # type: ignore[attr-defined]
     assert int(si_obj.hStdInput) == h_in_val  # type: ignore[attr-defined]
     assert int(si_obj.hStdOutput) == h_out_val  # type: ignore[attr-defined]

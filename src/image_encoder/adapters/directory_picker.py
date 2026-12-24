@@ -39,6 +39,8 @@ PROCESS_TERMINATE = 0x0001
 CREATE_SUSPENDED = 0x00000004
 CREATE_NO_WINDOW = 0x08000000
 CREATE_UNICODE_ENVIRONMENT = 0x00000400
+EXTENDED_STARTUPINFO_PRESENT = 0x00080000
+PROC_THREAD_ATTRIBUTE_HANDLE_LIST = 0x00020002
 STARTF_USESTDHANDLES = 0x00000100
 WAIT_OBJECT_0 = 0x00000000
 WAIT_TIMEOUT = 0x00000102
@@ -226,6 +228,28 @@ def configure_kernel32_signatures(k32: Any) -> None:
     ]
     k32.CreateFileW.restype = handle_t
 
+    k32.InitializeProcThreadAttributeList.argtypes = [
+        lpvoid_t,
+        dword_t,
+        dword_t,
+        ctypes.POINTER(ctypes.c_size_t),
+    ]
+    k32.InitializeProcThreadAttributeList.restype = bool_t
+
+    k32.UpdateProcThreadAttribute.argtypes = [
+        lpvoid_t,
+        dword_t,
+        ctypes.c_size_t,
+        lpvoid_t,
+        ctypes.c_size_t,
+        lpvoid_t,
+        lpvoid_t,
+    ]
+    k32.UpdateProcThreadAttribute.restype = bool_t
+
+    k32.DeleteProcThreadAttributeList.argtypes = [lpvoid_t]
+    k32.DeleteProcThreadAttributeList.restype = None
+
 
 class _RealWin32JobApi:
     """Stdlib ``ctypes`` implementation of ``Win32JobApi`` for native Windows hosts."""
@@ -334,6 +358,12 @@ class _RealWin32JobApi:
                 ("hStdError", wintypes.HANDLE),
             ]
 
+        class _StartupInfoExW(ctypes.Structure):
+            _fields_ = [
+                ("StartupInfo", _StartupInfoW),
+                ("lpAttributeList", wintypes.LPVOID),
+            ]
+
         class _ProcessInformation(ctypes.Structure):
             _fields_ = [
                 ("hProcess", wintypes.HANDLE),
@@ -342,13 +372,16 @@ class _RealWin32JobApi:
                 ("dwThreadId", wintypes.DWORD),
             ]
 
-        si = _StartupInfoW()
-        si.cb = ctypes.sizeof(si)
+        si_ex = _StartupInfoExW()
         pi = _ProcessInformation()
 
         stdin_handle: int | None = None
         stdout_handle: int | None = None
+        attr_buf: Any = None
+        attr_list_initialized = False
+        handle_array: Any = None
         inherit_handles = False
+        creation_flags = CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT
         try:
             if stdout_path is not None:
                 sa = _SecurityAttributes()
@@ -389,15 +422,50 @@ class _RealWin32JobApi:
                     )
                 stdout_handle = int(h_out)
 
-                si.dwFlags = STARTF_USESTDHANDLES
-                si.hStdInput = stdin_handle
-                si.hStdOutput = stdout_handle
-                si.hStdError = stdout_handle
+                # Restrict inherited handles strictly to [stdin_handle, stdout_handle] (GUI4-WIN-006).
+                attr_size = ctypes.c_size_t(0)
+                k32.InitializeProcThreadAttributeList(None, 1, 0, ctypes.byref(attr_size))
+                if attr_size.value == 0:
+                    raise OSError(
+                        ctypes.get_last_error(),  # type: ignore[attr-defined]
+                        "InitializeProcThreadAttributeList size query failed",
+                    )
+                attr_buf = ctypes.create_string_buffer(attr_size.value)
+                if not k32.InitializeProcThreadAttributeList(attr_buf, 1, 0, ctypes.byref(attr_size)):
+                    raise OSError(
+                        ctypes.get_last_error(),  # type: ignore[attr-defined]
+                        "InitializeProcThreadAttributeList failed",
+                    )
+                attr_list_initialized = True
+
+                handle_array = (wintypes.HANDLE * 2)(stdin_handle, stdout_handle)
+                if not k32.UpdateProcThreadAttribute(
+                    attr_buf,
+                    0,
+                    PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                    ctypes.byref(handle_array),
+                    ctypes.sizeof(handle_array),
+                    None,
+                    None,
+                ):
+                    raise OSError(
+                        ctypes.get_last_error(),  # type: ignore[attr-defined]
+                        "UpdateProcThreadAttribute failed for handle allowlist",
+                    )
+
+                si_ex.StartupInfo.cb = ctypes.sizeof(_StartupInfoExW)
+                si_ex.StartupInfo.dwFlags = STARTF_USESTDHANDLES
+                si_ex.StartupInfo.hStdInput = stdin_handle
+                si_ex.StartupInfo.hStdOutput = stdout_handle
+                si_ex.StartupInfo.hStdError = stdout_handle
+                si_ex.lpAttributeList = ctypes.cast(attr_buf, wintypes.LPVOID)
+                creation_flags |= EXTENDED_STARTUPINFO_PRESENT
                 inherit_handles = True
+            else:
+                si_ex.StartupInfo.cb = ctypes.sizeof(_StartupInfoW)
 
             cmd_line = ctypes.create_unicode_buffer(subprocess.list2cmdline(list(cmd)))
             env_block: Any = None
-            creation_flags = CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT
             if env is not None:
                 env_block = ctypes.create_unicode_buffer(build_windows_environment_block(env))
 
@@ -410,12 +478,14 @@ class _RealWin32JobApi:
                 creation_flags,
                 env_block,
                 None,
-                ctypes.byref(si),
+                ctypes.byref(si_ex),
                 ctypes.byref(pi),
             )
             if not ok:
                 raise OSError(ctypes.get_last_error(), "CreateProcessW failed")  # type: ignore[attr-defined]
         finally:
+            if attr_list_initialized and attr_buf is not None:
+                k32.DeleteProcThreadAttributeList(attr_buf)
             if stdout_handle is not None:
                 k32.CloseHandle(stdout_handle)
             if stdin_handle is not None:
