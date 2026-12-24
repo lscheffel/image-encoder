@@ -219,6 +219,39 @@ def test_make_help_and_missing_config_checks() -> None:
     )
     assert dry.returncode == 0
     assert "scripts/dev_stack.py" in dry.stdout
+    assert "--root" in dry.stdout
+
+    # GUI-4: make dev and make dev-backend work WITHOUT ROOT (zero --root emitted).
+    dry_no_root = subprocess.run(
+        ["make", "-n", "dev", "CATALOG=/tmp/c.sqlite"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert dry_no_root.returncode == 0
+    assert "scripts/dev_stack.py" in dry_no_root.stdout
+    assert "--root" not in dry_no_root.stdout
+
+    dry_backend_no_root = subprocess.run(
+        ["make", "-n", "dev-backend", "CATALOG=/tmp/c.sqlite"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert dry_backend_no_root.returncode == 0
+    assert "serve" in dry_backend_no_root.stdout
+    assert "--root" not in dry_backend_no_root.stdout
+
+
+def test_dev_stack_parser_root_optional_and_repeatable() -> None:
+    parser = dev_stack._build_parser()
+    args0 = parser.parse_args(["--python", "py", "--npm", "npm", "--catalog", "/c.db"])
+    assert args0.root == []
+
+    args2 = parser.parse_args(
+        ["--python", "py", "--npm", "npm", "--catalog", "/c.db", "--root", "/a", "--root", "/b"]
+    )
+    assert args2.root == ["/a", "/b"]
 
 
 # --- GUI31-PROC-001: Process group cleanup when leader exits with live descendant ---

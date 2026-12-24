@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+from image_encoder.api.path_guard import RootLease
 from image_encoder.application.contracts import (
     CommandResult,
     ProgressCallback,
@@ -97,6 +98,7 @@ class JobRecord:
     terminal_emitted: bool = False
     truncated_before_seq: int = 0
     _thread: threading.Thread | None = field(default=None, repr=False)
+    root_lease: RootLease | None = field(default=None, repr=False)
 
     def try_request_cancel(self, reason: str) -> str:
         """Atomically request cancellation against promotion entry.
@@ -172,8 +174,22 @@ class JobRegistry:
             job.events.append(SequencedProgressEvent(seq=seq, event=event))
             job.condition.notify_all()
 
-    def submit(self, kind: str, runner: JobRunner, *, operation_id: str | None = None) -> JobRecord:
-        """Register and start a new in-memory job; guarantees exactly one terminal event."""
+    def submit(
+        self,
+        kind: str,
+        runner: JobRunner,
+        *,
+        operation_id: str | None = None,
+        root_lease: RootLease | None = None,
+    ) -> JobRecord:
+        """Register and start a new in-memory job; guarantees exactly one terminal event.
+
+        If ``root_lease`` is provided, ownership transfers atomically to ``JobRecord`` once
+        inserted into ``self._jobs`` (before ``thread.start()``). On pre-registration failure
+        (shutdown / duplicate ID), ownership remains with the caller. On ``thread.start()``
+        failure, rollback terminalizes the job and releases ``root_lease`` without reacquiring
+        the non-reentrant ``job.promo_lock``.
+        """
         op_id = operation_id or generate_uuidv7()
         caps = get_operation_capabilities(kind)
         with self._lock:
@@ -186,6 +202,7 @@ class JobRegistry:
                 kind=kind,
                 cancellable=bool(caps["cancellable"]),
                 progress_granularity=str(caps["progress_granularity"]),
+                root_lease=root_lease,
             )
             self._jobs[op_id] = job
 
@@ -226,8 +243,10 @@ class JobRegistry:
                     job.error = f"{type(exc).__name__}: {exc}"
                     job.finished_at = _utc_now_iso()
             finally:
-                # Guarantee promotion_active is always cleared on every exit path.
+                # Guarantee promotion_active is always cleared and root_lease released exactly once.
                 guard.exit_promotion()
+                if job.root_lease is not None:
+                    job.root_lease.release()
                 self._append_event(
                     job,
                     ProgressEvent(
@@ -245,7 +264,34 @@ class JobRegistry:
 
         thread = threading.Thread(target=_worker, name=f"ie-job-{op_id[:8]}", daemon=False)
         job._thread = thread
-        thread.start()
+        try:
+            thread.start()
+        except Exception as exc:
+            # Step 1: hold self._lock + non-reentrant promo_lock; clear promotion_active directly.
+            with self._lock, job.promo_lock:
+                job.state = "failed"
+                job.error = f"{type(exc).__name__}: {exc}"
+                job.finished_at = _utc_now_iso()
+                job.promotion_active.clear()
+                job._thread = None
+            # Step 2: outside both locks, release lease idempotently and emit terminal event.
+            if job.root_lease is not None:
+                job.root_lease.release()
+            self._append_event(
+                job,
+                ProgressEvent(
+                    command=kind,
+                    message="Operation failed.",
+                    operation_id=op_id,
+                    stage=kind,
+                    state="failed",
+                    determinate=False,
+                ),
+            )
+            job.done_event.set()
+            with job.condition:
+                job.condition.notify_all()
+            raise
         return job
 
     def get(self, operation_id: str) -> JobRecord | None:

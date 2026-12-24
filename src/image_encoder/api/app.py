@@ -12,13 +12,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from image_encoder.adapters.directory_picker import DirectoryPicker, PickerError
 from image_encoder.api import require_web_dependencies
 from image_encoder.api.jobs import (
     JobRegistry,
     JobRegistryShuttingDownError,
     JobRunner,
 )
-from image_encoder.api.path_guard import PathGuard, PathGuardError
+from image_encoder.api.path_guard import PathGuard, PathGuardError, PathSpec, RootLease
 from image_encoder.api.security import (
     BOOTSTRAP_INFO_PATH,
     BOOTSTRAP_PATH,
@@ -81,7 +82,13 @@ def _exit_code_to_http_status(code: ExitCode) -> int:
     return mapping.get(code, 500)
 
 
-def _envelope_error(status_code: int, code: str, message: str) -> dict[str, Any]:
+def _envelope_error(
+    status_code: int,
+    code: str,
+    message: str,
+    *,
+    details: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     return {
         "schema_version": "1.0",
         "command": "api",
@@ -89,7 +96,7 @@ def _envelope_error(status_code: int, code: str, message: str) -> dict[str, Any]
         "exit_code": int(ExitCode.INVALID_USAGE if status_code < 500 else ExitCode.ENVIRONMENT_ERROR),
         "dry_run": False,
         "summary": {},
-        "data": {},
+        "data": dict(details or {}),
         "warnings": [],
         "errors": [{"code": code, "message": message}],
     }
@@ -104,6 +111,7 @@ def create_app(
     *,
     clock: Callable[[], float] = time.monotonic,
     operation_runner_override: dict[str, JobRunner] | None = None,
+    directory_picker: DirectoryPicker | None = None,
 ) -> Any:
     """Construct an isolated FastAPI loopback application with zero global mutable state."""
     require_web_dependencies()
@@ -118,7 +126,12 @@ def create_app(
         config.bound_port,
         dev_allowed_origins=config.dev_allowed_origins,
     )
-    path_guard = PathGuard(config.allowed_roots, catalog_path=config.catalog_path)
+    path_guard = PathGuard(
+        config.allowed_roots,
+        catalog_path=config.catalog_path,
+        allow_empty_roots=True,
+    )
+    picker = directory_picker or DirectoryPicker()
     sessions = SessionManager(
         absolute_ttl_seconds=config.absolute_ttl_seconds,
         idle_ttl_seconds=config.idle_ttl_seconds,
@@ -138,6 +151,7 @@ def create_app(
     # Expose per-instance handles for server lifecycle and deterministic testing.
     app.state.config = config
     app.state.path_guard = path_guard
+    app.state.picker = picker
     app.state.sessions = sessions
     app.state.jobs = jobs
 
@@ -434,15 +448,134 @@ def create_app(
     def get_profiles() -> JSONResponse:
         return _cmd_response(list_profiles())
 
+    def _path_guard_error_response(exc: PathGuardError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=_envelope_error(exc.status_code, exc.code, exc.message, details=exc.details),
+        )
+
+    # --- Authorized image roots (in-memory for standalone MVP, GUI-4) ---
+
+    @app.get("/api/v1/roots")
+    def get_roots() -> JSONResponse:
+        return JSONResponse(status_code=200, content={"roots": path_guard.list_roots()})
+
+    @app.post("/api/v1/roots")
+    async def add_root(request: Request) -> JSONResponse:
+        try:
+            body = await request.json()
+        except Exception:
+            return JSONResponse(
+                status_code=400,
+                content=_envelope_error(400, "invalid_json", "Invalid JSON request body."),
+            )
+        if not isinstance(body, dict) or not isinstance(body.get("path"), str):
+            return JSONResponse(
+                status_code=400,
+                content=_envelope_error(400, "invalid_payload", "Request body must include string 'path'."),
+            )
+        label = body.get("label") if isinstance(body.get("label"), str) else None
+        try:
+            entry, already = path_guard.add_root(body["path"], label=label, source="gui")
+        except PathGuardError as exc:
+            return _path_guard_error_response(exc)
+        return JSONResponse(
+            status_code=200 if already else 201,
+            content={"root": entry, "already_registered": already},
+        )
+
+    @app.post("/api/v1/roots/pick")
+    async def pick_and_add_root() -> JSONResponse:
+        try:
+            result = await asyncio.to_thread(picker.pick_directory)
+        except PickerError as exc:
+            return JSONResponse(
+                status_code=exc.status_code,
+                content=_envelope_error(exc.status_code, exc.code, exc.message),
+            )
+        if result.status == "cancelled" or not result.path:
+            return JSONResponse(
+                status_code=200,
+                content={"status": "cancelled", "picker_mode": result.picker_mode},
+            )
+        try:
+            entry, already = path_guard.add_root(result.path, source="gui")
+        except PathGuardError as exc:
+            return _path_guard_error_response(exc)
+        return JSONResponse(
+            status_code=200,
+            content={
+                "status": "selected",
+                "picker_mode": result.picker_mode,
+                "root": entry,
+                "already_registered": already,
+            },
+        )
+
+    @app.delete("/api/v1/roots/{root_id}")
+    def delete_root(root_id: str) -> JSONResponse:
+        try:
+            outcome = path_guard.remove_root(root_id)
+        except PathGuardError as exc:
+            return _path_guard_error_response(exc)
+        return JSONResponse(status_code=200, content=outcome)
+
     # --- Operations (async jobs + SSE + cooperative cancellation) ---
 
-    def _build_operation_runner(kind: str, payload: dict[str, Any]) -> JobRunner:
+    def _build_operation_runner(
+        kind: str, payload: dict[str, Any]
+    ) -> tuple[JobRunner, RootLease | None]:
         if kind in overrides:
-            return overrides[kind]
+            return overrides[kind], None
 
         cat = _safe_catalog()
+
+        if kind == "dedup":
+            dry_run = bool(payload.get("dry_run", False))
+
+            def _dedup_runner(
+                _op_id: str,
+                _emit: Any,
+                _tok: Any,
+                _promo: Any,
+            ) -> CommandResult:
+                return run_dedup_exact(catalog_path=cat, dry_run=dry_run)
+
+            return _dedup_runner, None
+
+        if kind == "archive":
+            dry_run = bool(payload.get("dry_run", False))
+            if dry_run:
+                def _archive_plan_runner(
+                    _op_id: str,
+                    _emit: Any,
+                    _tok: Any,
+                    _promo: Any,
+                ) -> CommandResult:
+                    return plan_archive_shards(catalog_path=cat)
+
+                return _archive_plan_runner, None
+
+            lease = path_guard.validate_and_acquire_leases(
+                [PathSpec(str(payload.get("archive_dir", "")), must_be_dir=True)]
+            )
+            archive_dir = lease.resolved_paths[0]
+
+            def _archive_create_runner(
+                _op_id: str,
+                _emit: Any,
+                _tok: Any,
+                _promo: Any,
+            ) -> CommandResult:
+                return create_archive_shards(catalog_path=cat, archive_dir=archive_dir)
+
+            return _archive_create_runner, lease
+
         if kind == "scan":
-            root_path = path_guard.validate_path(str(payload.get("root_dir", "")), must_be_dir=True)
+            lease = path_guard.validate_and_acquire_leases(
+                [PathSpec(str(payload.get("root_dir", "")), must_be_dir=True)]
+            )
+            root_path = lease.resolved_paths[0]
             dry_run = bool(payload.get("dry_run", False))
             vol_id = payload.get("volume_id")
 
@@ -459,12 +592,17 @@ def create_app(
                     dry_run=dry_run,
                 )
 
-            return _scan_runner
+            return _scan_runner, lease
 
         if kind == "ingest":
-            in_dir = path_guard.validate_path(str(payload.get("in_dir", "")), must_be_dir=True)
-            work_dir = path_guard.validate_path(str(payload.get("work_dir", "")), must_be_dir=True)
-            out_dir = path_guard.validate_path(str(payload.get("out_dir", "")), must_be_dir=True)
+            lease = path_guard.validate_and_acquire_leases(
+                [
+                    PathSpec(str(payload.get("in_dir", "")), must_be_dir=True),
+                    PathSpec(str(payload.get("work_dir", "")), must_be_dir=True),
+                    PathSpec(str(payload.get("out_dir", "")), must_be_dir=True),
+                ]
+            )
+            in_dir, work_dir, out_dir = lease.resolved_paths
             dry_run = bool(payload.get("dry_run", False))
 
             def _ingest_runner(
@@ -481,27 +619,19 @@ def create_app(
                     dry_run=dry_run,
                 )
 
-            return _ingest_runner
-
-        if kind == "dedup":
-            dry_run = bool(payload.get("dry_run", False))
-
-            def _dedup_runner(
-                _op_id: str,
-                _emit: Any,
-                _tok: Any,
-                _promo: Any,
-            ) -> CommandResult:
-                return run_dedup_exact(catalog_path=cat, dry_run=dry_run)
-
-            return _dedup_runner
+            return _ingest_runner, lease
 
         if kind == "encode":
-            plan_path = path_guard.validate_path(str(payload.get("plan_path", "")), must_be_file=True)
-            src_root = path_guard.validate_path(str(payload.get("source_root", "")), must_be_dir=True)
-            work_root = path_guard.validate_path(str(payload.get("work_root", "")), must_be_dir=True)
-            dst_root = path_guard.validate_path(str(payload.get("dest_root", "")), must_be_dir=True)
-            jdir = path_guard.validate_path(str(payload.get("journal_dir", "")), must_be_dir=True)
+            lease = path_guard.validate_and_acquire_leases(
+                [
+                    PathSpec(str(payload.get("plan_path", "")), must_be_file=True),
+                    PathSpec(str(payload.get("source_root", "")), must_be_dir=True),
+                    PathSpec(str(payload.get("work_root", "")), must_be_dir=True),
+                    PathSpec(str(payload.get("dest_root", "")), must_be_dir=True),
+                    PathSpec(str(payload.get("journal_dir", "")), must_be_dir=True),
+                ]
+            )
+            plan_path, src_root, work_root, dst_root, jdir = lease.resolved_paths
             is_resume = bool(payload.get("is_resume", False))
 
             def _encode_runner(
@@ -525,25 +655,7 @@ def create_app(
                     operation_id=op_id,
                 )
 
-            return _encode_runner
-
-        if kind == "archive":
-            archive_dir = path_guard.validate_path(
-                str(payload.get("archive_dir", "")), must_be_dir=True
-            )
-            dry_run = bool(payload.get("dry_run", False))
-
-            def _archive_runner(
-                _op_id: str,
-                _emit: Any,
-                _tok: Any,
-                _promo: Any,
-            ) -> CommandResult:
-                if dry_run:
-                    return plan_archive_shards(catalog_path=cat)
-                return create_archive_shards(catalog_path=cat, archive_dir=archive_dir)
-
-            return _archive_runner
+            return _encode_runner, lease
 
         raise ValueError(f"Unsupported operation kind: {kind!r}")
 
@@ -569,18 +681,28 @@ def create_app(
                 content=_envelope_error(400, "invalid_payload", "Request body must be a JSON object."),
             )
         try:
-            runner = _build_operation_runner(kind, body)
+            runner, lease = _build_operation_runner(kind, body)
         except PathGuardError as exc:
-            return JSONResponse(status_code=400, content=_envelope_error(400, exc.code, exc.message))
+            return _path_guard_error_response(exc)
         except ValueError as exc:
             return JSONResponse(status_code=400, content=_envelope_error(400, "invalid_request", str(exc)))
 
         try:
-            job = jobs.submit(kind, runner)
+            # Ownership of ``lease`` transfers atomically inside submit() before thread.start().
+            job = jobs.submit(kind, runner, root_lease=lease)
         except JobRegistryShuttingDownError as exc:
+            if lease is not None:
+                lease.release()
             return JSONResponse(
                 status_code=503,
                 content=_envelope_error(503, "server_shutting_down", str(exc)),
+            )
+        except ValueError as exc:
+            if lease is not None:
+                lease.release()
+            return JSONResponse(
+                status_code=409,
+                content=_envelope_error(409, "job_submission_rejected", str(exc)),
             )
         return JSONResponse(
             status_code=202,
@@ -744,13 +866,15 @@ def create_app(
                 status_code=400,
                 content=_envelope_error(400, "invalid_payload", "Request body must be a JSON object."),
             )
+        lease: RootLease | None = None
         try:
-            handoff_root = path_guard.validate_path(
-                str(body.get("handoff_root", "")), must_be_dir=True
+            lease = path_guard.validate_and_acquire_leases(
+                [
+                    PathSpec(str(body.get("handoff_root", "")), must_be_dir=True),
+                    PathSpec(str(body.get("source_path", "")), must_be_file=True),
+                ]
             )
-            source_path = path_guard.validate_path(
-                str(body.get("source_path", "")), must_be_file=True
-            )
+            handoff_root, source_path = lease.resolved_paths
             ops_raw: Sequence[str] = body.get("requested_ops") or []
             if not isinstance(ops_raw, list) or not all(isinstance(a, str) for a in ops_raw):
                 return JSONResponse(
@@ -770,7 +894,7 @@ def create_app(
             )
             return _cmd_response(res)
         except PathGuardError as exc:
-            return JSONResponse(status_code=400, content=_envelope_error(400, exc.code, exc.message))
+            return _path_guard_error_response(exc)
         except Exception as exc:
             return _cmd_response(
                 error_result(
@@ -780,13 +904,21 @@ def create_app(
                     message=str(exc),
                 )
             )
+        finally:
+            if lease is not None:
+                lease.release()
 
     @app.get("/api/v1/handoff/{request_id}")
     def api_get_handoff(request_id: str, handoff_root: str = Query(...)) -> JSONResponse:
+        lease: RootLease | None = None
         try:
-            hroot = path_guard.validate_path(handoff_root, must_be_dir=True)
+            lease = path_guard.validate_and_acquire_leases([PathSpec(handoff_root, must_be_dir=True)])
+            hroot = lease.resolved_paths[0]
+            return _cmd_response(get_handoff_status(handoff_root=hroot, request_id=request_id))
         except PathGuardError as exc:
-            return JSONResponse(status_code=400, content=_envelope_error(400, exc.code, exc.message))
-        return _cmd_response(get_handoff_status(handoff_root=hroot, request_id=request_id))
+            return _path_guard_error_response(exc)
+        finally:
+            if lease is not None:
+                lease.release()
 
     return app

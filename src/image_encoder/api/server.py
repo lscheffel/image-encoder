@@ -17,7 +17,7 @@ from image_encoder.api.security import validate_bind_host
 def serve_loopback(
     *,
     catalog_path: Path,
-    allowed_roots: Sequence[Path],
+    allowed_roots: Sequence[Path] = (),
     host: str = "127.0.0.1",
     port: int = 0,
     dev_allowed_origins: Sequence[str] = (),
@@ -28,8 +28,6 @@ def serve_loopback(
     """Bind strictly to loopback, run Uvicorn, and perform promotion-safe graceful shutdown."""
     require_web_dependencies()
     bound_host = validate_bind_host(host)
-    if not allowed_roots:
-        raise ValueError("At least one --root directory must be provided.")
     if port < 0 or port > 65535:
         raise ValueError(f"Invalid port: {port}")
 
@@ -78,6 +76,7 @@ def serve_loopback(
             sys.stdout.flush()
             server.run(sockets=[sock])
         finally:
+            app.state.picker.shutdown()
             app.state.jobs.wait_for_shutdown(timeout_seconds=shutdown_timeout_seconds)
             signal.signal(signal.SIGINT, prev_sigint)
             signal.signal(signal.SIGTERM, prev_sigterm)

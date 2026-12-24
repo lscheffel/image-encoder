@@ -299,8 +299,8 @@ def build_parser() -> _StructuredArgumentParser:
         dest="roots",
         type=Path,
         action="append",
-        required=True,
-        help="Allowed root directory for PathGuard (repeatable; at least one required).",
+        default=[],
+        help="Optional allowed root directory for PathGuard (repeatable; may be added via GUI).",
     )
     p_srv.add_argument(
         "--host",

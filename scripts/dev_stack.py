@@ -132,7 +132,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--python", required=True, help="Path to venv Python executable.")
     p.add_argument("--npm", required=True, help="Path to npm executable.")
     p.add_argument("--catalog", required=True, help="Path to local catalog SQLite file.")
-    p.add_argument("--root", action="append", required=True, help="Allowed root directory (repeatable).")
+    p.add_argument(
+        "--root",
+        action="append",
+        default=[],
+        help="Optional allowed root directory (repeatable; zero roots allowed).",
+    )
     p.add_argument("--backend-port", type=int, default=8765)
     p.add_argument("--frontend-port", type=int, default=5173)
     p.add_argument("--frontend-dir", type=Path, default=Path("frontend"))
@@ -155,7 +160,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "serve",
         "--catalog",
         args.catalog,
-        *[item for r in args.root for item in ("--root", r)],
+        *[item for r in args.root if r for item in ("--root", r)],
         "--host",
         "127.0.0.1",
         "--port",
