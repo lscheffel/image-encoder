@@ -196,6 +196,7 @@ export function OperationsWorkspace({ apiClient }: { apiClient: LoopbackApiClien
             }
             if (ev.type === "session_expired") {
               receivedSessionExpired = true;
+              apiClient.clearSession();
               setStreamNotice({
                 tone: "blocked",
                 label: "Sessão expirada",

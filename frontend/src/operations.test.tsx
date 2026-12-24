@@ -328,4 +328,131 @@ describe("GUI-5 OperationsWorkspace", () => {
       "Servidor em encerramento"
     );
   });
+
+  it("clears in-memory session on SSE session_expired and re-bootstraps on next request without auto-cancel/resubmit", async () => {
+    let bootstrapCount = 0;
+    let cancelCalls = 0;
+    let submitCalls = 0;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (url.endsWith("/api/v1/session/bootstrap-info")) {
+        bootstrapCount += 1;
+        return jsonResponse({ nonce: `nonce-${bootstrapCount}` });
+      }
+      if (url.endsWith("/api/v1/session/bootstrap")) {
+        return jsonResponse({
+          session_token: `tok-${bootstrapCount}`,
+          expires_in_seconds: 3600,
+          assurance_scope: "structural_only",
+        });
+      }
+      if (url.endsWith("/api/v1/roots")) return jsonResponse({ roots: [] });
+      if (url.endsWith("/api/v1/operations/dedup") && method === "POST") {
+        submitCalls += 1;
+        return jsonResponse(
+          {
+            operation_id: "op-exp-1",
+            kind: "dedup",
+            state: "running",
+            cancellable: false,
+            progress_granularity: "terminal_only",
+          },
+          202
+        );
+      }
+      if (url.includes("/api/v1/operations/op-exp-1/cancel")) {
+        cancelCalls += 1;
+        return jsonResponse({}, 409);
+      }
+      if (url.includes("/api/v1/operations/op-exp-1/events")) {
+        return sseResponse([
+          'event: session_expired\ndata: {"code":"session_expired","message":"TTL reached"}\n\n',
+        ]);
+      }
+      if (url.endsWith("/api/v1/operations/op-exp-1") && method === "GET") {
+        return jsonResponse(
+          makeBaseStatus({
+            operation_id: "op-exp-1",
+            kind: "dedup",
+            cancellable: false,
+            progress_granularity: "terminal_only",
+            state: "completed",
+          })
+        );
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const client = new LoopbackApiClient({ fetchImpl: fetchMock as unknown as typeof fetch });
+    render(<OperationsWorkspace apiClient={client} />);
+
+    fireEvent.click(screen.getByRole("tab", { name: "Dedup" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submeter operação" }));
+    expect(await screen.findByTestId("operations-stream-notice")).toHaveTextContent(
+      "Sessão expirada"
+    );
+    // Session MUST be cleared in memory immediately; operation_id remains visible.
+    expect(client.hasSession()).toBe(false);
+    expect(cancelCalls).toBe(0);
+    expect(submitCalls).toBe(1);
+    expect(screen.getByTestId("operations-status-panel")).toHaveTextContent("op-exp-1");
+
+    // Next explicit user action re-bootstraps a fresh session.
+    fireEvent.click(screen.getByRole("button", { name: "Status" }));
+    await waitFor(() => expect(bootstrapCount).toBe(2));
+    expect(client.hasSession()).toBe(true);
+    expect(cancelCalls).toBe(0);
+    expect(submitCalls).toBe(1);
+  });
+
+  it("clears session on HTTP session_expired and preserves session on unrelated 403 errors", async () => {
+    let mode: "permission_denied" | "session_expired" = "permission_denied";
+    let bootstrapCount = 0;
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/session/bootstrap-info")) {
+        bootstrapCount += 1;
+        return jsonResponse({ nonce: `n-${bootstrapCount}` });
+      }
+      if (url.endsWith("/api/v1/session/bootstrap")) {
+        return jsonResponse({
+          session_token: `tok-${bootstrapCount}`,
+          expires_in_seconds: 3600,
+          assurance_scope: "structural_only",
+        });
+      }
+      if (url.endsWith("/api/v1/roots")) {
+        if (mode === "permission_denied") {
+          return jsonResponse(
+            { errors: [{ code: "permission_denied", message: "Forbidden directory" }] },
+            403
+          );
+        }
+        return jsonResponse(
+          { errors: [{ code: "session_expired", message: "Session expired" }] },
+          401
+        );
+      }
+      return jsonResponse({}, 404);
+    });
+
+    const client = new LoopbackApiClient({ fetchImpl: fetchMock as unknown as typeof fetch });
+    await expect(client.listRoots()).rejects.toMatchObject({
+      status: 403,
+      code: "permission_denied",
+    });
+    // Unrelated 403 MUST NOT clear a valid session.
+    expect(client.hasSession()).toBe(true);
+
+    mode = "session_expired";
+    await expect(client.listRoots()).rejects.toMatchObject({
+      status: 401,
+      code: "session_expired",
+    });
+    // Auth/session 401 MUST clear cached session immediately.
+    expect(client.hasSession()).toBe(false);
+  });
 });

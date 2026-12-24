@@ -26,6 +26,14 @@ import type {
   RootsListResponse,
 } from "./contracts";
 
+export const SESSION_INVALIDATION_CODES: ReadonlySet<string> = new Set<string>([
+  "missing_session",
+  "invalid_session",
+  "session_expired",
+  "missing_csrf_token",
+  "invalid_csrf_token",
+]);
+
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
@@ -143,7 +151,11 @@ export class LoopbackApiClient {
       body: mutating && options?.body !== undefined ? JSON.stringify(options.body) : undefined,
     });
     if (!resp.ok) {
-      throw await this.parseError(resp);
+      const err = await this.parseError(resp);
+      if (SESSION_INVALIDATION_CODES.has(err.code)) {
+        this.clearSession();
+      }
+      throw err;
     }
     return (await resp.json()) as T;
   }
@@ -241,7 +253,11 @@ export class LoopbackApiClient {
       }
     );
     if (!resp.ok) {
-      throw await this.parseError(resp);
+      const err = await this.parseError(resp);
+      if (SESSION_INVALIDATION_CODES.has(err.code)) {
+        this.clearSession();
+      }
+      throw err;
     }
     if (!resp.body) {
       return;
