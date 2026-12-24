@@ -1,111 +1,106 @@
-# BILATERAL AUTO — Protocol Specification 2.5.1
+# BILATERAL AUTO — Protocol Specification (`4.0.1`)
 
-## 1. Message envelope
+> Schema definitions live exclusively in `references/output-contract.md` (SSOT). Git and WIP safety rules live in `references/git-collaboration-model.md`. Role transitions and disclosure order live in `references/relay-flow.md`.
 
-Every protocol message declares:
-- serial;
-- protocol version;
-- mode;
-- direction;
-- sender and recipient;
-- role;
-- status;
-- response correlation (`in_response_to`);
-- repository, branch, base/head, and relevant Git evidence;
-- bounded objective and authorization;
-- actions performed/not performed;
-- evidence, findings, risks, and next action.
+---
 
-Use YAML for machine-readable handoffs/returns. Do not omit unknown fields silently; use explicit values such as `NOT_CHECKED`, `NOT_CONFIGURED`, or `NOT_APPLICABLE`.
+## 1. Roles
 
-## 2. Serial discipline
+- **`GIVER`:** packages one bounded, executable handoff with objective, scope, authorization reference, acceptance criteria, required evidence, and stop conditions.
+- **`TAKER`:** verifies repository/WIP state, performs only authorized work, records exact commands/results/failures, and returns an auditable completion record.
+- **`REEVALUATOR`:** independently audits the immutable target (`repo`, `branch`, `base_sha`, `head_sha`, `diff_scope`, `worktree_state`). Strictly read-only against the target.
+- **`CONSOLIDATOR`:** reconciles evidence across findings and rulings, records adjudications, and prepares the next handoff or explicit closure. Cannot manufacture operator authorization.
 
-Format: `BILAT-YYYYMMDD-NNN`. Serials are continuous within the bilateral stream, including across role changes and version changes. Preserve exact serial correlation. Do not fabricate a serial or reset numbering because a chat changed.
+---
 
-For a two-agent stream, the established convention may assign odd/even numbers to agents; this is a stream convention, not a security or authority boundary. The envelope must always identify sender and recipient explicitly.
+## 2. Modes & profiles
 
-## 3. Modes
+### Modes
+- **`AUTO`:** follows prescribed transitions and stop conditions. Does **not** expand permissions.
+- **`EXPLICIT`:** performs only the expressly requested action while keeping all safety gates.
 
-### AUTO
-The agent follows mandatory initialization, role behavior, evidence collection, safety gates, and prescribed next transition. AUTO does not grant permission for an operation that otherwise requires operator authorization.
+### Profiles
+- **`LIGHT`:** low-risk docs or read-only checks. Minimal ceremony, 1 final acceptance gate.
+- **`STANDARD`** *(default)*: bounded code/test/doc units. Pre-execution and post-audit gates, append-only ledger.
+- **`CRITICAL`:** security, persistence, public contracts, releases, or merges to `main`. Requires sequential *blind first pass* (`DEC-002`), full ledger, and distinct `implemented_by` vs `verified_by` for closing `BLOCKER`/`MATERIAL` findings.
 
-### EXPLICIT
-The agent performs only the expressly requested bounded task. It still obeys repository instructions, WIP protection, and safety gates.
+---
 
-## 4. Roles
+## 3. Authoritative serial allocation (`DEC-001`)
 
-### GIVER
-Creates a complete, bounded handoff. States the intended result, context, scope, authorization, constraints, acceptance criteria, evidence required, and stop conditions.
+- Identity key: `(stream_id, serial)` — `stream_id` is mandatory, stable, unique, and matches `^[a-z0-9][a-z0-9._-]{2,63}$` (schema in `references/output-contract.md` §2).
+- Serial format: `BILAT-YYYYMMDD-NNN` (`NNN` is zero-padded to at least 3 digits; `1000+` allowed without wrap).
+- **Operator-allocated stream:** only the human operator allocates `stream_id`. Continuing a collaboration preserves its `stream_id`; a new independent collaboration receives a new `stream_id`. Agents **MUST NOT** silently create a new `stream_id` to bypass collisions.
+- **Scoped uniqueness & concurrency:** within a single `stream_id`, exactly one continuous sequence exists and concurrent agents **MUST NOT** allocate serials independently. Independent streams with distinct `stream_id`s may maintain independent sequences without collision.
+- **Turn-based allocation:** only the current active sender emits the next serial in the active `stream_id`; a writer/sender change occurs solely through an explicit handoff/return referencing the previous serial in `in_response_to`.
+- **Date as metadata:** `YYYYMMDD` records emission date in the sender's local timezone and is **never** part of the counter or `stream_id`.
+- **Strict monotonic `NNN` & non-reuse:** within a `stream_id`, `curr_nnn > prev_nnn` unconditionally — including across date rollover (`BILAT-20261224-099` → `BILAT-20261225-100`, never `BILAT-20261225-001`). Reusing an existing `NNN` in the same `stream_id` is forbidden.
+- **Date regression:** if `curr_date < prev_date` (e.g. timezone differences), emit a warning; still reject if `curr_nnn <= prev_nnn`.
+- **Declared gaps:** if `curr_nnn > prev_nnn + 1` within the same `stream_id`, the sender must record a `serial_gap_declared` ledger event explaining `expected_serial` and `actual_serial`.
 
-### TAKER
-Acknowledges the exact handoff, checks local/repository state, resolves no ambiguity by guessing, and performs only authorized work. Returns an auditable record.
+---
 
-### REEVALUATOR
-Independently rechecks disputed or consequential conclusions against the cited evidence. Must disclose whether the evidence is complete and whether the target changed. Does not modify the target.
+## 4. Blind first pass — sequential disclosure (`DEC-002`)
 
-### CONSOLIDATOR
-Combines accepted evidence, resolves contradictions transparently, records the final disposition, and creates the next handoff if needed. Does not convert a recommendation into operator approval.
+A boolean flag alone does **not** satisfy blind first pass. When required (`CRITICAL`, or explicitly requested in `STANDARD`), information disclosure **MUST** occur in strict sequence:
 
-## 5. Authority model
+1. **Phase A — Target & primary evidence only:** `REEVALUATOR` receives only the immutable `target` (SHAs, `diff_scope`, `worktree_state`), acceptance criteria, and primary repository artifacts. Executor persuasion, rationale, and self-assessment are **withheld**.
+2. **Phase B — Initial blind verdict:** `REEVALUATOR` records its initial verdict and `findings` (`blind_first_pass.stage: "INITIAL_BLIND"`).
+3. **Phase C — Disclosure of executor rationale:** only **after** Phase B is sealed may the executor's rationale/explanation be disclosed.
+4. **Phase D — Post-disclosure revision (if any):** any change to a finding or verdict after seeing the executor's rationale **MUST** be emitted as a new envelope (`blind_first_pass.stage: "POST_DISCLOSURE"`) with an explicit ledger event preserving the Phase B finding.
 
-The operator is the authority for user intent, scope, priority, permissions, acceptance, and irreversible decisions.
+---
 
-The executor has delegated authority only for the specified task and operations. The auditor has read-only authority over the audit target. The consolidator adjudicates technical evidence within the agreed criteria, but cannot grant missing operator authorization.
+## 5. Authority model (`DEC-007`)
 
-Use these labels:
-- `OPERATOR_AUTHORIZED`: explicit authorization is present.
-- `TECHNICAL_ADJUDICATION`: evidence-based model conclusion.
-- `PROPOSAL`: suggested action, not yet authorized.
-- `RECOMMENDATION`: preferred option, not executed.
-- `ACCEPTED_BY_OPERATOR`: operator acceptance explicitly observed.
-- `NOT_AUTHORIZED`: action must not be performed.
+The human operator owns intent, priority, scope, authorization, acceptance, and irreversible actions.
 
-## 6. Single-writer rule
+Labels:
+- `OPERATOR_AUTHORIZED`: backed by an explicit operator declaration (`operator_declaration_ref`, `authorized_operations`, `scope`).
+- `TECHNICAL_ADJUDICATION`: evidence-based model verdict inside agreed criteria.
+- `PROPOSAL` / `RECOMMENDATION`: suggested action, not authorized for execution.
+- `ACCEPTED_BY_OPERATOR`: explicit human acceptance observed.
+- `NOT_AUTHORIZED`: must not be executed.
 
-Exactly one writer owns the objective branch at a time. All other agents are read-only. Transfer ownership through a handoff/return that identifies the last completed commit and confirms the prior writer has stopped. Sequential use of a shared branch is allowed; concurrent writes are not.
+**Non-self-authorization:** agents cannot promote their own proposal or a `CONSOLIDATOR` ruling into `OPERATOR_AUTHORIZED`. Structural checks cannot authenticate human identity.
 
-## 7. Scope and change control
+---
 
-Every task has:
-- objective and non-goals;
-- allowed paths/components;
-- prohibited changes;
-- acceptance criteria;
-- validation requirements;
-- stop conditions.
+## 6. Single-writer rule & scope control
 
-If scope must expand, present the reason and obtain operator authorization before proceeding. Do not include unrelated cleanup.
+- Exactly one writer owns the objective branch at a time. All other agents remain read-only.
+- Transferring ownership requires `writer_ownership.transfer_requested: true` and `previous_writer_stopped: true`.
+- On a shared branch with another active workstream working on disjoint files, the writer must verify `git status --short` before and after work, restrict staging strictly to its allowed paths, and never run `git add -A`, `git reset`, `git checkout`, `git stash`, or `git clean`.
 
-## 8. Evidence quality
+---
 
-Prefer reproducible primary evidence: exact commands, full commit IDs, file paths, hashes, test names/results, and source excerpts. Distinguish observed fact, inference, and recommendation. Cite only evidence actually inspected.
+## 7. Findings, severity, and identity (`DEC-004`)
 
-An assertion such as "synced", "clean", "tested", "committed", "pushed", or "merged" must be supported by a corresponding check/result.
+Severities:
+- **`BLOCKER`:** prevents safe/correct completion (data loss, security breach, broken invariant, failed acceptance criterion).
+- **`MATERIAL`:** substantial correctness, compatibility, maintainability, or assurance defect requiring disposition before acceptance.
+- **`MINOR`:** bounded non-blocking issue; record for later.
+- **`NIT`:** style or preference; never blocks.
 
-## 9. Findings and severity
+Identity rules:
+- `finding.id` (`AUD-NNN`) is immutable and never reused for a different defect.
+- Material `claim` changes create a **new** `AUD-NNN` with `linked_from` referencing the prior finding.
+- Severity changes require an explicit `finding_reclassified` ledger event preserving the original severity, actor, serial, and rationale.
 
-- **BLOCKER:** prevents safe/correct completion; data loss, security breach, broken invariant, or explicit acceptance criterion failure.
-- **MATERIAL:** substantial correctness, maintainability, compatibility, or assurance risk; requires disposition before acceptance.
-- **MINOR:** bounded non-blocking issue; record for later.
-- **NIT:** style/preference; do not block.
+---
 
-Each finding includes evidence, impact, severity, and recommended disposition. Do not inflate severity to force a preferred design.
+## 8. Evidence quality & validation cadence
 
-## 10. Validation cadence
+- Prefer reproducible primary evidence: full 40-hex SHAs, exact paths/lines, executed commands, and actual outputs.
+- Clearly distinguish observed facts, inferences, technical adjudications, and recommendations.
+- Never claim tests, commits, pushes, merges, or remote CI unless actually executed and observed.
+- Follow project validation cadence: run full relevant suites at the end of a coherent unit; skip code suites for documentation-only changes unless executable artifacts/examples are affected.
 
-Follow project governance. Run checks at the end of a coherent implementation unit. Targeted checks during implementation are appropriate for concrete diagnostics. Documentation-only changes generally do not require code test suites unless executable examples, generated output, or tooling are affected. Never bypass explicit CI, security, or branch-protection gates.
+---
 
-## 11. Completion and handoff
+## 9. Completion, recovery, and truncation
 
-A return reports:
-- exact task and status;
-- repository, branch, base and head;
-- upstream and divergence;
-- worktree/index/untracked state;
-- files and commits changed;
-- commands/checks and results;
-- findings and dispositions;
-- remaining risks and deferred work;
-- next owner/action and authorization.
-
-A task is not complete merely because files were edited. A publication is not a merge. A commit is not a push. A fetched ref is not a clean worktree.
+- Every `4.0.1` envelope ends with `end` as the final direct key inside its `bilateral_*` envelope root mapping (`DEC-009`) and uses only canonical `end.status` values defined in `references/output-contract.md` §1 (`IN_PROGRESS`, `AWAITING_OPERATOR`, `RECOVERY_REQUIRED`, `CLOSED`). Only `CLOSED` ends a cycle; `IN_PROGRESS` marks an intermediate complete envelope.
+- Termination failures **MUST** be diagnosed distinctly as `TRUNCATED`, `MISSING_END_KEY`, or `MALFORMED_YAML` (per `references/output-contract.md` §1). None may be accepted or executed as complete. The recipient preserves the partial raw payload and historical record, halts with `end.status: RECOVERY_REQUIRED`, and requests explicit recovery/retransmission under a new serial; a continuation must never retroactively validate truncated content.
+- If a cycle cannot proceed due to divergence, missing authorization, or concurrent writer, emit `end.status: AWAITING_OPERATOR` with exact factual evidence and minimal reversible recovery options.
+- Read-only handling of legacy `2.x` envelopes follows `references/output-contract.md` §9 (`DEC-006`).

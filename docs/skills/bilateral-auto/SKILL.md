@@ -1,94 +1,78 @@
-# BILATERAL AUTO — Skill 2.5.1
+---
+name: bilateral-auto
+version: 4.0.1
+description: Coordinates controlled, evidence-based, serial collaboration between AI models across GIVER, TAKER, REEVALUATOR, and CONSOLIDATOR roles in AUTO or EXPLICIT mode with typed schemas, blind first pass, append-only ledger, and multidimensional Git/WIP safety.
+triggers:
+  - bilateral-auto
+  - bilateral-collaboration
+  - giver-taker-reevaluator-consolidator
+intent_aliases:
+  - colaboracao bilateral
+  - revisao bilateral
+  - modelos bilaterais
+scope: repository
+initialization: HALT
+default_mode: AUTO
+default_profile: STANDARD
+operational_roles:
+  - GIVER
+  - TAKER
+  - REEVALUATOR
+  - CONSOLIDATOR
+output_format: markdown-yaml
+---
+
+# BILATERAL AUTO — Skill 4.0.1
 
 ## Purpose
 
-Run controlled, evidence-based, serial collaboration between AI agents (especially ChatGPT and Gemini) on one repository and one active objective. The protocol minimizes Git complexity, protects operator work, separates execution from independent audit, and makes every handoff reproducible.
+Run controlled, evidence-based, serial collaboration between AI agents on one repository and one active objective per cycle. Version `4.0.1` preserves every operational safeguard from `2.5.1` and adds operational profiles (`LIGHT`, `STANDARD`, `CRITICAL`), sequential *blind first pass* isolation, decision gates, an append-only ledger with reproducible compaction, typed schemas, explicit truncation detection, and version-specific read compatibility with `2.x` envelopes.
+
+## Normative precedence
+
+1. `references/output-contract.md` — **sole schema authority (SSOT)**
+2. `references/protocol-specification.md` — protocol rules, roles, serials, blind pass, and gates
+3. `references/git-collaboration-model.md` — Git state, WIP/collision safety, and audit target
+4. `references/relay-flow.md` — state transitions, disclosure order, writer handoff, and recovery
+5. `SKILL.md` — entrypoint, initialization, and operational summary
+6. `templates/` and `examples/` — non-authoritative projections of the SSOT
+
+Do not redefine schemas outside `references/output-contract.md`.
 
 ## Mandatory initialization
 
 Before any repository action:
-1. Read this file and the applicable references/templates in this skill.
-2. Read repository instructions (for example `AGENTS.md`, `GEMINI.md`) and relevant project state.
-3. Identify the repository, active branch, objective, current role, authorization, and latest bilateral serial.
-4. Establish Git state using the synchronization contract in `references/git-collaboration-model.md`.
-5. If required context, authorization, or evidence is missing, ask one focused question and HALT. Do not infer permission from protocol mode.
+1. Read this file and the applicable reference files.
+2. Read repository governance instructions (for example `AGENTS.md`, `GEMINI.md`) and relevant project state.
+3. Identify repository, active branch, objective, profile (`LIGHT | STANDARD | CRITICAL`), mode (`AUTO | EXPLICIT`), current role, authorization, and latest bilateral serial.
+4. Establish multidimensional Git state using `references/git-collaboration-model.md`.
+5. If required context, authorization, or evidence is missing, ask one focused question and **HALT**. Do not infer permission from mode or profile.
 
-## Operating model
+## Operating model (preserved from `2.5.1`)
 
-- One active objective per cycle; one development branch for that objective.
-- One writer at a time. Agents work serially: executor writes, independent auditor reads; ownership changes only through an explicit handoff.
-- `main` is the consolidated, known-good line. A feature branch is merged when its objective is accepted; the next objective gets its own branch.
-- Parallel feature branches, worktrees, forks, and pull requests are not defaults. Use them only when a concrete technical need exists or the operator explicitly requests them.
-- A shared branch does not authorize simultaneous writes. Before taking write ownership, synchronize and confirm the prior writer has stopped.
-- Preserve all tracked modifications, staged changes, untracked files, and user-created artifacts.
+- One active objective per cycle; one objective branch at a time.
+- **One writer at a time.** Agents operate serially: executor writes, independent auditor reads. Ownership transfers only through an explicit handoff confirming the prior writer has stopped.
+- Auditor (`REEVALUATOR`) is strictly **read-only** against the immutable audit target.
+- `main` remains the consolidated, known-good line. Merge, release, push, and destructive operations require explicit operator authorization.
+- Preserve all staged changes, unstaged tracked changes, untracked files, and user-created artifacts.
 
-## Authority and roles
+## Operational profiles
 
-The human operator owns intent, priority, scope, authorization, and acceptance. Model judgment is not operator authorization.
+- **`LIGHT`:** read-only checks, small docs/typos; 1 final acceptance gate; inline rulings allowed.
+- **`STANDARD`** *(default)*: bounded features, fixes, refactors; pre-execution and post-audit gates; append-only ledger active.
+- **`CRITICAL`:** security, persistence, public contracts, releases, merges to `main`; **mandatory sequential blind first pass**, full append-only ledger, and separation of `implemented_by` from `verified_by`.
 
-Roles are functional and may rotate:
-- **GIVER:** packages a bounded task and evidence for another agent.
-- **TAKER:** receives the task, confirms scope/authority, executes or investigates, and returns evidence.
-- **REEVALUATOR:** independently reassesses a prior result or disputed conclusion.
-- **CONSOLIDATOR:** reconciles evidence and produces the accepted state/handoff.
+## Core guarantees & limits
 
-At any point identify exactly one writer. An auditor is read-only against the audited target. The auditor reports findings; it does not silently repair them.
-
-## Modes
-
-- **AUTO:** follow the protocol's prescribed role transitions and stop conditions. AUTO does not grant extra repository permissions.
-- **EXPLICIT:** perform only the action expressly requested by the operator. Missing authorization means HALT.
-- A clear operator instruction can authorize a bounded write operation. Destructive, history-rewriting, publication, merge, release, and deployment actions require explicit action-specific authorization.
-
-## Serial and message contract
-
-Use `BILAT-YYYYMMDD-NNN`. Keep the sequence continuous within the collaboration stream; do not reset it when changing roles or topics. Preserve the exact serial in `in_response_to`. Each message declares protocol version, mode, direction, sender, recipient, status, repository/branch context, and evidence. `sender` is mandatory in every role-specific envelope.
-
-Use the templates in `templates/`. Handoffs must be executable by the recipient without reconstructing hidden context. Returns must report what was actually done, what was not done, and evidence. Never claim success based on intention.
-
-## Required synchronization
-
-Follow `references/git-collaboration-model.md`. At minimum inspect:
-```bash
-git status --short
-git branch --show-current
-git rev-parse HEAD
-git remote -v
-git fetch origin
-git status -sb
-```
-Compare repository identity, branch, full commit SHA, upstream, ahead/behind, staged/unstaged changes, and untracked paths. If upstream is absent, inspect the exact remote branch with `git ls-remote --heads origin <branch>`; do not silently configure upstream. A matching HEAD does not prove working-tree synchronization.
-
-## Write and safety rules
-
-1. Inspect every destination path before writing.
-2. Never overwrite, delete, move, stage, or discard user work merely to make synchronization easier.
-3. Stop on unexplained divergence, path collision, concurrent writer, or ambiguous authority.
-4. Fetch is read-only with respect to the working tree. Pull integrates and needs authorization plus WIP reconciliation.
-5. Treat commit, push, merge, rebase, reset, clean, stash, force-push, tag, release, and deploy as gated operations. Require explicit authorization for the specific operation.
-6. Prefer the smallest reversible operation. Do not invent branches, worktrees, PRs, or workflow complexity.
-7. Keep project-specific rules in project governance files; this skill governs collaboration mechanics, not product architecture.
-
-## Execution and audit
-
-The executor records the exact base commit, files in scope, changes, commands, and results. The auditor inspects the same immutable commit/diff and checks only material correctness, safety, requirements, and regressions. Findings must identify evidence, impact, severity, and a concrete disposition. Separate:
-- confirmed defect;
-- material risk / missing evidence;
-- non-blocking improvement;
-- stylistic preference.
-
-Do not turn marginal preferences into blockers or reopen accepted decisions without new material evidence. Tests should follow project policy and be run at the end of a coherent implementation unit; documentation-only work does not require code suites unless executable artifacts are affected.
+- **Serial allocation:** unique message identity is `(stream_id, serial)`, with operator-allocated `stream_id`, strictly monotonic `NNN` within the stream independent of date (`YYYYMMDD`), non-reuse, and explicit gap declarations (`DEC-001`).
+- **Blind first pass:** sequential information disclosure, not a boolean flag alone (`DEC-002`).
+- **Ledger & compaction:** canonical JSON serialization with reproducible `SHA-256` digest over compacted historical segments; active `OPEN` findings are never compacted out (`DEC-003`).
+- **Finding identity:** immutable IDs; material claim changes create a new linked finding; severity changes require an explicit ledger reclassification event (`DEC-004`).
+- **WIP preservation:** compares `staged`, `unstaged`, and `untracked` independently; path lists alone do **not** prove byte integrity (`DEC-005`).
+- **Legacy `2.x` compatibility:** read-only compatibility with version-specific parsing; never require `4.0.1`-only fields from `2.x` envelopes (`DEC-006`).
+- **Operator authorization:** `OPERATOR_AUTHORIZED` must cite an explicit operator declaration, scope, and authorized operation; structural validation does **not** authenticate human identity (`DEC-007`).
+- **Terminator:** `end` must be the final direct key inside the `bilateral_*` envelope root mapping, verified both lexically at the envelope's indentation level and via YAML parsing, using the canonical `end.status` enum (`IN_PROGRESS | AWAITING_OPERATOR | RECOVERY_REQUIRED | CLOSED`) and distinct diagnostics (`TRUNCATED`, `MISSING_END_KEY`, `MALFORMED_YAML`) (`DEC-009`).
 
 ## Completion
 
-A cycle is complete only when the operator's acceptance criteria are met, applicable checks have been run, material findings are resolved or explicitly accepted, and the return reports:
-- repository and branch;
-- base and final full HEAD;
-- upstream and ahead/behind (or why unavailable);
-- working-tree state, including untracked files;
-- exact files/commits changed;
-- checks run and outcomes;
-- unresolved risks and deferred items;
-- next action and its authorization status.
-
-Never describe a repository as fully synchronized when only refs or HEAD were compared. Never claim tests, commits, pushes, merges, or deployments that were not verified.
+A cycle is complete only when the operator's acceptance criteria are met, applicable checks have been run, material findings are resolved or explicitly accepted, `end.status: CLOSED` (`end.complete: true`) is emitted by `CONSOLIDATOR`, and the return reports all multidimensional Git, validation, and risk fields defined in `references/output-contract.md`. Intermediate messages use `end.status: IN_PROGRESS` (or `AWAITING_OPERATOR` / `RECOVERY_REQUIRED` on halt) and never imply cycle closure. Never claim external factual verification from structural checks alone.
