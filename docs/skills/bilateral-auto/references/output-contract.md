@@ -26,6 +26,7 @@ bilateral:
   mode: AUTO
   role: GIVER
   profile: null
+  exchange_profile: null
   serial: null
   sender: null
   recipient: null
@@ -52,7 +53,8 @@ bilateral_return:
   serial: "BILAT-YYYYMMDD-NNN"
   protocol: "BILATERAL 2.5.0"
   schema: "2.1"
-  profile: "chatgpt-gemini"
+  profile: "software-git-linear"
+  exchange_profile: "chatgpt-gemini"
   mode: AUTO
   role: TAKER
   direction: "GEMINI -> CHATGPT"
