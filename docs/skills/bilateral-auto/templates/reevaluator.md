@@ -6,7 +6,7 @@ bilateral_audit:
   protocol: "BILATERAL 2.5.1"
   mode: "AUTO -> CONSOLIDATOR"
   direction: "REEVALUATOR -> CONSOLIDATOR"
-  sender: "REEVALUATOR"
+  sender: "AGENT-A"
   recipient: "..."
   role: "REEVALUATOR"
   in_response_to: "BILAT-..."

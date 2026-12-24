@@ -6,7 +6,7 @@ bilateral_adjudication:
   protocol: "BILATERAL 2.5.1"
   mode: "AUTO -> GIVER"
   direction: "CONSOLIDATOR -> GIVER"
-  sender: "CONSOLIDATOR"
+  sender: "AGENT-A"
   recipient: "..."
   role: "CONSOLIDATOR"
   in_response_to: "BILAT-..."

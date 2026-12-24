@@ -6,7 +6,7 @@ bilateral_handoff:
   protocol: "BILATERAL 2.5.1"
   mode: "AUTO | EXPLICIT"
   direction: "GIVER -> TAKER"
-  sender: "GIVER"
+  sender: "AGENT-A"
   recipient: "..."
   role: "GIVER"
   status: "READY_FOR_TAKE"

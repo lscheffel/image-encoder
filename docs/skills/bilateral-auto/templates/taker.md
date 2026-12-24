@@ -6,7 +6,7 @@ bilateral_return:
   protocol: "BILATERAL 2.5.1"
   mode: "AUTO -> GIVER"
   direction: "TAKER -> GIVER"
-  sender: "TAKER"
+  sender: "AGENT-A"
   recipient: "..."
   role: "TAKER"
   in_response_to: "BILAT-..."
