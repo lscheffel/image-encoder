@@ -1,14 +1,14 @@
-# GUI-4A — Workspace `Acervo`: Design Técnico e Plano de Implementação (Revisão 4)
+# GUI-4A — Workspace `Acervo`: Design Técnico e Plano de Implementação (Revisão 5)
 
-- **Missão:** `GUI-4A FINAL DESIGN CORRECTION — ATOMIC ROOTLEASE OWNERSHIP BEFORE WORKER START`
-- **Referência bilateral:** `BILAT-20261224-046` (após fechamento de `GUI-3.1` em `196ef36a80447ae99010174ac81113f830285ab6` e revisão 3 em `26b95a732bd78f66d6880f9d759490f62b804658`)
-- **Branch / Base:** `feat/gui-mvp` @ `26b95a732bd78f66d6880f9d759490f62b804658`
+- **Missão:** `GUI-4A FINAL DESIGN CORRECTION — AVOID PROMOTION LOCK REENTRANCY DEADLOCK`
+- **Referência bilateral:** `BILAT-20261224-048` (após fechamento de `GUI-3.1` em `196ef36a80447ae99010174ac81113f830285ab6`, revisão 3 em `26b95a7` e revisão 4 em `051ff3e`)
+- **Branch / Base:** `feat/gui-mvp` @ `051ff3ebe325618c38ffe465f5af00b361b4fe83`
 - **Escopo:** **somente revisão de design** — zero implementação de código `GUI-4`.
 - **Status:** `GUI_4A_DESIGN_REVISED_READY`
 
 ---
 
-## 1. Resolução Explícita dos Findings (`BILAT-20261224-042` / `044` / `046`)
+## 1. Resolução Explícita dos Findings (`BILAT-20261224-042` / `044` / `046` / `048`)
 
 | ID | Severidade | Status | Decisão consolidada | Seção |
 | :--- | :---: | :---: | :--- | :---: |
@@ -17,6 +17,7 @@
 | **`GUI4A-DEV-001`** | `BLOCKER` | `ACCEPTED_IN_DESIGN` | `scripts/dev_stack.py` incluído no escopo de `GUI-4`; `--root` opcional/repetível no orquestrador, em `make dev` e em `make dev-backend`; `CATALOG` obrigatório. | §3.3 / §7 |
 | **`GUI4A-LEASE-001`** | `BLOCKER` | **`RESOLVED`** | Validação de contenção e aquisição de lease ocorrem em **uma única operação atômica** (`validate_and_acquire_leases`) retornando handle `RootLease` idempotente. | §3.4 |
 | **`GUI4A-LEASE-002`** | `BLOCKER` | **`RESOLVED`** | `RootLease` é **parâmetro de entrada** de `JobRegistry.submit(..., root_lease=lease)` e é atribuído ao `JobRecord` **antes de `thread.start()`** — proibido atribuir pós-retorno. Rollback explícito em falha de registro e em falha de `thread.start()`. | §3.4 |
+| **`GUI4A-LEASE-003`** | `BLOCKER` | **`RESOLVED`** | `JobRecord.promo_lock` permanece `threading.Lock` não-reentrante; no rollback de `thread.start()`, limpar `job.promotion_active.clear()` **diretamente** sob o lock — **proibido** chamar `guard.exit_promotion()` (ou qualquer helper que readquira `promo_lock`) enquanto `promo_lock` estiver adquirido. | §3.4 |
 | **`GUI4A-PICKER-002`** | `HIGH` | `ACCEPTED_IN_DESIGN` | `proc.kill()` **não** é descrito como limpeza de árvore. No Windows: resolver `taskkill.exe` via `%SystemRoot%\System32\taskkill.exe` (`/PID <pid> /T /F`), tratar timeout/exit não-zero/ausência e **reportar explicitamente falha degradada** (nunca declarar sucesso falso) caso não seja possível encerrar a árvore inteira; alternativa stdlib-only aceita: Job Object Win32 (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`). | §4 |
 | **`GUI4A-ROOT-003`** | `MEDIUM` | `ACCEPTED_IN_DESIGN` | Matriz explícita de dependência de raiz por operação: `dedup` e `archive (dry_run=True)` permanecem **disponíveis com zero raízes**; operações dependentes de filesystem falham fechado com `409 no_authorized_roots`. | §3.5 |
 
@@ -106,7 +107,16 @@ class RootLease:
    - `JobRecord` recebe o campo `root_lease: RootLease | None = field(default=None, repr=False)` **na construção**, ainda sob `self._lock`, **antes** de ser inserido em `self._jobs[op_id]` e **antes** da criação/inicialização da thread (`thread.start()`).
    - **Falha de registro antes da transferência de ownership** (`JobRegistryShuttingDownError` ou `ValueError` de `operation_id` duplicado, lançados antes de `self._jobs[op_id] = job`): o ownership **não** foi transferido; a rota HTTP permanece responsável por chamar `lease.release()` no `except` (**zero leak**).
    - **Registro bem-sucedido (`self._jobs[op_id] = job`):** o ownership passa **atomicamente** ao `JobRegistry` / `JobRecord` (a rota HTTP **não** chama mais `lease.release()` após retorno de `submit()`).
-   - **Falha em `thread.start()`** (ex.: `RuntimeError` do SO/interpretador): o próprio `JobRegistry.submit()` executa rollback imediato — sob `self._lock, job.promo_lock`, marca `job.state = "failed"`, `job.error = f"{type(exc).__name__}: {exc}"`, `job.finished_at = _utc_now_iso()`, chama `guard.exit_promotion()`, chama `job.root_lease.release()` (idempotente), emite evento terminal `"failed"`, aciona `job.done_event.set()` e notifica `job.condition` (não deixando lease vazado nem job permanentemente ativo) antes de repropagar a exceção.
+   - **Falha em `thread.start()` (`GUI4A-LEASE-003` — sem reentrância em `promo_lock`):** `JobRecord.promo_lock` **permanece** um `threading.Lock` não-reentrante (proibido trocá-lo para `RLock` apenas para acomodar o rollback). Se `thread.start()` lançar exceção (ex.: `RuntimeError`), o próprio `JobRegistry.submit()` executa rollback imediato:
+     1. Sob `with self._lock, job.promo_lock:`:
+        - Marcar `job.state = "failed"`, `job.error = f"{type(exc).__name__}: {exc}"`, `job.finished_at = _utc_now_iso()`.
+        - Limpar `job.promotion_active.clear()` **diretamente** (proibido chamar `guard.exit_promotion()` ou qualquer outro helper que tente readquirir `job.promo_lock` enquanto o lock já está retido).
+     2. **Fora** de `job.promo_lock` (e de `self._lock`):
+        - Chamar `job.root_lease.release()` se não for `None` (idempotente).
+        - Emitir exatamente um evento terminal `"failed"` via `self._append_event(...)`.
+        - Acionar `job.done_event.set()` e `with job.condition: job.condition.notify_all()`.
+     3. Repropagar a exceção original lançada por `thread.start()`.
+     - Resultado garantido: zero deadlock, zero lease vazado, zero job permanentemente ativo e semântica de `PromotionGuard` preservada.
    - **Execução do `_worker()`:** no bloco `finally:`, `if job.root_lease is not None: job.root_lease.release()` garante liberação **exatamente uma vez** em todos os caminhos de saída (conclusão imediata, exceção imediata, cancelamento cooperativo e shutdown).
    - **Precisão sobre cancelamento e arquitetura real do `JobRegistry`:** o `JobRegistry` atual **não** possui agendador de fila separado; ele inicia a thread do worker imediatamente após o registro (o estado inicial `"queued"` cobre apenas a janela transitória até `_worker()` alterar para `"running"`). Se `cancel()` correr com a inicialização do worker, o `cancellation_token` é marcado antes ou durante o `runner(...)`, e o `finally` do `_worker()` continua liberando `job.root_lease` exatamente uma vez. *Caso um agendador de fila seja introduzido no futuro*, o cancelamento em fila deverá obrigatoriamente liberar `job.root_lease` mesmo que o worker nunca seja iniciado.
 4. **Endpoints síncronos (`POST /api/v1/handoff`, `GET /api/v1/handoff/{request_id}`):**
@@ -184,7 +194,11 @@ Adapter `src/image_encoder/adapters/directory_picker.py` (stdlib pura, `shell=Fa
   - **Ownership atômico `JobRegistry.submit(..., root_lease=lease)` (`GUI4A-LEASE-002`):**
     - Teste determinístico onde o worker conclui imediatamente: `lease` é liberado exatamente uma vez (zero leak).
     - Teste determinístico onde o worker lança exceção imediatamente: `lease` é liberado exatamente uma vez.
-    - Teste de falha em `thread.start()`: nenhum lease vazado e nenhum job permanentemente ativo (`state == "failed"`, `done_event.is_set() == True`).
+    - **`T_START_FAILURE_NO_DEADLOCK`:** forçar `Thread.start()` a lançar exceção; afirmar que `submit()` retorna propagando a exceção original dentro de timeout limitado (sem hang por reentrância em `promo_lock`).
+    - **`T_START_FAILURE_TERMINAL`:** afirmar que o `JobRecord` registrado atinge `state == "failed"`, `finished_at` preenchido, `promotion_active` limpo, `done_event.is_set() == True` e exatamente um evento terminal `"failed"`.
+    - **`T_START_FAILURE_LEASE_RELEASE`:** afirmar que `RootLease.release()` é invocado exatamente uma vez e a raiz correspondente pode ser removida em seguida via `DELETE`.
+    - **`T_START_FAILURE_EXCEPTION`:** afirmar que a exceção original de `thread.start()` é repropagada após o rollback.
+    - **`T_NORMAL_PROMOTION_LOCK`:** preservar os testes existentes de sincronização promoção/cancelamento; nenhuma flexibilização da semântica de `PromotionGuard` / `threading.Lock`.
     - Teste de rejeição no `submit()` antes da transferência de ownership (`JobRegistryShuttingDownError` / `ValueError` de ID duplicado): rota libera o `lease`.
     - Teste de `submit()` bem-sucedido: `JobRecord.root_lease` já aponta para o lease **antes** da execução do worker começar.
     - Teste de corrida entre `cancel()` e startup do worker: `lease` é liberado exatamente uma vez.
