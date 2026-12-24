@@ -139,7 +139,7 @@ Never run git reset --hard, git clean, forced checkout, rebase, force-push, or d
 
 ## 7. Emergency synchronization check
 
-The following Bash block is a read-only synchronization check apart from the safe remote fetch. Run it in the intended repository in each agent's environment and compare the outputs:
+The following Bash block is a read-only synchronization check apart from the safe remote fetch. Run it in the intended repository in each agent's environment and compare the outputs. Do not assume origin exists. The following example assumes the configured remote is named origin; if the repository uses another remote, replace origin consistently in the command and verification. Check git remote -v first.
 
 ~~~bash
 git fetch origin

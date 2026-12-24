@@ -1,3 +1,10 @@
+---
+protocol: BILATERAL 2.5.0
+schema: "2.1"
+artifact: illustrative-three-party-git-cycle
+status: non-normative-example
+---
+
 # Illustrative Three-Party Git Cycle
 
 This example shows a human operator coordinating two agents sequentially. It is illustrative, not live repository state or authorization.
