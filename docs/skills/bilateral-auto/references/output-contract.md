@@ -1,27 +1,27 @@
 ---
 protocol: BILATERAL
-version: 2.4.0
+version: 2.5.0
+schema: 2.1
 artifact: output-contract
 status: normative
 ---
 # Output Contract
 
 ## 1. General rules
-- Formal transfers use Markdown with valid YAML frontmatter.
-- Keep output proportionate; prefer concise, actionable handoffs over conversational summaries.
-- Every substantial artifact records actual mode (`AUTO`/`EXPLICIT`) and exactly one role (`GIVER`/`TAKER`/`REEVALUATOR`/`CONSOLIDATOR`).
-- Handoffs must be self-contained without copying the entire history.
-- Omit irrelevant/empty fields; never invent values. Use null, UNKNOWN, or an explicit limitation.
+- Formal handoffs, returns, and adjudications use Markdown with valid YAML frontmatter.
+- Keep output proportionate; concise does not mean omitting required evidence.
+- Every substantial artifact declares actual mode and exactly one role.
+- Handoffs are self-contained; include only context needed to act safely.
+- Omit irrelevant fields. Use null/UNKNOWN/explicit limitations rather than invented values.
 - Distinguish FACT, EVIDENCE, INFERENCE, HYPOTHESIS, ASSUMPTION, PROPOSAL, DECISION, RECOMMENDATION, UNKNOWN.
-- Do not expose private chain-of-thought; provide conclusions and verifiable rationale.
+- Never expose private chain-of-thought; provide conclusions, evidence, and concise rationale.
 
-## 2. Generic handoff frontmatter
-Adapt this schema; profiles may add routing/serial fields but must not alter core meanings.
+## 2. Generic handoff
 ```yaml
 bilateral:
   protocol: BILATERAL
-  version: "2.4.0"
-  schema: "2.0"
+  version: "2.5.0"
+  schema: "2.1"
   artifact: handoff
   mode: AUTO
   role: GIVER
@@ -32,10 +32,11 @@ bilateral:
   direction: null
   in_response_to: null
   status: awaiting-recipient
-  subject: "<short subject>"
-  objective: "<expected result>"
-  entry_state: "<actual state>"
+  subject: "<subject>"
+  objective: "<observable outcome>"
+  entry_state: "<verified state and evidence>"
   scope: {included: [], excluded: []}
+  acceptance_criteria: []
   preexisting_decisions: []
   proposals: []
   unknowns: []
@@ -46,38 +47,78 @@ bilateral:
 ```
 
 ## 3. ChatGPT↔Gemini return envelope
-Every formal return in this profile MUST use a YAML object named `bilateral_return`:
 ```yaml
 bilateral_return:
   serial: "BILAT-YYYYMMDD-NNN"
-  protocol: "BILATERAL 2.4.0"
+  protocol: "BILATERAL 2.5.0"
+  schema: "2.1"
   profile: "chatgpt-gemini"
-  mode: "AUTO"
-  role: "TAKER"
+  mode: AUTO
+  role: TAKER
   direction: "GEMINI -> CHATGPT"
-  sender: "GEMINI"
-  recipient: "CHATGPT"
-  status: "<result status>"
+  sender: GEMINI
+  recipient: CHATGPT
+  status: "<accurate status>"
   in_response_to: "BILAT-YYYYMMDD-NNN"
+  summary: "<result>"
+  inspected: []
+  executed: []
+  findings: []
+  preserved_positions: []
+  changed_positions: []
+  unresolved: []
+  artifacts_changed: []
+  git:
+    repository: null
+    branch: null
+    head: null
+    upstream: null
+    ahead_behind: null
+    working_tree: "not inspected"
+    commit: false
+    push: false
+    merge: false
+  authorization_deviations: []
+  next_recommendation: null
 ```
-The envelope is the YAML key; additional fields and Markdown sections follow. Direction and sender/recipient must agree. `in_response_to` identifies the handoff answered. Return serial is next in the continuous profile sequence.
-Other model pairs define their own envelope. Do not impose this envelope, model names, or odd/even allocation on unrelated deployments.
+Sender/recipient/direction must agree. `in_response_to` identifies the exact handoff answered. Serials are continuous and never restart on sender change.
 
-## 4. Content requirements
-Include as relevant: objective/state/scope/exclusions/constraints/acceptance criteria; exact paths/URLs/refs, versions/hashes/access assumptions; prior decisions versus proposals and approval status; evidence provenance and whether inspected/researched/executed; findings/severity/consequence/disposition; alternatives/trade-offs/uncertainty/dependencies/blockers; authorization/stop conditions; next action and expected return.
-For repository work, include repository, branch, base, HEAD, upstream divergence, dirty/untracked state, changed paths, commit/push/merge status. Never include secrets.
+## 4. Software/Git extension
+```yaml
+repository_state:
+  remote: "<canonical URL without credentials>"
+  base_ref: "<agreed base>"
+  work_ref: "<active branch or detached SHA>"
+  head: "<full SHA>"
+  upstream: "<remote tracking ref or null>"
+  ahead_behind: "<local ahead, remote ahead>"
+  working_tree: clean | dirty | unknown
+  changed_paths: []
+  untracked_paths: []
+  other_workspaces: []
+  last_verified_at: "<timestamp with timezone or null>"
+execution_plan:
+  phases: []
+  checkpoint_policy: "<when to commit>"
+  validation: []
+  integration_plan: null
+```
+Do not infer upstream or timestamp. A full SHA is required in formal transfers.
 
-## 5. Suggested return statuses
-`COMPLETE`, `COMPLETE_WITH_RESERVATIONS`, `PARTIAL`, `BLOCKED`, `NEEDS_OPERATOR_DECISION`, `INSUFFICIENT_EVIDENCE`, `NO_CHANGE_REQUIRED`, `REJECTED`. Do not report COMPLETE if required objectives remain unfulfilled.
+## 5. Return requirements
+Include as relevant: objective and acceptance status; exact inspected sources/refs; commands/actions actually executed; findings with severity/evidence/consequence/confidence/recommendation/disposition; positions retained/revised/rejected/unresolved; changed artifacts and hashes; tests/environment/failures/skips/limitations; repository state; authorization deviations; next recommendation (not authorization).
 
-## 6. Final validation
-1. YAML parses; version/schema consistent.
-2. Mode/role valid and not conflated.
-3. Sender/recipient/direction/serial/correlation agree with profile.
-4. Recipient can understand task without hidden context.
-5. Facts/evidence/inferences/proposals/decisions/unknowns distinguishable.
-6. Paths/refs/hashes/branch/Git state exact where relevant.
-7. Tests/actions reported only if performed.
-8. Authorization/stop conditions explicit.
-9. No proposal represented as approved decision.
-10. Next action and expected return clear.
+## 6. Status vocabulary
+`COMPLETE`, `COMPLETE_WITH_RESERVATIONS`, `PARTIAL`, `BLOCKED`, `NEEDS_OPERATOR_DECISION`, `INSUFFICIENT_EVIDENCE`, `NO_CHANGE_REQUIRED`, `REJECTED`. Do not report COMPLETE if required objectives remain unmet.
+
+## 7. Validation
+1. YAML parses; protocol/schema versions agree.
+2. Mode/role valid and distinct.
+3. Routing, serial, and correlation agree with profile.
+4. Recipient can act without hidden context and verifies live state.
+5. Facts/evidence/inferences/proposals/decisions remain distinct.
+6. Paths, refs, hashes, branch, HEAD, upstream, and dirty state are accurate.
+7. Inspection is not execution; planned tests are not passed tests.
+8. Authorization and stop conditions are explicit.
+9. No proposal is represented as operator-approved.
+10. Acceptance status and next action are clear.
