@@ -3,6 +3,7 @@ bilateral:
   protocol: BILATERAL 2.5.0
   schema: "2.1"
   profile: software-git-linear
+  exchange_profile: chatgpt-gemini
   mode: AUTO
   role: GIVER
   artifact: handoff
