@@ -131,7 +131,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Run image-encoder backend and Vite frontend together.")
     p.add_argument("--python", required=True, help="Path to venv Python executable.")
     p.add_argument("--npm", required=True, help="Path to npm executable.")
-    p.add_argument("--catalog", required=True, help="Path to local catalog SQLite file.")
+    p.add_argument(
+        "--catalog",
+        default=None,
+        help="Optional catalog SQLite override (defaults to canonical fixed dev catalog).",
+    )
     p.add_argument(
         "--root",
         action="append",
@@ -153,13 +157,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stderr.write(f"[dev] Invalid FRONTEND_PORT: {args.frontend_port}\n")
         return 2
 
+    try:
+        from dev_config import ensure_dev_catalog
+    except ImportError:  # pragma: no cover — fallback when loaded via importlib outside scripts/
+        import importlib.util as _ilu
+
+        _cfg_path = Path(__file__).resolve().parent / "dev_config.py"
+        _cfg_spec = _ilu.spec_from_file_location("dev_config", _cfg_path)
+        assert _cfg_spec is not None and _cfg_spec.loader is not None
+        _cfg_mod = _ilu.module_from_spec(_cfg_spec)
+        _cfg_spec.loader.exec_module(_cfg_mod)
+        ensure_dev_catalog = _cfg_mod.ensure_dev_catalog
+
+    catalog_path = ensure_dev_catalog(args.catalog)
     backend_cmd = [
         args.python,
         "-m",
         "image_encoder.cli.main",
         "serve",
         "--catalog",
-        args.catalog,
+        str(catalog_path),
         *[item for r in args.root if r for item in ("--root", r)],
         "--host",
         "127.0.0.1",

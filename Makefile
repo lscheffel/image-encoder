@@ -24,8 +24,8 @@ ROOT          ?=
 help:
 	@echo "Comandos disponíveis no workspace:"
 	@echo "  make bootstrap    - Valida o ambiente e dependências locais"
-	@echo "  make dev          - Inicia backend loopback e frontend Vite juntos (requer CATALOG; ROOT opcional)"
-	@echo "  make dev-backend  - Inicia apenas o backend loopback (127.0.0.1:$(BACKEND_PORT); ROOT opcional)"
+	@echo "  make dev          - Inicia backend loopback e frontend Vite juntos (usa catálogo dev fixo)"
+	@echo "  make dev-backend  - Inicia apenas o backend loopback (127.0.0.1:$(BACKEND_PORT); catálogo dev fixo)"
 	@echo "  make dev-frontend - Inicia apenas o frontend Vite (127.0.0.1:$(FRONTEND_PORT), proxy /api)"
 	@echo "  make test         - Executa suíte automatizada via pytest"
 	@echo "  make lint         - Executa verificação estática via ruff"
@@ -35,7 +35,7 @@ help:
 	@echo "  make clean        - Remove caches, builds e artefatos transitórios"
 	@echo ""
 	@echo "Variáveis de desenvolvimento:"
-	@echo "  CATALOG=<path>        (obrigatório para dev / dev-backend)"
+	@echo "  CATALOG=<path>        (opcional; override do catálogo dev fixo em XDG_DATA_HOME/LOCALAPPDATA)"
 	@echo "  ROOT=<path>           (opcional para dev / dev-backend; raízes também podem ser adicionadas na GUI)"
 	@echo "  BACKEND_PORT=8765     (porta loopback do backend)"
 	@echo "  FRONTEND_PORT=5173    (porta loopback do Vite dev server)"
@@ -46,22 +46,21 @@ bootstrap:
 	@if [ -d ".venv" ]; then echo "  [✓] .venv ativo em $(VENV_BIN)"; else echo "  [!] .venv ausente. Execute 'spx workspace init'."; fi
 
 dev:
-	@test -n "$(CATALOG)" || (echo "[!] CATALOG é obrigatório. Ex.: make dev CATALOG=/caminho/catalog.sqlite [ROOT=/caminho/fotos]" && exit 2)
 	@command -v "$(NPM)" >/dev/null 2>&1 || (echo "[!] npm não encontrado. Instale Node.js ou informe NPM=/caminho/npm" && exit 2)
 	@test -d frontend/node_modules || (echo "[!] frontend/node_modules ausente. Execute: cd frontend && npm install" && exit 2)
 	@"$(PYTHON)" scripts/dev_stack.py \
 		--python "$(PYTHON)" \
 		--npm "$(NPM)" \
-		--catalog "$(CATALOG)" \
+		$(if $(CATALOG),--catalog "$(CATALOG)") \
 		$(if $(ROOT),--root "$(ROOT)") \
 		--backend-port "$(BACKEND_PORT)" \
 		--frontend-port "$(FRONTEND_PORT)" \
 		--frontend-dir frontend
 
 dev-backend:
-	@test -n "$(CATALOG)" || (echo "[!] CATALOG é obrigatório. Ex.: make dev-backend CATALOG=/caminho/catalog.sqlite [ROOT=/caminho/fotos]" && exit 2)
-	@"$(PYTHON)" -m image_encoder.cli.main serve \
-		--catalog "$(CATALOG)" \
+	@CATALOG_RESOLVED="$$("$(PYTHON)" scripts/dev_config.py --ensure $(if $(CATALOG),--override "$(CATALOG)"))" && \
+	"$(PYTHON)" -m image_encoder.cli.main serve \
+		--catalog "$$CATALOG_RESOLVED" \
 		$(if $(ROOT),--root "$(ROOT)") \
 		--host 127.0.0.1 \
 		--port "$(BACKEND_PORT)" \

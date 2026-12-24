@@ -31,6 +31,12 @@ assert _SPEC is not None and _SPEC.loader is not None
 dev_stack = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(dev_stack)
 
+_DEV_CFG_PATH = Path(__file__).resolve().parent.parent / "scripts" / "dev_config.py"
+_CFG_SPEC = importlib.util.spec_from_file_location("dev_config", _DEV_CFG_PATH)
+assert _CFG_SPEC is not None and _CFG_SPEC.loader is not None
+dev_config = importlib.util.module_from_spec(_CFG_SPEC)
+_CFG_SPEC.loader.exec_module(dev_config)
+
 
 @pytest.mark.parametrize(
     "bad_origin",
@@ -207,9 +213,19 @@ def test_make_help_and_missing_config_checks() -> None:
     assert "make dev-backend" in help_proc.stdout
     assert "make dev-frontend" in help_proc.stdout
 
-    missing_cfg = subprocess.run(["make", "dev"], capture_output=True, text=True, check=False)
-    assert missing_cfg.returncode != 0
-    assert "CATALOG" in missing_cfg.stdout or "CATALOG" in missing_cfg.stderr
+    # DEV-CATALOG-001: make dev and make dev-backend work WITHOUT CATALOG or ROOT.
+    dry_default = subprocess.run(["make", "-n", "dev"], capture_output=True, text=True, check=False)
+    assert dry_default.returncode == 0
+    assert "scripts/dev_stack.py" in dry_default.stdout
+    assert "--catalog" not in dry_default.stdout
+    assert "--root" not in dry_default.stdout
+
+    dry_backend_default = subprocess.run(
+        ["make", "-n", "dev-backend"], capture_output=True, text=True, check=False
+    )
+    assert dry_backend_default.returncode == 0
+    assert "scripts/dev_config.py --ensure" in dry_backend_default.stdout
+    assert "--root" not in dry_backend_default.stdout
 
     dry = subprocess.run(
         ["make", "-n", "dev", "CATALOG=/tmp/c.sqlite", "ROOT=/tmp/r"],
@@ -219,28 +235,54 @@ def test_make_help_and_missing_config_checks() -> None:
     )
     assert dry.returncode == 0
     assert "scripts/dev_stack.py" in dry.stdout
+    assert "--catalog" in dry.stdout
     assert "--root" in dry.stdout
 
-    # GUI-4: make dev and make dev-backend work WITHOUT ROOT (zero --root emitted).
-    dry_no_root = subprocess.run(
-        ["make", "-n", "dev", "CATALOG=/tmp/c.sqlite"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert dry_no_root.returncode == 0
-    assert "scripts/dev_stack.py" in dry_no_root.stdout
-    assert "--root" not in dry_no_root.stdout
 
-    dry_backend_no_root = subprocess.run(
-        ["make", "-n", "dev-backend", "CATALOG=/tmp/c.sqlite"],
+def test_dev_catalog_resolution_reuse_migrations_and_cli_contract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    xdg = tmp_path / "xdg_data"
+    monkeypatch.setenv("XDG_DATA_HOME", str(xdg))
+
+    # 1. Both resolve_dev_catalog_path() and CLI helper resolve the EXACT same persistent path.
+    p1 = dev_config.resolve_dev_catalog_path()
+    p2 = dev_config.resolve_dev_catalog_path()
+    assert p1 == p2
+    assert "corpora" not in str(p1)
+    assert "image-encoder-corpus" not in str(p1)
+    assert p1 == (xdg / "image-encoder" / "dev" / "catalog.sqlite").resolve()
+
+    cli_out = subprocess.run(
+        [sys.executable, str(_DEV_CFG_PATH)],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert Path(cli_out.stdout.strip()) == p1
+
+    # 2. ensure_dev_catalog() applies CatalogDatabase migrations idempotently and reuses the file.
+    ensured_1 = dev_config.ensure_dev_catalog()
+    assert ensured_1 == p1
+    assert ensured_1.is_file()
+    mtime_1 = ensured_1.stat().st_ino
+    ensured_2 = dev_config.ensure_dev_catalog()
+    assert ensured_2 == p1
+    assert ensured_2.stat().st_ino == mtime_1
+
+    # 3. Override CATALOG works when explicitly supplied.
+    custom = tmp_path / "custom" / "my.sqlite"
+    assert dev_config.resolve_dev_catalog_path(custom) == custom.resolve()
+
+    # 4. CLI `image-encoder serve` still requires --catalog explicitly.
+    serve_no_cat = subprocess.run(
+        [sys.executable, "-m", "image_encoder.cli.main", "serve"],
         capture_output=True,
         text=True,
         check=False,
     )
-    assert dry_backend_no_root.returncode == 0
-    assert "serve" in dry_backend_no_root.stdout
-    assert "--root" not in dry_backend_no_root.stdout
+    assert serve_no_cat.returncode != 0
+    assert "--catalog" in serve_no_cat.stderr or "--catalog" in serve_no_cat.stdout
 
 
 def test_dev_stack_parser_root_optional_and_repeatable() -> None:

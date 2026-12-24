@@ -297,13 +297,17 @@ uv run --locked --extra dev python scripts/calibrate_sdr.py --out-dir docs/repor
 | Comando | Função |
 | :--- | :--- |
 | `make help` | Lista alvos, variáveis e pré-requisitos |
-| `make dev CATALOG=/caminho/catalog.sqlite ROOT=/caminho/fotos` | Inicia backend (`127.0.0.1:8765`) e frontend Vite (`127.0.0.1:5173`) juntos via `scripts/dev_stack.py` |
-| `make dev-backend CATALOG=... ROOT=...` | Inicia somente o backend loopback com `--dev-origin` opt-in para o proxy Vite |
+| `make dev` | Inicia backend (`127.0.0.1:8765`) e frontend Vite (`127.0.0.1:5173`) juntos usando o catálogo dev fixo |
+| `make dev-backend` | Inicia somente o backend loopback com `--dev-origin` opt-in usando o mesmo catálogo dev fixo |
 | `make dev-frontend` | Inicia somente o Vite dev server com proxy `/api` → backend |
 
 ### Variáveis configuráveis
-- `CATALOG` (obrigatória para `dev` e `dev-backend`) — nunca inferida ou criada silenciosamente.
-- `ROOT` (obrigatória para `dev` e `dev-backend`) — diretório permitido para `PathGuard`.
+- `CATALOG` (opcional para `dev` e `dev-backend`) — override do catálogo SQLite dev fixo resolvido automaticamente por `scripts/dev_config.py`:
+  - **Linux/POSIX:** `$XDG_DATA_HOME/image-encoder/dev/catalog.sqlite` (fallback: `~/.local/share/image-encoder/dev/catalog.sqlite`)
+  - **macOS:** `~/Library/Application Support/image-encoder/dev/catalog.sqlite`
+  - **Windows:** `%LOCALAPPDATA%\image-encoder\dev\catalog.sqlite`
+  - Nunca utiliza o diretório de corpus (`$HOME/corpora/image-encoder-corpus`) e nunca cria um banco novo por execução. A CLI `image-encoder serve --catalog <path>` continua exigindo `--catalog` explicitamente.
+- `ROOT` (opcional para `dev` e `dev-backend`) — diretório inicial permitido para `PathGuard`; raízes também podem ser adicionadas pela GUI em `Acervo`.
 - `BACKEND_PORT` (padrão `8765`) e `FRONTEND_PORT` (padrão `5173`).
 
 ### Topologia de segurança em desenvolvimento vs produção
