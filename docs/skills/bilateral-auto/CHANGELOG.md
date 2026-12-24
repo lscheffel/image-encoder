@@ -1,27 +1,27 @@
 # Changelog
 
-## 2.4.0 — 2026-12-23
+## 2.5.0 — 2026-12-23
 
 ### Added
-- Pair-agnostic exchange profiles with a normative ChatGPT↔Gemini reference profile.
-- Correlated `bilateral_return` envelope, sender/recipient/direction routing, and `in_response_to`.
-- Continuous serial policy and configurable sender allocation; odd/even allocation is limited to the current ChatGPT↔Gemini profile.
-- Explicit distinction between mission handoffs and correlated returns, plus return adjudication requirements.
-- Git-aware workflow for repository tasks: pre-modification state inspection, WIP preservation, fetch/integration distinction, and granular commit/push/merge authorization.
-- Granular authorization categories, evidence provenance, stop conditions, and repository-state reporting.
-- Generic handoff/return schemas and illustrative end-to-end exchange examples.
+- Human-operator / multi-agent control plane: operator authority, agent independence, serial handoff boundaries, and single-writer discipline.
+- Normative `software-git-linear` profile for individual/LLM-assisted development: one objective, one active branch, one shared checkout, sequential agent turns, and no worktree/PR/fork by default.
+- Explicit synchronization model separating worktree, index, local commits, remote-tracking refs, remote refs, and other workspaces.
+- Objective lifecycle, checkpoint/commit policy, risk-based validation, integration gates, recovery rules, and return checklist.
+- Stop-and-reconcile rules for branch/HEAD/upstream/worktree drift and untracked WIP.
 
 ### Changed
-- Updated normative metadata and role templates to schema 2.0 / protocol 2.4.0.
-- Clarified Git requirements are conditional and do not apply to unrelated work.
-- Tightened context portability: recipients must verify access and cannot assume shared memory, files, tools, or execution environments.
-- Clarified that a return is not self-approving and must be adjudicated by the receiving model.
+- Reworked the base skill as a human-governed multi-agent control plane, not merely model-to-model exchange.
+- Made serial execution and one active writer the default for shared workspaces; parallelism requires an isolation/integration rationale.
+- Replaced ambiguous Git branching guidance with a linear default and explicit exceptions.
+- Expanded role templates and examples for real software missions.
+- Clarified that fetch, pull, checkout, merge, rebase, commit, push, tag, release, and deploy are distinct operations.
+- Clarified that matching HEAD proves commit identity only, not a clean worktree or full synchronization.
 
-### Preserved from 2.3.0
-- Mandatory initialization HALT.
-- AUTO/EXPLICIT as role-resolution modes, independent from exactly four operational roles.
-- Flexible entry at any stage, non-linear transitions, optional consolidation, and no compulsory consensus.
-- Explicit authorization boundaries and prohibition on inventing evidence or decisions.
+### Audited and retained
+- Mandatory initialization HALT; AUTO/EXPLICIT remain independent from the four operational roles.
+- Pair-agnostic core with configurable exchange profiles; ChatGPT↔Gemini routing remains profile-specific.
+- Flexible role transitions; no compulsory disagreement, consensus, or consolidation.
+- Epistemic labels, granular authorization, WIP preservation, evidence provenance, and receiver-side adjudication.
 
 ### Compatibility
-Major protocol revision. Existing 2.3.0 artifacts remain interpretable, but new handoffs should use schema 2.0 and protocol 2.4.0. Profiles may define migration rules for legacy serials/envelopes; never silently renumber historical exchanges.
+2.5.0 remains backward-readable with 2.4.0 artifacts. New artifacts should declare 2.5.0. Never renumber historical serials or silently rewrite prior decisions. The software Git profile is a default, not a constraint against explicit operator choice.
