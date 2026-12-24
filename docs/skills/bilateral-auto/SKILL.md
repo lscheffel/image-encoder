@@ -58,7 +58,7 @@ A different topology requires a concrete need and explanation before adoption.
 ## Handoffs and returns
 Use `references/output-contract.md`. Formal transfers must be self-contained and distinguish facts, evidence, inference, hypotheses, assumptions, proposals, decisions, recommendations, and unknowns. Include exact repository/branch/HEAD/path/hash details when relevant. Require recipients to verify, not merely repeat, supplied state.
 
-The ChatGPT↔Gemini profile uses `bilateral_return`, `direction`, `sender`, `recipient`, and `in_response_to`; serials are continuous and follow the profile allocation rule. A handoff defines a mission; a return reports its result. The receiver adjudicates before another mission is issued.
+Profiles may be layered: `profile` identifies the task/workflow profile (for example `software-git-linear`), while `exchange_profile` identifies the pair-specific routing and serial profile (for example `chatgpt-gemini`). The ChatGPT↔Gemini exchange profile uses `bilateral_return`, `direction`, `sender`, `recipient`, and `in_response_to`; serials are continuous and follow its allocation rule. A handoff defines a mission; a return reports its result. The receiver adjudicates before another mission is issued.
 
 ## Authorization and safety
 Authorization is action-specific. Inspection does not authorize editing; editing does not authorize tests with material side effects, commit, push, merge, release, deployment, external communication, spending, or access changes. State permitted and prohibited actions explicitly. Preserve pre-existing WIP. Stop before destructive, irreversible, privacy-sensitive, unusually risky/costly, or scope-expanding operations unless specifically authorized.
