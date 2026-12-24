@@ -37,18 +37,18 @@ flowchart TD
 | **`GUI-4`** | Workspaces **Acervo** e **Sistema** | `GUI-1`, `GUI-3` | Integração real com `/system/doctor`, `/catalog/status`, `/catalog/assets`, `/inspection/profiles` | Exibe `assurance_scope="structural_only"`, `parameters_calibrated=false` e estados `operational` / `uncalibrated` / `non_operational` / `blocked` sem falsos verdes |
 | **`GUI-5`** | Workspace **Operações** (SSE + Cancelamento) | `GUI-1`, `GUI-2`, `GUI-3` | Disparo de `scan`/`ingest`/`dedup`/`encode`/`archive`, stream SSE de `ProgressEvent`, botão de cancelamento cooperativo | SSE autentica via cookie `HttpOnly` (sem token em URL); cancelamento pré/pós-`promotion_intent` exibe estado efetivo correto |
 | **`GUI-6`** | Workspace **Inspeção** | `GUI-1`, `GUI-2`, `GUI-3` | Fila `review_required`, `warnings[]`, visualização básica de derivações (DAG) e status de `handoff` | `review_required` e `warnings[]` destacados explicitamente; nunca repassa tokens ao `image-rotation` |
-| **`GUI-7`** | Integração, Empacotamento e Hardening | `GUI-4`, `GUI-5`, `GUI-6` | Serviço de assets estáticos same-origin por `image-encoder serve`, testes E2E, docs reconciliadas, `spx adr archive ADR-011` | Zero servidores órfãos; `ruff`, `mypy --strict`, `pytest`, `vitest` e `vite build` verdes; 6 pilares reconciliados |
+| **`GUI-7`** | Integração, Empacotamento e Hardening | `GUI-4`, `GUI-5`, `GUI-6` | Serviço de assets estáticos same-origin por `image-encoder serve --static-dir`, allowlist explícita SPA, URL routing/History/`popstate`, testes HTTP/subprocesso E2E reais e reconciliação documental | Zero servidores órfãos; `ruff`, `mypy --strict`, `pytest`, `vitest` e `vite build` verdes; docs reconciliadas (`ADR-011` permanece `ACCEPTED — NOT ARCHIVED`; arquivamento é decisão bilateral separada) |
 
 ---
 
-## 3. Recomendação para a Primeira Missão de Implementação
+## 3. Estado Atual e Próximo Gate
 
-**Recomenda-se iniciar por `GUI-2` (Contratos puros em `application/`)** imediatamente após autorização de Luciano, porque:
-1. Não adiciona nenhuma dependência opcional (`[web]` ainda não é necessário).
-2. Desbloqueia `GUI-1` com contratos reais (zero stubs para SSE, cancelamento e paginação).
-3. É totalmente testável em isolamento com `ruff`, `mypy --strict` e `pytest` sobre o runtime Python stdlib atual.
+`GUI-1`..`GUI-6` estão **aprovadas e encerradas** em `feat/gui-mvp` (sem merge em `main`). **`GUI-7` / `GUI-7.1`** estão **implementadas e aguardando adjudicação independente final** (não autoaprovadas).
 
-Em seguida, executar `GUI-1` (API loopback + segurança) e `GUI-3` (Shell React/Vite), convergindo em `GUI-4 → GUI-5 → GUI-6 → GUI-7`.
+Próximos passos condicionados à adjudicação bilateral:
+1. Aprovação final de `GUI-7` pelo auditor independente.
+2. Decisão separada sobre eventual arquivamento da `ADR-011` (considerando os dois itens abertos da Fase 1 em `docs/adr/ADR-011-TODO.md`).
+3. Autorização explícita de Luciano antes de qualquer merge em `main`.
 
 ---
 

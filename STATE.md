@@ -1,9 +1,9 @@
 # STATE — Memória Persistente do Projeto (`image-encoder`)
 
-> **Última consolidação (`GUI-0.1 / ADR-011 ACCEPTED`):** `2026-12-24`
-> **Branch ativa:** `feat/gui-mvp` (criada de `feat/m1-corpus-acquisition` @ `611864d`)
+> **Última consolidação (`GUI-7.1 / GUI-7.2`):** `2026-12-24`
+> **Branch ativa:** `feat/gui-mvp` (HEAD funcional `e1db0613c90eecfa8e8dac3884c33d1114cac03d`, sem merge em `main`)
 > **Base `main` atual (inclui preservação ICC `9f3179e`):** `9f3179e739e7c3e9273f03c186a8a1e7ebc3fc91`
-> **Escopo de garantia vigente:** `structural_only` (`parameters_calibrated=False`, `min_savings_pct=None`, `hdr_strict.operational=False`; ciclo `M1-A.3` encerrado documentalmente em `870dc8a` sem calibração oficial; `GUI-2` autorizada em `BILAT-20261224-024`)
+> **Escopo de garantia vigente:** `structural_only` (`parameters_calibrated=False`, `min_savings_pct=None`, `hdr_strict.operational=False`; `GUI-1`..`GUI-6` aprovadas e encerradas; `GUI-7`/`GUI-7.1` **implementadas e aguardando adjudicação independente final**; `ADR-011` permanece `ACCEPTED — NOT ARCHIVED`)
 
 ---
 

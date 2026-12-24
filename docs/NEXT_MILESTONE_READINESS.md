@@ -32,8 +32,8 @@
 4. **Escopo explicitamente excluído neste estágio:**
    - Calibração oficial SDR sem adjudicação dedicada;
    - Validação/simulação HDR sem corpus real;
-   - Início de `GUI-4` (integração funcional Acervo/Sistema) antes da adjudicação independente de `GUI-3`;
-   - Alteração de invariantes ou fechamento de `DEC-011`, `TD-001` ou `TD-002`.
+   - Alteração de invariantes ou fechamento de `DEC-011`, `TD-001` ou `TD-002`;
+   - Autoaprovação ou arquivamento de `ADR-011` (aguarda adjudicação independente final de `GUI-7`/`GUI-7.1`/`GUI-7.2`).
 5. **Critérios de saída de `M1`:**
    - `M1-A`: relatório de `scripts/calibrate_sdr.py` em corpus real com `git_dirty=False` + adjudicação formal via ADR sobre parâmetros e `min_savings_pct`;
    - `M1-B`: validação ponta a ponta (incluindo `image-rotation`) com amostras reais HDR ou manutenção formal do bloqueio fail-closed.
