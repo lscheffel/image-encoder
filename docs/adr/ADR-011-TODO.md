@@ -14,15 +14,17 @@ decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-0
 - [x] Aprovar `ADR-011` (`PROPOSED → ACCEPTED`) e decidir `DEC-012` (`FastAPI + Uvicorn` em extra opcional `[web]`, `dependencies = []`).
 - [x] Adjudicar formalmente transição de `TD-006` (`DEFERRED → IN_PROGRESS`, escopo Standalone MVP) em `docs/governance/tech-debt-registry.json`.
 
-## Fase 1 — Contratos Base em `application/` (`APPLICATION-CONTRACTS-GUI.md`)
-- [ ] Evoluir `ProgressEvent` com campos opcionais retrocompatíveis (`operation_id`, `stage`, `state`, `determinate`, `warnings_count`) e conectar `ProgressCallback` aos serviços longos + `cli/main.py` (`stderr`).
-- [ ] Adicionar `CancellationToken` cooperativo em `execute_encode` e serviços de lote, preservando recusa após `promotion_intent`.
-- [ ] Implementar consultas paginadas read-only (`list_assets`, `list_derivations`, `list_review_queue`) com cursor keyset opaco e `snapshot_ts`.
+## Fase 1 — Contratos Base em `application/` (`APPLICATION-CONTRACTS-GUI.md` — `GUI-2` / `GUI-2.1`)
+- [x] Evoluir `ProgressEvent` com campos opcionais retrocompatíveis (`operation_id`, `stage`, `state`, `determinate`, `warnings_count`) e conectar `ProgressCallback` em `execute_encode` (`GUI-2` / `GUI-2.1`).
+- [ ] Conectar `ProgressCallback` nos demais serviços longos (`ingest`, `dedup`, `archive`, `catalog`) e no `cli/main.py` (`stderr`).
+- [x] Adicionar `CancellationToken` cooperativo em `execute_encode`, checando fronteira pré-item, pós-encode e imediatamente antes de `promotion_intent` (recusa/adiamento pós-`promotion_intent` preservados).
+- [ ] Estender `CancellationToken` aos demais serviços de lote (`ingest`, `dedup`, `archive`) quando necessário para `GUI-5`.
+- [x] Implementar consultas paginadas read-only (`list_assets`, `list_derivations`, `list_review_queue`) com cursor keyset opaco e `snapshot_ts` (`per_page_read_snapshot`).
 
-## Fase 2 — Camada `src/image_encoder/api/` e Segurança Loopback
-- [ ] Criar `LoopbackSecurityMiddleware` (bind `127.0.0.1`, `bootstrap_nonce`, cookie `HttpOnly; SameSite=Strict`, `X-Session-Token`, checagem de `Host`/`Origin`).
-- [ ] Criar `PathGuard` validando raízes permitidas, `validate_safe_rel_path`, symlinks e nomes reservados Windows.
-- [ ] Criar `JobRegistry` em memória com fila de `ProgressEvent` (SSE) e `CancellationToken`.
+## Fase 2 — Camada `src/image_encoder/api/` e Segurança Loopback (`GUI-1` — pendente)
+- [ ] Criar `LoopbackSecurityMiddleware` (bind `127.0.0.1`, `bootstrap_nonce` máx. 5 falhas, cookie `HttpOnly; SameSite=Strict`, `X-Session-Token`, checagem de `Host`/`Origin`, TTL 24h/4h).
+- [ ] Criar `PathGuard` validando raízes permitidas (`--root`), `validate_safe_rel_path`, symlinks e nomes reservados Windows.
+- [ ] Criar `JobRegistry` em memória com fila de `ProgressEvent` (SSE autenticado por cookie + `Host`/`Origin`, **encerrando streams abertos quando o TTL absoluto ou ocioso expirar**) e `CancellationToken`.
 
 ## Fase 3 — Rotas MVP e Entrypoint CLI
 - [ ] Expor rotas `system/doctor`, `catalog/{status,assets,derivations}`, `inspection/{review-queue,profiles}`, `operations/{kind,events,cancel}` e `handoff`.

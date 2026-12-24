@@ -6,9 +6,12 @@ import json
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
+import image_encoder.application.encode as encode_mod
+from image_encoder.adapters.ffmpeg_encoder import FfmpegEncoderAdapter
 from image_encoder.application.catalog import list_assets, list_derivations
 from image_encoder.application.contracts import (
     ExitCode,
@@ -21,8 +24,9 @@ from image_encoder.application.contracts import (
     safe_emit_progress,
 )
 from image_encoder.application.encode import execute_encode, plan_encode
-from image_encoder.application.quality_gate import list_review_queue
+from image_encoder.application.quality_gate import build_default_composite_inspector, list_review_queue
 from image_encoder.core.encoder.contracts import EncodeError, MetadataPolicy, validate_transition
+from image_encoder.core.encoder.journal import EncodeJournal
 from image_encoder.persistence.database import CatalogDatabase
 
 
@@ -248,3 +252,201 @@ def test_keyset_pagination_assets_derivations_review_queue(tmp_path: Path) -> No
     rq_filtered = list_review_queue(catalog_path=cat, reason="missing_metadata")
     assert rq_filtered.ok
     assert [i["evaluation_id"] for i in rq_filtered.data["items"]] == ["eval-01"]
+
+
+# --- GUI-2.1 (C2): Deterministic cancellation boundary tests around promotion_intent ---
+
+
+def _prepare_single_item_encode(tmp_path: Path) -> dict[str, Path]:
+    src = tmp_path / "src"
+    dst = tmp_path / "dst"
+    work = tmp_path / "work"
+    jdir = tmp_path / "journal"
+    cat = tmp_path / "catalog.sqlite"
+    plan = tmp_path / "plan.json"
+    src.mkdir()
+    img = src / "sample.png"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y", "-f", "lavfi",
+            "-i", "testsrc2=size=64x64:rate=1", "-frames:v", "1", str(img),
+        ],
+        check=True,
+        shell=False,
+    )
+    pres = plan_encode(
+        source_root=src,
+        dest_root=dst,
+        plan_path=plan,
+        profile_id="sdr_default",
+        uncalibrated_perceptual_opt_in=True,
+        metadata_policy=MetadataPolicy(),
+    )
+    assert pres.ok
+    return {"src": src, "dst": dst, "work": work, "jdir": jdir, "cat": cat, "plan": plan}
+
+
+def _read_journal_events(jdir: Path) -> list[dict[str, Any]]:
+    events: list[dict[str, Any]] = []
+    for jf in sorted((jdir / "encode").rglob("*.jsonl")):
+        for line in jf.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                events.append(json.loads(line))
+    return events
+
+
+def test_cancellation_during_encode_before_promotion_intent(tmp_path: Path) -> None:
+    if shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None:
+        pytest.skip("ffmpeg/ffprobe missing")
+    paths = _prepare_single_item_encode(tmp_path)
+    tok = SimpleCancellationToken()
+    events: list[ProgressEvent] = []
+    real_enc = FfmpegEncoderAdapter()
+
+    class _CancelAfterEncode(FfmpegEncoderAdapter):
+        def encode(self, *args: Any, **kwargs: Any) -> Any:
+            res = real_enc.encode(*args, **kwargs)
+            tok.cancel("cancelled_during_encode")
+            return res
+
+    res = execute_encode(
+        plan_path=paths["plan"],
+        source_root=paths["src"],
+        work_root=paths["work"],
+        dest_root=paths["dst"],
+        catalog_path=paths["cat"],
+        journal_dir=paths["jdir"],
+        encoder_adapter=_CancelAfterEncode(),
+        inspector=build_default_composite_inspector(),
+        progress_callback=events.append,
+        cancellation_token=tok,
+        operation_id="op-c2-encode",
+    )
+    assert res.ok is False
+    assert res.exit_code == ExitCode.INTERRUPTED
+    assert res.summary["cancellation_applied"] is True
+    assert res.summary["reason"] == "cancelled_during_encode"
+
+    jevs = _read_journal_events(paths["jdir"])
+    etypes = [e["event_type"] for e in jevs]
+    assert "promotion_intent" not in etypes
+    assert "cancelled" in etypes
+    assert any(e["event_type"] == "cancelled" and e["payload"]["stage"] == "post_encode" for e in jevs)
+
+    # No partial or promoted output files.
+    assert list(paths["dst"].rglob("*.avif")) == []
+    assert list(paths["dst"].rglob("*.partial")) == []
+    assert list(paths["work"].rglob("*.partial")) == []
+
+    terminals = [e for e in events if e.state in ("completed", "failed", "cancelled")]
+    assert len(terminals) == 1
+    assert terminals[0].state == "cancelled"
+
+
+def test_cancellation_after_evaluation_before_promotion_intent(tmp_path: Path) -> None:
+    if (
+        shutil.which("ffmpeg") is None
+        or shutil.which("ffprobe") is None
+        or shutil.which("exiftool") is None
+    ):
+        pytest.skip("ffmpeg/ffprobe/exiftool missing")
+    paths = _prepare_single_item_encode(tmp_path)
+    tok = SimpleCancellationToken()
+    events: list[ProgressEvent] = []
+    real_inspector = build_default_composite_inspector()
+
+    class _CancelAfterInspect:
+        def __getattr__(self, name: str) -> Any:
+            return getattr(real_inspector, name)
+
+        def inspect(self, path: Path) -> Any:
+            res = real_inspector.inspect(path)
+            tok.cancel("cancelled_after_evaluation")
+            return res
+
+    res = execute_encode(
+        plan_path=paths["plan"],
+        source_root=paths["src"],
+        work_root=paths["work"],
+        dest_root=paths["dst"],
+        catalog_path=paths["cat"],
+        journal_dir=paths["jdir"],
+        inspector=_CancelAfterInspect(),
+        progress_callback=events.append,
+        cancellation_token=tok,
+        operation_id="op-c2-eval",
+    )
+    assert res.ok is False
+    assert res.exit_code == ExitCode.INTERRUPTED
+    assert res.summary["cancellation_applied"] is True
+    assert res.summary["reason"] == "cancelled_after_evaluation"
+
+    jevs = _read_journal_events(paths["jdir"])
+    etypes = [e["event_type"] for e in jevs]
+    assert "promotion_intent" not in etypes
+    assert any(
+        e["event_type"] == "cancelled" and e["payload"]["stage"] == "pre_promotion_intent" for e in jevs
+    )
+
+    assert list(paths["dst"].rglob("*.avif")) == []
+    assert list(paths["dst"].rglob("*.partial")) == []
+    assert list(paths["work"].rglob("*.partial")) == []
+
+    terminals = [e for e in events if e.state in ("completed", "failed", "cancelled")]
+    assert len(terminals) == 1
+    assert terminals[0].state == "cancelled"
+
+
+def test_cancellation_after_promotion_intent_does_not_interrupt_promotion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    if (
+        shutil.which("ffmpeg") is None
+        or shutil.which("ffprobe") is None
+        or shutil.which("exiftool") is None
+    ):
+        pytest.skip("ffmpeg/ffprobe/exiftool missing")
+    paths = _prepare_single_item_encode(tmp_path)
+    tok = SimpleCancellationToken()
+    events: list[ProgressEvent] = []
+    real_append = EncodeJournal.append
+
+    def _cancel_after_durable_intent(self: EncodeJournal, *args: Any, **kwargs: Any) -> Any:
+        result = real_append(self, *args, **kwargs)
+        if kwargs.get("event_type") == "promotion_intent":
+            tok.cancel("cancelled_after_promotion_intent")
+        return result
+
+    monkeypatch.setattr(encode_mod.EncodeJournal, "append", _cancel_after_durable_intent)
+
+    res = execute_encode(
+        plan_path=paths["plan"],
+        source_root=paths["src"],
+        work_root=paths["work"],
+        dest_root=paths["dst"],
+        catalog_path=paths["cat"],
+        journal_dir=paths["jdir"],
+        inspector=build_default_composite_inspector(),
+        progress_callback=events.append,
+        cancellation_token=tok,
+        operation_id="op-c2-post-intent",
+    )
+    # Atomic promotion MUST complete and NEVER return ExitCode.INTERRUPTED.
+    assert res.ok is True
+    assert res.exit_code == ExitCode.OK
+    assert res.summary["optimized"] + res.summary["copied_original"] == 1
+
+    jevs = _read_journal_events(paths["jdir"])
+    etypes = [e["event_type"] for e in jevs]
+    assert "promotion_intent" in etypes
+    assert "completed" in etypes
+    assert "cancelled" not in etypes
+
+    # Final destination exists and no partial leftovers remain.
+    dest_files = [p for p in paths["dst"].rglob("*") if p.is_file() and not p.name.endswith(".lock")]
+    assert len(dest_files) >= 1
+    assert list(paths["dst"].rglob("*.partial")) == []
+
+    terminals = [e for e in events if e.state in ("completed", "failed", "cancelled")]
+    assert len(terminals) == 1
+    assert terminals[0].state == "completed"

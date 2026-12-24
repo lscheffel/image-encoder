@@ -9,7 +9,7 @@ decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-0
 
 # ADR-011 Implementation Plan (Preparatório — Não Executado)
 
-> **Uso da skill `implementation` v2.3.0:** documento exclusivamente preparatório para futura execução. **Nenhum código foi escrito ou modificado.**
+> **Uso da skill `implementation` v2.3.0:** plano vivo de execução da `ADR-011` (`ACCEPTED`). Contratos puros de `GUI-2` / `GUI-2.1` já foram implementados em `src/image_encoder/application/` (`contracts.py`, `catalog.py`, `quality_gate.py`, `encode.py`); a camada HTTP/API (`GUI-1`) e o frontend (`GUI-3`..`GUI-7`) permanecem pendentes.
 
 ## 1. Execution Contract (Pré-requisitos para Início Futuro)
 

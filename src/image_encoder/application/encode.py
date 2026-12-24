@@ -969,6 +969,21 @@ def execute_encode(
                     counts["failed"] += 1
                     continue
 
+                # Safe cooperative cancellation boundary after encode, before metadata/evaluation.
+                if cancellation_token is not None and cancellation_token.is_cancelled():
+                    staged_partial.unlink(missing_ok=True)
+                    cancelled_requested = True
+                    cancel_reason = cancellation_token.reason()
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="cancelled",
+                        state="cancelled",
+                        created_at=_utc_now(),
+                        payload={"stage": "post_encode", "reason": cancel_reason},
+                    )
+                    break
+
                 journal.append(
                     event_id=generate_uuidv7(),
                     item_key=item.item_key,
@@ -1162,6 +1177,21 @@ def execute_encode(
                         }
                     )
                     continue
+
+                # Final safe cooperative cancellation boundary immediately before durable promotion_intent.
+                if cancellation_token is not None and cancellation_token.is_cancelled():
+                    staged_partial.unlink(missing_ok=True)
+                    cancelled_requested = True
+                    cancel_reason = cancellation_token.reason()
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="cancelled",
+                        state="cancelled",
+                        created_at=_utc_now(),
+                        payload={"stage": "pre_promotion_intent", "reason": cancel_reason},
+                    )
+                    break
 
                 if decision.outcome == "copied_original":
                     staged_partial.unlink(missing_ok=True)
