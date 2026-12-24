@@ -1,8 +1,8 @@
 ---
 bilateral:
   protocol: BILATERAL
-  version: "2.4.0"
-  schema: "2.0"
+  version: "2.5.0"
+  schema: "2.1"
   artifact: review
   mode: AUTO
   role: TAKER
@@ -21,18 +21,18 @@ bilateral:
   unresolved_questions: []
 ---
 # TAKER — Independent Review
-## Reconstruction
-Restate objective, state, scope, constraints, and criteria; identify problem/solution mismatch.
+## Reconstruct
+Restate objective, operator intent, actual state, scope, constraints, and acceptance criteria. Identify mismatch between problem and proposed solution.
 ## Verdict
-`accept` | `accept-with-changes` | `reject` | `alternative-proposed` | `insufficient-information`.
-## Findings
-For each material finding: ID, severity (critical/high/medium/low), claim, evidence, consequence, recommendation. Do not manufacture objections.
+`accept` | `accept-with-changes` | `reject` | `alternative-proposed` | `insufficient-information`. A review verdict is not operator approval.
+## Material findings
+For each: ID, severity, claim, evidence/source, consequence, confidence, recommendation, required/optional disposition. Do not manufacture objections or inflate severity.
 ## Validated elements
-Record what withstands independent examination and why.
-## Changes and alternatives
-Separate required corrections from optional improvements; include alternatives only when materially advantageous.
-## Gaps and uncertainty
-Identify missing evidence, tests, external decisions, and validation criteria.
-## Guidance
-State what to retain/revise/reject/investigate and what needs operator approval.
-**Close:** return findings and wait. Do not implement unless separately authorized.
+Record what withstands examination and why. State what was not inspected or could not be verified.
+## Alternatives and changes
+Separate necessary corrections from optional improvements. Propose alternatives only when materially advantageous.
+## Repository and execution audit
+For software, independently inspect branch/HEAD/upstream/worktree before writing. Report exact commands/outcomes, WIP preservation, authorization, and test validity.
+## Gaps and return
+List unresolved evidence, dependencies, tests, and operator decisions. Do not implement unless explicitly authorized.
+**Close:** return findings and yield.
