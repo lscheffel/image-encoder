@@ -1,0 +1,98 @@
+/**
+ * Typed frontend API contracts aligned with the standalone loopback API (ADR-011 / GUI-1 / GUI-2).
+ */
+
+export type AssuranceScope = "structural_only";
+
+export type ProgressState = "started" | "running" | "completed" | "failed" | "cancelled";
+
+export type OperationKind = "scan" | "ingest" | "dedup" | "encode" | "archive";
+
+export type ProgressGranularity = "per_item" | "terminal_only";
+
+export type JobState = "queued" | "running" | "completed" | "failed" | "cancelled";
+
+export interface CommandError {
+  code: string;
+  message: string;
+}
+
+export interface CommandResult<TData = Record<string, unknown>, TSummary = Record<string, unknown>> {
+  schema_version: string;
+  command: string;
+  ok: boolean;
+  exit_code: number;
+  dry_run: boolean;
+  summary: TSummary;
+  data: TData;
+  warnings: string[];
+  errors: CommandError[];
+}
+
+export interface ProgressEvent {
+  command: string;
+  message: string;
+  operation_id: string | null;
+  stage: string;
+  state: ProgressState;
+  current: number | null;
+  total: number | null;
+  determinate: boolean;
+  warnings_count: number;
+}
+
+export interface PageEnvelope<TItem = Record<string, unknown>> {
+  items: TItem[];
+  next_cursor: string | null;
+  total_estimate: number | null;
+  snapshot_ts: string;
+  consistency: "per_page_read_snapshot";
+  query_fingerprint_sha256: string;
+  assurance_scope: AssuranceScope;
+}
+
+export interface OperationCapabilities {
+  cancellable: boolean;
+  progress_granularity: ProgressGranularity;
+}
+
+export interface OperationStatus extends OperationCapabilities {
+  operation_id: string;
+  kind: OperationKind;
+  state: JobState;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  cancellation_requested: boolean;
+  promotion_active: boolean;
+  result: CommandResult | null;
+  error: string | null;
+}
+
+export interface BootstrapInfoResponse {
+  nonce: string;
+}
+
+export interface BootstrapExchangeResponse {
+  session_token: string;
+  expires_in_seconds: number;
+  assurance_scope: AssuranceScope;
+}
+
+export type WorkspaceId = "acervo" | "operacoes" | "inspecao" | "sistema";
+
+export type ThemeId = "darkroom" | "midnight" | "light";
+
+export interface GovernanceSnapshot {
+  assurance_scope: AssuranceScope;
+  parameters_calibrated: false;
+  min_savings_pct: null;
+  hdr_strict_operational: false;
+}
+
+export const CURRENT_GOVERNANCE_SNAPSHOT: GovernanceSnapshot = {
+  assurance_scope: "structural_only",
+  parameters_calibrated: false,
+  min_savings_pct: null,
+  hdr_strict_operational: false,
+};

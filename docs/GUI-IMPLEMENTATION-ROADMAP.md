@@ -1,7 +1,7 @@
 # GUI — Roadmap Faseado de Implementação (`GUI-1` a `GUI-7`)
 
 - **Base:** [`GUI-ARCHITECTURE-ADJUDICATION.md`](./GUI-ARCHITECTURE-ADJUDICATION.md) · [`GUI-MVP-SCOPE.md`](./GUI-MVP-SCOPE.md) · [`ADR-011`](./adr/ADR-011.md) · [`APPLICATION-CONTRACTS-GUI.md`](./APPLICATION-CONTRACTS-GUI.md)
-- **Status:** Planejamento aprovado para adjudicação — **nenhuma implementação iniciada**.
+- **Status:** Em execução — `GUI-2`, `GUI-1`/`GUI-1.1` aprovadas; **`GUI-3` implementada (aguarda adjudicação independente)**; `GUI-4`..`GUI-7` pendentes.
 
 ---
 
