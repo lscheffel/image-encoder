@@ -1,18 +1,18 @@
 ---
 adr_ref: ADR-011
 title: "TODO — API HTTP Loopback Mínima para GUI Web Standalone"
-status: PROPOSED
+status: ACCEPTED
 depends_on: [ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-009]
 decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-008, DEC-009, DEC-010, DEC-011, DEC-012]
 ---
 
 # ADR-011 TODO — API HTTP Loopback Mínima
 
-> **Atenção:** ADR em estado `PROPOSED`. **Nenhuma tarefa iniciada ou autorizada.** `TD-006` permanece `DEFERRED` até adjudicação.
+> **Status:** `ACCEPTED` (`BILAT-20261224-024`). `TD-006` = `IN_PROGRESS` (escopo exclusivo: Standalone MVP).
 
 ## Fase 0 — Adjudicação Prévia (Gatekeeper)
-- [ ] Aprovar `ADR-011` (`PROPOSED → ACCEPTED`) e decidir `DEC-012` (`stdlib http.server` vs extra opcional `fastapi`/`uvicorn`).
-- [ ] Adjudicar formalmente transição de `TD-006` (`DEFERRED → OPEN/IN_PROGRESS`) em `docs/governance/tech-debt-registry.json`.
+- [x] Aprovar `ADR-011` (`PROPOSED → ACCEPTED`) e decidir `DEC-012` (`FastAPI + Uvicorn` em extra opcional `[web]`, `dependencies = []`).
+- [x] Adjudicar formalmente transição de `TD-006` (`DEFERRED → IN_PROGRESS`, escopo Standalone MVP) em `docs/governance/tech-debt-registry.json`.
 
 ## Fase 1 — Contratos Base em `application/` (`APPLICATION-CONTRACTS-GUI.md`)
 - [ ] Evoluir `ProgressEvent` com campos opcionais retrocompatíveis (`operation_id`, `stage`, `state`, `determinate`, `warnings_count`) e conectar `ProgressCallback` aos serviços longos + `cli/main.py` (`stderr`).

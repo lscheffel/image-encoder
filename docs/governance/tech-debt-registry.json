@@ -2,7 +2,14 @@
   "schema_version": "1.0",
   "project": "image-encoder",
   "updated_at": "2026-12-21T12:52:00+00:00",
-  "lifecycle_states": ["OPEN", "IN_PROGRESS", "RESOLVED", "DEFERRED", "ACCEPTED_RISK", "WONT_FIX"],
+  "lifecycle_states": [
+    "OPEN",
+    "IN_PROGRESS",
+    "RESOLVED",
+    "DEFERRED",
+    "ACCEPTED_RISK",
+    "WONT_FIX"
+  ],
   "ownership_policy": {
     "model": "project_level_role",
     "default_owner": "project-maintainers",
@@ -18,18 +25,24 @@
       "priority": "P1",
       "status": "OPEN",
       "title": "Falta de corpus real representativo para calibração oficial de perfis SDR",
-      "description": "O sweep de calibração atual (scripts/calibrate_sdr.py) utiliza apenas corpus sintético exploratório (exploratory-sdr-8280d67014aea511). Os perfis oficiais sdr_default e screenshot_ui permanecem com parameters_calibrated=False, min_savings_pct=None e assurance_scope='structural_only'.",
+      "description": "O corpus oficial v1.1 possui 18 CAMERA_ORIGINAL e o ciclo M1-A.3c preservou v1.2-candidate com 21 amostras utilizáveis em piloto (2 excluídas para regressão: CORPUS-V12-0002/0003; GAP_420_SRGB residual). Os perfis oficiais sdr_default e screenshot_ui permanecem com parameters_calibrated=False, min_savings_pct=None e assurance_scope='structural_only'.",
       "origin": "Fase 2 / ADR-001 / Fase 5B",
-      "affected_components": ["core/encoder/contracts.py", "core/quality_gate/profiles.py", "scripts/calibrate_sdr.py"],
+      "affected_components": [
+        "core/encoder/contracts.py",
+        "core/quality_gate/profiles.py",
+        "scripts/calibrate_sdr.py"
+      ],
       "architectural_impact": "Impede ativação automática de promoção lossy calibrada.",
       "operational_impact": "Conversões lossy exigem opt-in explícito (--allow-uncalibrated-perceptual) e mantêm escopo structural_only.",
-      "dependencies": ["ADR-001"],
-      "evidence": "docs/adr/frozen/ADR-001.md; docs/reports/calibration/sdr-calibration-report.json",
+      "dependencies": [
+        "ADR-001"
+      ],
+      "evidence": "docs/adr/frozen/ADR-001.md; docs/reports/calibration/sdr-calibration-report.json; docs/M1-A-3C-CORPUS-DISPOSITION.md",
       "resolution_criteria": "Executar sweep em corpus real representativo (fotos, UI, texturas, baixa luz) e registrar decisão formal de ativação de limiares via ADR.",
       "target_milestone": "M1 — Corpus Real & Calibração",
       "deferral_justification": null,
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-21T08:45:00+00:00"
+      "updated_at": "2026-12-24T04:51:00+00:00"
     },
     {
       "id": "TD-002",
@@ -42,10 +55,16 @@
       "title": "Validação empírica pendente para HEIC 10-bit HDR / Display P3 (hdr_strict)",
       "description": "O perfil hdr_strict permanece não operacional e bloqueado (fail-closed) por ausência de amostra real HEIC 10-bit HDR/Display P3 para validação ponta a ponta no encoder, ExifTool, FFprobe e Quality Gate.",
       "origin": "ADR-008/DEC-014; ADR-009/DEC-011; ADR-001",
-      "affected_components": ["core/quality_gate/profiles.py", "adapters/ffmpeg_encoder.py", "adapters/ffmpeg_perceptual.py"],
+      "affected_components": [
+        "core/quality_gate/profiles.py",
+        "adapters/ffmpeg_encoder.py",
+        "adapters/ffmpeg_perceptual.py"
+      ],
       "architectural_impact": "ADR-008 encerrada como MVP (Decisão A); validação HDR real segue pendente, TD-002 permanece OPEN, M1 ainda não foi iniciado e hdr_strict segue fail-closed e não operacional.",
       "operational_impact": "Fotos HDR/BT.2020 são rejeitadas com segurança pelo validador de domínio de cor até calibração dedicada.",
-      "dependencies": ["ADR-001"],
+      "dependencies": [
+        "ADR-001"
+      ],
       "evidence": "docs/adr/ADR-008-TODO.md:45; docs/adr/ADR-009.md:78",
       "resolution_criteria": "Validar encode/decode/metadados/domínio de cor em amostras reais HEIC 10-bit HDR e atualizar ADR-008/DEC-014 e ADR-009/DEC-011.",
       "target_milestone": "M1 — Corpus Real & Calibração",
@@ -64,7 +83,10 @@
       "title": "Limitações intrínsecas de SSIM/PSNR/XPSNR e validação perceptual fail-closed",
       "description": "Métricas FFmpeg SSIM/PSNR/XPSNR são proxies objetivos complementares e não garantem equivalência perceptual universal. O provedor opera em modo fail-closed quando ExifTool/ICC ou tags de cor são incompatíveis ou ausentes.",
       "origin": "Fase 5B Rev. 1–4",
-      "affected_components": ["adapters/ffmpeg_perceptual.py", "application/quality_gate.py"],
+      "affected_components": [
+        "adapters/ffmpeg_perceptual.py",
+        "application/quality_gate.py"
+      ],
       "architectural_impact": "Garante zero métrica enganosa, mantendo assurance_scope='structural_only'.",
       "operational_impact": "Requer FFmpeg, FFprobe e ExifTool presentes no host para obter métricas perceptuais.",
       "dependencies": [],
@@ -86,10 +108,15 @@
       "title": "Saída AVIF de FfmpegEncoderAdapter não grava tags explícitas -colorspace/-color_range",
       "description": "Observado empiricamente na Fase 5B Rev. 3 e corrigido em ADR-010 Rev. 5: FfmpegEncoderAdapter agora sonda a origem via ffprobe e emite tags SDR explícitas apenas quando conhecidas (ou bt709/tv para fontes RGB/GBR SDR), nunca inventando matriz para YCbCr sem tag nem emitindo tags SDR em HDR/BT.2020.",
       "origin": "Fase 5B Rev. 3",
-      "affected_components": ["adapters/ffmpeg_encoder.py", "adapters/ffmpeg_perceptual.py"],
+      "affected_components": [
+        "adapters/ffmpeg_encoder.py",
+        "adapters/ffmpeg_perceptual.py"
+      ],
       "architectural_impact": "Elimina rejeição missing_color_space_one_side em saídas SDR tagueadas sem alterar Hard Gates nem assurance_scope.",
       "operational_impact": "encode run --perceptual-metrics valida saídas SDR tagueadas ponta a ponta.",
-      "dependencies": ["ADR-010"],
+      "dependencies": [
+        "ADR-010"
+      ],
       "evidence": "commit c420ef05328bf9dd5e9c0f938ed21db7687a4dd4; src/image_encoder/adapters/ffmpeg_encoder.py; tests/test_td004_color_tags.py (4/4 em WSL2 Python 3.12.13 e Windows NTFS Python 3.12.10; inclui RGB->AVIF e YCbCr SDR->AVIF reais via ffmpeg/ffprobe/FfmpegPerceptualMetricProvider); docs/adr/archive/ADR-010.md (Rev. 5)",
       "resolution_criteria": "Aprovar revisão controlada de ADR-010/FfmpegEncoderAdapter para emitir -colorspace/-color_range explícitos em saídas SDR e revalidar no Windows NTFS e WSL2.",
       "target_milestone": "ADR Lifecycle Remediation (resolvido antes de M1)",
@@ -109,7 +136,10 @@
       "title": "Comportamento de placeholders online-only do Google Drive Desktop (G:\\)",
       "description": "A ingestão defensiva valida estabilidade de size/mtime e SHA-256, mas ainda não foi testada empiricamente contra arquivos online-only/placeholders do Google Drive Desktop sob sincronização ativa.",
       "origin": "Garimpo R1–R2 / PLANO-ACAO-BILATERAL-GARIMPO.md",
-      "affected_components": ["core/ingest.py", "core/transfer.py"],
+      "affected_components": [
+        "core/ingest.py",
+        "core/transfer.py"
+      ],
       "architectural_impact": "Nenhum; mitigado pelo estágio obrigatório de staging local.",
       "operational_impact": "Risco de downloads implícitos ou erros transitórios ao apontar --in diretamente para G:\\ com arquivos não offline.",
       "dependencies": [],
@@ -127,20 +157,28 @@
       "category": "deferred_capability",
       "severity": "low",
       "priority": "P3",
-      "status": "DEFERRED",
-      "title": "API local e Web UI (Fase 4D)",
-      "description": "A API HTTP local e interface Web enxuta para revisão visual A/B, fila de duplicatas e Purge Queue permanecem postergadas. A fronteira inicial é CLI JSON (Modelo B).",
-      "origin": "ADR-006 / ADR-009 / Fase 4D",
-      "affected_components": ["application/", "cli/"],
-      "architectural_impact": "Nenhum bloqueio; a camada application/ já está desacoplada da CLI.",
-      "operational_impact": "Operações atuais são executadas via CLI image-encoder ou via UI do host image-rotation.",
-      "dependencies": ["ADR-009"],
-      "evidence": "docs/PLANO-ACAO-BILATERAL-GARIMPO.md (Fase 4D postergada)",
-      "resolution_criteria": "Abrir nova ADR quando houver necessidade comprovada de revisão visual em lote fora do image-rotation.",
-      "target_milestone": null,
-      "deferral_justification": "Modelo B (CLI JSON out-of-process) atende integralmente ao ciclo bilateral atual sem complexidade de servidor local.",
+      "status": "IN_PROGRESS",
+      "title": "API loopback e Web UI (Standalone MVP)",
+      "description": "Implementação da API HTTP loopback mínima (ADR-011 / DEC-012: FastAPI + Uvicorn em extra opcional [web]) e GUI Web Standalone MVP. Explicitamente excluídos: comparação visual A/B, Purge Queue destrutiva, exposição em LAN e alterações no Host Adapter CLI JSON do image-rotation.",
+      "origin": "ADR-006 / ADR-009 / ADR-011 / Fase 4D",
+      "affected_components": [
+        "application/",
+        "api/",
+        "cli/",
+        "frontend/"
+      ],
+      "architectural_impact": "Nenhum bloqueio; core/ permanece zero-dep e desacoplado de HTTP/UI.",
+      "operational_impact": "Transição autorizada por Luciano em BILAT-20261224-024 (início por GUI-2).",
+      "dependencies": [
+        "ADR-009",
+        "ADR-011"
+      ],
+      "evidence": "docs/adr/ADR-011.md; docs/GUI-ARCHITECTURE-ADJUDICATION.md; docs/GUI-IMPLEMENTATION-ROADMAP.md; docs/GUI-MVP-SCOPE.md",
+      "resolution_criteria": "Concluir GUI-1..GUI-7 no escopo Standalone MVP, manter dependencies=[] no core e arquivar ADR-011 via spx adr archive.",
+      "target_milestone": "GUI-MVP (Standalone)",
+      "deferral_justification": null,
       "created_at": "2026-12-20T20:35:00+00:00",
-      "updated_at": "2026-12-21T08:45:00+00:00"
+      "updated_at": "2026-12-24T04:51:00+00:00"
     },
     {
       "id": "TD-007",
@@ -153,7 +191,11 @@
       "title": "Durabilidade de diretório no Windows NTFS vs POSIX fsync(dir)",
       "description": "POSIX suporta fsync(dir_fd) após rename atômico; no Windows NTFS, o flush de metadados de diretório não possui equivalente idêntico garantido via Python stdlib. A promoção atômica usa os.replace() no mesmo volume e reconciliação via journal.",
       "origin": "ADR-010 Rev. 4 / Fase 3D / Fase 5A",
-      "affected_components": ["core/transfer.py", "core/archiver.py", "core/encoder/journal.py"],
+      "affected_components": [
+        "core/transfer.py",
+        "core/archiver.py",
+        "core/encoder/journal.py"
+      ],
       "architectural_impact": "Diferença documentada entre atomicidade e durabilidade pós-queda de energia.",
       "operational_impact": "Recuperação pós-falha depende do journal append-only e reconciliação no resume.",
       "dependencies": [],
@@ -204,7 +246,10 @@
       "title": "Relatório exploratório de calibração (Rev. 3) gerado com git_dirty=True",
       "description": "docs/reports/calibration/sdr-calibration-report.json foi gerado com git_dirty=True durante a execução da Fase 5B Rev. 3 (embora script_sha256 e corpus_id estejam gravados). Para proveniência estrita em eventual calibração oficial, uma reprodução em árvore limpa é necessária.",
       "origin": "Fase 5B Rev. 3 / M0 Rev. 2 (separado de CI)",
-      "affected_components": ["docs/reports/calibration/sdr-calibration-report.json", "docs/reports/calibration/sdr-calibration-report.md"],
+      "affected_components": [
+        "docs/reports/calibration/sdr-calibration-report.json",
+        "docs/reports/calibration/sdr-calibration-report.md"
+      ],
       "architectural_impact": "Nenhum no runtime.",
       "operational_impact": "Relatório atual permanece válido apenas como evidência exploratória sintética.",
       "dependencies": [],
@@ -226,7 +271,10 @@
       "title": "Automação de upload/verificação direta no TeraBox",
       "description": "O image-encoder gera, verifica e reconcilia shards ZIP (STORE, ZIP64) e archive-manifest.jsonl localmente; o upload/download na nuvem TeraBox permanece manual.",
       "origin": "ADR-005 / T-02",
-      "affected_components": ["core/archiver.py", "application/archive.py"],
+      "affected_components": [
+        "core/archiver.py",
+        "application/archive.py"
+      ],
       "architectural_impact": "Preserva zero dependências de rede e zero armazenamento de credenciais no app.",
       "operational_impact": "Usuário envia os shards verificados para o TeraBox manualmente.",
       "dependencies": [],
@@ -248,7 +296,9 @@
       "title": "Ausência de workflow de CI automatizado (.github/workflows/)",
       "description": "O repositório não possui pipeline remoto automatizado para executar ruff check, mypy --strict e pytest em pull requests ou pushes.",
       "origin": "M0 / M0 Rev. 2 (separado de TD-009)",
-      "affected_components": [".github/workflows/"],
+      "affected_components": [
+        ".github/workflows/"
+      ],
       "architectural_impact": "Nenhum no runtime.",
       "operational_impact": "Verificações de regressão dependem atualmente de execução manual em WSL2 e Windows NTFS.",
       "dependencies": [],

@@ -1,9 +1,9 @@
 # STATE — Memória Persistente do Projeto (`image-encoder`)
 
-> **Última consolidação (`M1 + Corpus + GUI Web Roadmap`):** `2026-12-21`
-> **Branch ativa:** `docs/m1-corpus-gui-roadmap`
-> **Base `main` atual (inclui Fase 5B, `M0`, `Installation & Provisioning`, `ADR-009` Rev. 6 e cadência de validação):** `ad8a605`
-> **Escopo de garantia vigente:** `structural_only` (`parameters_calibrated=False`, `min_savings_pct=None`, `hdr_strict.operational=False`; `M1` **não iniciada / bloqueada por ausência de corpora reais**)
+> **Última consolidação (`GUI-0.1 / ADR-011 ACCEPTED`):** `2026-12-24`
+> **Branch ativa:** `feat/gui-mvp` (criada de `feat/m1-corpus-acquisition` @ `611864d`)
+> **Base `main` atual (inclui preservação ICC `9f3179e`):** `9f3179e739e7c3e9273f03c186a8a1e7ebc3fc91`
+> **Escopo de garantia vigente:** `structural_only` (`parameters_calibrated=False`, `min_savings_pct=None`, `hdr_strict.operational=False`; ciclo `M1-A.3` encerrado documentalmente em `870dc8a` sem calibração oficial; `GUI-2` autorizada em `BILAT-20261224-024`)
 
 ---
 
@@ -40,6 +40,7 @@
 | `ADR-008` | Quality Gate Operacional Independente (MVP) | `ACCEPTED` | `CONSOLIDADA` (`34/34` MVP) | **`archive/` + `ADR-008-ER.md`** | `ADR-002`, `003`, `004`, `007` | **`ARCHIVED_OK`** (`hdr_strict` fail-closed; `TD-001`/`TD-002` `OPEN` em `M1`) |
 | `ADR-009` | Handoff e Integração `image-rotation` | `ACCEPTED` | `CONSOLIDADA` (`25/25`, 4C `COMPLETE`) | **`archive/` + `ADR-009-ER.md`** | `ADR-002`, `003`, `006`, `008` | **`ARCHIVED_OK`** (`DEC-011` permanece `PENDING`/`OPEN` em `M1-B`) |
 | `ADR-010` | Conversão Declarativa e *No-Worse-Off* (Rev. 5) | `ACCEPTED` | `CONSOLIDADA` | **`archive/` + `ADR-010-ER.md` (fundacional)** | `ADR-002`, `003`, `004`, `007`, `008` | **`ARCHIVED_OK`** (`TD-004` `RESOLVED`; perfis não calibrados) |
+| `ADR-011` | API HTTP Loopback Mínima para GUI Web Standalone | **`ACCEPTED`** | `EM ANDAMENTO` (`GUI-2`) | `ADR-011.md` / `BP` / `TODO` / `PI` | `ADR-002, 003, 006, 007, 008, 009` | **`ACCEPTED` (`DEC-012`: `FastAPI + Uvicorn` em `[web]`)** |
 
 > **Esclarecimento crítico sobre `DEC-014`:** existem dois `DEC-014` distintos em ledgers locais diferentes:
 > - **`ADR-008/DEC-014`:** limiares perceptuais, tolerâncias `ΔE` e adaptadores de inspeção — **parcialmente resolvido** (adaptadores em 4B.5/4B.6 e infra perceptual em 5B), **limiares e validação real `hdr_strict` permanecem abertos**.
@@ -49,7 +50,7 @@
 
 ## 3. Resumo do Registro de Débito Técnico
 
-Fonte canônica: [`docs/governance/tech-debt-registry.json`](./docs/governance/tech-debt-registry.json) (`11` itens: `5 OPEN`, `1 RESOLVED`, `2 DEFERRED`, `3 ACCEPTED_RISK`). Política de ownership: `project-maintainers` (atribuição explícita exigida ao promover para `IN_PROGRESS`, sem nomes pessoais inventados).
+Fonte canônica: [`docs/governance/tech-debt-registry.json`](./docs/governance/tech-debt-registry.json) (`11` itens: `5 OPEN`, `1 IN_PROGRESS`, `1 RESOLVED`, `1 DEFERRED`, `3 ACCEPTED_RISK`). Política de ownership: `project-maintainers` (atribuição explícita exigida ao promover para `IN_PROGRESS`, sem nomes pessoais inventados).
 
 | ID | Prioridade | Status | Categoria | Resumo | Marco alvo |
 | :--- | :---: | :---: | :--- | :--- | :--- |
@@ -62,11 +63,11 @@ Fonte canônica: [`docs/governance/tech-debt-registry.json`](./docs/governance/t
 | `TD-003` | `P2` | `ACCEPTED_RISK` | `known_limitation` | Limitações de SSIM/PSNR/XPSNR e exigência de ExifTool (fail-closed) | — |
 | `TD-007` | `P2` | `ACCEPTED_RISK` | `known_limitation` | Durabilidade de diretório Windows NTFS vs POSIX `fsync(dir)` | — |
 | `TD-008` | `P3` | `ACCEPTED_RISK` | `known_limitation` | Links quebrados em ERs gerados (`002`/`003`/`005`/`007`) e arquivo histórico | — |
-| `TD-006` | `P3` | `DEFERRED` | `deferred_capability` | API local / Web UI (Fase 4D) | — |
+| `TD-006` | `P3` | **`IN_PROGRESS`** | `deferred_capability` | API loopback + Web UI (**escopo exclusivo: Standalone MVP**, sem A/B visual e sem *Purge Queue*) | `GUI-MVP` |
 | `TD-010` | `P3` | `DEFERRED` | `future_enhancement` | Automação de upload/verificação direta no TeraBox | — |
 
 ---
 
 ## 4. Próximo Passo Recomendado
 
-Ver [`docs/NEXT_MILESTONE_READINESS.md`](./docs/NEXT_MILESTONE_READINESS.md) e [`docs/M1-CORPUS-GUI-ROADMAP.md`](./docs/M1-CORPUS-GUI-ROADMAP.md) — `M1-A` (SDR) e `M1-B` (HDR) seguem bloqueadas por ausência de corpora reais (`TD-001`, `TD-002`, `DEC-011` `OPEN`; `TD-004` já `RESOLVED`). A topologia **GUI Web** foi selecionada pelo usuário e exige adjudicação da especificação e reavaliação da Fase 4D (`TD-006` segue `DEFERRED`).
+Ver [`docs/GUI-IMPLEMENTATION-ROADMAP.md`](./docs/GUI-IMPLEMENTATION-ROADMAP.md), [`docs/GUI-ARCHITECTURE-ADJUDICATION.md`](./docs/GUI-ARCHITECTURE-ADJUDICATION.md) e [`docs/M1-A-3C-CORPUS-DISPOSITION.md`](./docs/M1-A-3C-CORPUS-DISPOSITION.md). **`ADR-011`** e **`DEC-012`** estão `ACCEPTED`, **`TD-006`** está `IN_PROGRESS` (Standalone MVP) e **`GUI-2`** (contratos puros em `application/`) está autorizada na branch `feat/gui-mvp`. `TD-001`, `TD-002` e `ADR-009/DEC-011` permanecem `OPEN`.

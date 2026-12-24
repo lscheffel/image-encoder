@@ -1,8 +1,8 @@
 ---
 adr_ref: ADR-011
 title: "PI — Plano Preparatório de Implementação (Skill implementation)"
-status: PROPOSED
-implementation_authorized: false
+status: ACCEPTED
+implementation_authorized: true
 depends_on: [ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-009]
 decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-008, DEC-009, DEC-010, DEC-011, DEC-012]
 ---
@@ -15,11 +15,11 @@ decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-0
 
 | Campo | Estado atual | Exigido para iniciar |
 | :--- | :--- | :--- |
-| **ADR / BP / TODO / PI** | `ADR-011` (`PROPOSED`) | `status: ACCEPTED` + `DEC-012` resolvida |
+| **ADR / BP / TODO / PI** | `ADR-011` (`ACCEPTED`) + `DEC-012` (`ACCEPTED`: `FastAPI + Uvicorn` em `[web]`) | Satisfeito (`BILAT-20261224-024`) |
 | **`depends_on` (ERs consolidados)** | `ADR-002, 003, 006, 007, 008, 009` — todos `ARCHIVED_OK` com `*-ER.md` | Satisfeito |
-| **Tech Debt** | `TD-006` = `DEFERRED` | Adjudicado explicitamente por Luciano |
-| **Branch** | `docs/m1-corpus-gui-roadmap` (documental) | Nova branch de implementação criada de `main` |
-| **Working tree** | Documentos em revisão | Limpa antes de iniciar implementação |
+| **Tech Debt** | `TD-006` = `IN_PROGRESS` (Standalone MVP only) | Satisfeito |
+| **Branch** | `feat/gui-mvp` (criada de `feat/m1-corpus-acquisition` @ `611864d`) | Satisfeito |
+| **Working tree** | Limpa antes de iniciar `GUI-2` | Satisfeito |
 
 ## 2. DAG e Sequência de Implementação
 
