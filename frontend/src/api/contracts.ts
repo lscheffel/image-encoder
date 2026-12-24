@@ -229,3 +229,71 @@ export const TERMINAL_JOB_STATES: ReadonlySet<JobState> = new Set<JobState>([
   "failed",
   "cancelled",
 ]);
+
+export interface ReviewQueueItem {
+  evaluation_id: string;
+  asset_id: string;
+  derivation_id?: string | null;
+  profile_id: string;
+  profile_version?: string;
+  integrity_verdict?: string;
+  efficiency_verdict?: string;
+  original_validity?: string;
+  reason_codes?: string[];
+  warnings?: string[];
+  evaluated_at?: string;
+  assurance_scope?: string;
+  parameters_calibrated?: boolean;
+}
+
+export interface ReviewQueueQuery {
+  profile_id?: string;
+  reason?: string;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface DerivationItem {
+  derivation_id: string;
+  asset_id: string;
+  parent_blob_sha256?: string;
+  child_blob_sha256?: string;
+  kind?: string;
+  tool?: string;
+  tool_version?: string | null;
+  fallback_reason?: string | null;
+  created_at?: string;
+}
+
+export interface DerivationsQuery {
+  asset_id?: string;
+  kind?: string;
+  tool?: string;
+  limit?: number;
+  cursor?: string;
+}
+
+export interface CreateHandoffPayload {
+  handoff_root: string;
+  request_id?: string;
+  image_encoder_asset_id: string;
+  source_path: string;
+  source_blob_sha256: string;
+  requested_ops: string[];
+  dry_run: boolean;
+}
+
+export interface HandoffStatusData {
+  request_id?: string;
+  state?: string;
+  manifest_path?: string;
+  request_fingerprint?: string;
+  image_encoder_asset_id?: string;
+  source_blob_sha256?: string;
+  source_rel_path?: string;
+  requested_ops?: string[];
+  gate_integrity_verdict?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  [key: string]: unknown;
+}

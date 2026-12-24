@@ -1,45 +1,10 @@
 import type { LoopbackApiClient } from "../../api/client";
 import type { WorkspaceId } from "../../api/contracts";
-import { Panel, StatusBadge } from "../ui/primitives";
+import { StatusBadge } from "../ui/primitives";
 import { AcervoWorkspace } from "./AcervoWorkspace";
+import { InspectionWorkspace } from "./InspectionWorkspace";
 import { OperationsWorkspace } from "./OperationsWorkspace";
 import { SystemWorkspace } from "./SystemWorkspace";
-
-interface WorkspaceMeta {
-  heading: string;
-  tagline: string;
-  milestone: string;
-  cards: Array<{
-    title: string;
-    subtitle: string;
-    badge: { tone: "operational" | "uncalibrated" | "non_operational" | "info"; label: string };
-    details: string;
-  }>;
-}
-
-const WORKSPACE_CONTENT: Record<Exclude<WorkspaceId, "acervo" | "operacoes" | "sistema">, WorkspaceMeta> = {
-  inspecao: {
-    heading: "Inspeção",
-    tagline: "Fila de revisão (review_required), avisos explícitos e handoff.",
-    milestone: "Fluxos interativos programados para GUI-6",
-    cards: [
-      {
-        title: "Fila review_required",
-        subtitle: "GET /api/v1/inspection/review-queue",
-        badge: { tone: "uncalibrated", label: "structural_only" },
-        details:
-          "Itens com warnings[] ou review_required nunca são apresentados como sucesso genérico. Sem comparação visual A/B ou Purge Queue neste MVP.",
-      },
-      {
-        title: "Handoff Contextual",
-        subtitle: "POST /api/v1/handoff",
-        badge: { tone: "info", label: "GUI-6" },
-        details:
-          "Integração desacoplada sem compartilhamento de SQLite ou credenciais de sessão com o image-rotation.",
-      },
-    ],
-  },
-};
 
 export function WorkspaceView({
   workspace,
@@ -54,36 +19,10 @@ export function WorkspaceView({
   if (workspace === "operacoes") {
     return <OperationsWorkspace apiClient={apiClient} />;
   }
-  if (workspace === "sistema") {
-    return <SystemWorkspace apiClient={apiClient} />;
+  if (workspace === "inspecao") {
+    return <InspectionWorkspace apiClient={apiClient} />;
   }
-  const meta = WORKSPACE_CONTENT[workspace];
-  return (
-    <div className="mx-auto flex max-w-5xl flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
-            {meta.heading}
-          </h1>
-          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">{meta.tagline}</p>
-        </div>
-        <StatusBadge tone="info" label={meta.milestone} />
-      </div>
-
-      <div className="grid gap-3 md:grid-cols-2">
-        {meta.cards.map((card) => (
-          <Panel
-            key={card.title}
-            title={card.title}
-            subtitle={card.subtitle}
-            actions={<StatusBadge tone={card.badge.tone} label={card.badge.label} />}
-          >
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{card.details}</p>
-          </Panel>
-        ))}
-      </div>
-    </div>
-  );
+  return <SystemWorkspace apiClient={apiClient} />;
 }
 
 export function ContextSummaryPanel({ workspace }: { workspace: WorkspaceId }) {
@@ -99,7 +38,7 @@ export function ContextSummaryPanel({ workspace }: { workspace: WorkspaceId }) {
         </div>
         <div className="mt-1.5 flex items-center justify-between">
           <span className="text-[var(--text-muted)]">Sessão</span>
-          <span className="font-mono text-[var(--text-secondary)]">memória JS (GUI-4+)</span>
+          <span className="font-mono text-[var(--text-secondary)]">memória JS (loopback)</span>
         </div>
       </div>
 

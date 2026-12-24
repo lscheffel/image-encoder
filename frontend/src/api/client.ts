@@ -12,7 +12,11 @@ import type {
   BootstrapInfoResponse,
   CatalogStatusData,
   CommandResult,
+  CreateHandoffPayload,
+  DerivationItem,
+  DerivationsQuery,
   DoctorData,
+  HandoffStatusData,
   InspectionProfile,
   OperationCancelResponse,
   OperationKind,
@@ -20,9 +24,12 @@ import type {
   OperationStatus,
   OperationStreamEvent,
   OperationSubmitResponse,
+  PageEnvelope,
   PickRootResponse,
   ProgressEvent,
   RemoveRootResponse,
+  ReviewQueueItem,
+  ReviewQueueQuery,
   RootsListResponse,
 } from "./contracts";
 
@@ -221,6 +228,52 @@ export class LoopbackApiClient {
         method: "POST",
         body: reason ? { reason } : {},
       }
+    );
+  }
+
+  getReviewQueue(
+    query?: ReviewQueueQuery
+  ): Promise<CommandResult<PageEnvelope<ReviewQueueItem>>> {
+    const params = new URLSearchParams();
+    if (query?.profile_id) params.set("profile_id", query.profile_id);
+    if (query?.reason) params.set("reason", query.reason);
+    if (query?.limit !== undefined) params.set("limit", String(query.limit));
+    if (query?.cursor) params.set("cursor", query.cursor);
+    const qs = params.toString();
+    return this.requestJson<CommandResult<PageEnvelope<ReviewQueueItem>>>(
+      `/api/v1/inspection/review-queue${qs ? `?${qs}` : ""}`
+    );
+  }
+
+  getDerivations(
+    query?: DerivationsQuery
+  ): Promise<CommandResult<PageEnvelope<DerivationItem>>> {
+    const params = new URLSearchParams();
+    if (query?.asset_id) params.set("asset_id", query.asset_id);
+    if (query?.kind) params.set("kind", query.kind);
+    if (query?.tool) params.set("tool", query.tool);
+    if (query?.limit !== undefined) params.set("limit", String(query.limit));
+    if (query?.cursor) params.set("cursor", query.cursor);
+    const qs = params.toString();
+    return this.requestJson<CommandResult<PageEnvelope<DerivationItem>>>(
+      `/api/v1/catalog/derivations${qs ? `?${qs}` : ""}`
+    );
+  }
+
+  createHandoff(payload: CreateHandoffPayload): Promise<CommandResult<HandoffStatusData>> {
+    return this.requestJson<CommandResult<HandoffStatusData>>("/api/v1/handoff", {
+      method: "POST",
+      body: payload,
+    });
+  }
+
+  getHandoffStatus(
+    requestId: string,
+    handoffRoot: string
+  ): Promise<CommandResult<HandoffStatusData>> {
+    const params = new URLSearchParams({ handoff_root: handoffRoot });
+    return this.requestJson<CommandResult<HandoffStatusData>>(
+      `/api/v1/handoff/${encodeURIComponent(requestId)}?${params.toString()}`
     );
   }
 
