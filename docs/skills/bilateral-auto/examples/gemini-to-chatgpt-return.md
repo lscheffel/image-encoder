@@ -1,11 +1,12 @@
-# Example — Gemini to ChatGPT Return (2.5.0)
+# Example — Gemini to ChatGPT Return (2.5.1)
 
 ```yaml
 bilateral_return:
   serial: "BILAT-20261223-102"
-  protocol: "BILATERAL 2.5.0"
+  protocol: "BILATERAL 2.5.1"
   mode: "AUTO -> CONSOLIDATOR"
   direction: "GEMINI -> CHATGPT"
+  sender: "GEMINI"
   recipient: "CHATGPT"
   role: "TAKER"
   in_response_to: "BILAT-20261223-101"

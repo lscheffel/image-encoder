@@ -1,11 +1,12 @@
-# Example — ChatGPT to Gemini Handoff (2.5.0)
+# Example — ChatGPT to Gemini Handoff (2.5.1)
 
 ```yaml
 bilateral_handoff:
   serial: "BILAT-20261223-101"
-  protocol: "BILATERAL 2.5.0"
+  protocol: "BILATERAL 2.5.1"
   mode: "AUTO -> TAKER"
   direction: "CHATGPT -> GEMINI"
+  sender: "CHATGPT"
   recipient: "GEMINI"
   role: "GIVER"
   status: "READY_FOR_TAKE"

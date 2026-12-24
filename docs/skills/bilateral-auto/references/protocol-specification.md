@@ -1,4 +1,4 @@
-# BILATERAL AUTO — Protocol Specification 2.5.0
+# BILATERAL AUTO — Protocol Specification 2.5.1
 
 ## 1. Message envelope
 

@@ -1,11 +1,12 @@
-# REEVALUATOR — Independent Audit Template 2.5.0
+# REEVALUATOR — Independent Audit Template 2.5.1
 
 ```yaml
 bilateral_audit:
   serial: "BILAT-YYYYMMDD-NNN"
-  protocol: "BILATERAL 2.5.0"
+  protocol: "BILATERAL 2.5.1"
   mode: "AUTO -> CONSOLIDATOR"
   direction: "REEVALUATOR -> CONSOLIDATOR"
+  sender: "REEVALUATOR"
   recipient: "..."
   role: "REEVALUATOR"
   in_response_to: "BILAT-..."

@@ -1,11 +1,12 @@
-# TAKER — Return Template 2.5.0
+# TAKER — Return Template 2.5.1
 
 ```yaml
 bilateral_return:
   serial: "BILAT-YYYYMMDD-NNN"
-  protocol: "BILATERAL 2.5.0"
+  protocol: "BILATERAL 2.5.1"
   mode: "AUTO -> GIVER"
   direction: "TAKER -> GIVER"
+  sender: "TAKER"
   recipient: "..."
   role: "TAKER"
   in_response_to: "BILAT-..."
@@ -32,7 +33,7 @@ bilateral_return:
   next_action:
     owner: "..."
     description: "..."
-    authorization_required: true
+    authorization_required: true | false
 ```
 
 State what was actually done. Include failed attempts and side effects. If no files changed, say so explicitly. Do not claim completion beyond the evidence.

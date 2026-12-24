@@ -1,11 +1,12 @@
-# CONSOLIDATOR — Adjudication Template 2.5.0
+# CONSOLIDATOR — Adjudication Template 2.5.1
 
 ```yaml
 bilateral_adjudication:
   serial: "BILAT-YYYYMMDD-NNN"
-  protocol: "BILATERAL 2.5.0"
+  protocol: "BILATERAL 2.5.1"
   mode: "AUTO -> GIVER"
   direction: "CONSOLIDATOR -> GIVER"
+  sender: "CONSOLIDATOR"
   recipient: "..."
   role: "CONSOLIDATOR"
   in_response_to: "BILAT-..."

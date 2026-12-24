@@ -1,11 +1,13 @@
-# BILATERAL AUTO — Output Contract 2.5.0
+# BILATERAL AUTO — Output Contract 2.5.1
 
 ## Required envelope
+
+`bilateral_message` is the conceptual envelope. The role-specific roots used by the templates (`bilateral_handoff`, `bilateral_return`, `bilateral_audit`, and `bilateral_adjudication`) specialize this schema for their respective message types. They may add, omit, or rename role-specific payload fields, but must preserve the mandatory identity fields, including `sender` and `recipient`, and all applicable contract rules.
 
 ```yaml
 bilateral_message:
   serial: "BILAT-YYYYMMDD-NNN"
-  protocol: "BILATERAL 2.5.0"
+  protocol: "BILATERAL 2.5.1"
   mode: "AUTO | EXPLICIT"
   direction: "AGENT-A -> AGENT-B"
   sender: "..."

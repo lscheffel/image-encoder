@@ -1,4 +1,4 @@
-# BILATERAL AUTO — Skill 2.5.0
+# BILATERAL AUTO — Skill 2.5.1
 
 ## Purpose
 
@@ -42,7 +42,7 @@ At any point identify exactly one writer. An auditor is read-only against the au
 
 ## Serial and message contract
 
-Use `BILAT-YYYYMMDD-NNN`. Keep the sequence continuous within the collaboration stream; do not reset it when changing roles or topics. Preserve the exact serial in `in_response_to`. Each message declares protocol version, mode, direction, sender, recipient, status, repository/branch context, and evidence.
+Use `BILAT-YYYYMMDD-NNN`. Keep the sequence continuous within the collaboration stream; do not reset it when changing roles or topics. Preserve the exact serial in `in_response_to`. Each message declares protocol version, mode, direction, sender, recipient, status, repository/branch context, and evidence. `sender` is mandatory in every role-specific envelope.
 
 Use the templates in `templates/`. Handoffs must be executable by the recipient without reconstructing hidden context. Returns must report what was actually done, what was not done, and evidence. Never claim success based on intention.
 

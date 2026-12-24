@@ -1,5 +1,12 @@
 # Changelog — BILATERAL AUTO
 
+## 2.5.1 — 2026-12-23
+
+### Fixed
+- Added the mandatory `sender` field to all role templates and both examples.
+- Clarified that `bilateral_message` in the output contract is a conceptual envelope specialized by role-specific templates; role-specific fields may differ while mandatory identity fields remain required.
+- Made `authorization_required` in the TAKER return template explicitly variable (`true | false`).
+
 ## 2.5.0 — 2026-12-23
 
 ### Added

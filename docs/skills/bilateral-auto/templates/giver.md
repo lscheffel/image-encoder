@@ -1,11 +1,12 @@
-# GIVER — Handoff Template 2.5.0
+# GIVER — Handoff Template 2.5.1
 
 ```yaml
 bilateral_handoff:
   serial: "BILAT-YYYYMMDD-NNN"
-  protocol: "BILATERAL 2.5.0"
+  protocol: "BILATERAL 2.5.1"
   mode: "AUTO | EXPLICIT"
   direction: "GIVER -> TAKER"
+  sender: "GIVER"
   recipient: "..."
   role: "GIVER"
   status: "READY_FOR_TAKE"
