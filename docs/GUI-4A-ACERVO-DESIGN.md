@@ -1,23 +1,24 @@
-# GUI-4A — Workspace `Acervo`: Design Técnico e Plano de Implementação (Revisão 3)
+# GUI-4A — Workspace `Acervo`: Design Técnico e Plano de Implementação (Revisão 4)
 
-- **Missão:** `GUI-4A REVISION 3 — DEV ROOT OPTIONALITY, ATOMIC ROOT LEASES AND WINDOWS PROCESS-TREE CLEANUP`
-- **Referência bilateral:** `BILAT-20261224-044` (após fechamento de `GUI-3.1` em `196ef36a80447ae99010174ac81113f830285ab6`)
-- **Branch / Base:** `feat/gui-mvp` @ `0d1a7af540d36a6e5460649dc3e55d167b59ee73`
+- **Missão:** `GUI-4A FINAL DESIGN CORRECTION — ATOMIC ROOTLEASE OWNERSHIP BEFORE WORKER START`
+- **Referência bilateral:** `BILAT-20261224-046` (após fechamento de `GUI-3.1` em `196ef36a80447ae99010174ac81113f830285ab6` e revisão 3 em `26b95a732bd78f66d6880f9d759490f62b804658`)
+- **Branch / Base:** `feat/gui-mvp` @ `26b95a732bd78f66d6880f9d759490f62b804658`
 - **Escopo:** **somente revisão de design** — zero implementação de código `GUI-4`.
 - **Status:** `GUI_4A_DESIGN_REVISED_READY`
 
 ---
 
-## 1. Resolução Explícita dos Findings (`BILAT-20261224-042` + `BILAT-20261224-044`)
+## 1. Resolução Explícita dos Findings (`BILAT-20261224-042` / `044` / `046`)
 
 | ID | Severidade | Status | Decisão consolidada | Seção |
 | :--- | :---: | :---: | :--- | :---: |
 | **`GUI4A-PATH-001`** | `BLOCKER` | `ACCEPTED` | `validate_root_candidate()` independente de `_roots`; `validate_path()` mantém confinamento estrito. | §3.1 |
 | **`GUI4A-PATH-002`** | `BLOCKER` | `ACCEPTED` | Abstração única `normalize_platform_path()` (Windows nativo, WSL2 via `wslpath -u`, POSIX). UNC rejeitado em todas as plataformas. | §3.2 |
-| **`GUI4A-DEV-001`** | `BLOCKER` | **`RESOLVED`** | `scripts/dev_stack.py` incluído no escopo de `GUI-4`; `--root` opcional/repetível no orquestrador, em `make dev` e em `make dev-backend`; `CATALOG` obrigatório. | §3.3 / §7 |
-| **`GUI4A-LEASE-001`** | `BLOCKER` | **`RESOLVED`** | Validação de contenção e aquisição de lease ocorrem em **uma única operação atômica** (`validate_and_acquire_leases`) retornando handle `RootLease` idempotente; ownership transferido para `JobRegistry` e liberado exatamente uma vez em todos os caminhos (inclusive fila/cancelamento/exceção/shutdown). | §3.4 |
-| **`GUI4A-PICKER-002`** | `HIGH` | **`RESOLVED`** | `proc.kill()` **não** é descrito como limpeza de árvore. No Windows: resolver `taskkill.exe` via `%SystemRoot%\System32\taskkill.exe` (`/PID <pid> /T /F`), tratar timeout/exit não-zero/ausência e **reportar explicitamente falha degradada** (nunca declarar sucesso falso) caso não seja possível encerrar a árvore inteira; alternativa stdlib-only aceita: Job Object Win32 (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`). | §4 |
-| **`GUI4A-ROOT-003`** | `MEDIUM` | **`RESOLVED`** | Matriz explícita de dependência de raiz por operação: `dedup` e `archive (dry_run=True)` permanecem **disponíveis com zero raízes**; operações dependentes de filesystem falham fechado com `409 no_authorized_roots`. | §3.5 |
+| **`GUI4A-DEV-001`** | `BLOCKER` | `ACCEPTED_IN_DESIGN` | `scripts/dev_stack.py` incluído no escopo de `GUI-4`; `--root` opcional/repetível no orquestrador, em `make dev` e em `make dev-backend`; `CATALOG` obrigatório. | §3.3 / §7 |
+| **`GUI4A-LEASE-001`** | `BLOCKER` | **`RESOLVED`** | Validação de contenção e aquisição de lease ocorrem em **uma única operação atômica** (`validate_and_acquire_leases`) retornando handle `RootLease` idempotente. | §3.4 |
+| **`GUI4A-LEASE-002`** | `BLOCKER` | **`RESOLVED`** | `RootLease` é **parâmetro de entrada** de `JobRegistry.submit(..., root_lease=lease)` e é atribuído ao `JobRecord` **antes de `thread.start()`** — proibido atribuir pós-retorno. Rollback explícito em falha de registro e em falha de `thread.start()`. | §3.4 |
+| **`GUI4A-PICKER-002`** | `HIGH` | `ACCEPTED_IN_DESIGN` | `proc.kill()` **não** é descrito como limpeza de árvore. No Windows: resolver `taskkill.exe` via `%SystemRoot%\System32\taskkill.exe` (`/PID <pid> /T /F`), tratar timeout/exit não-zero/ausência e **reportar explicitamente falha degradada** (nunca declarar sucesso falso) caso não seja possível encerrar a árvore inteira; alternativa stdlib-only aceita: Job Object Win32 (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`). | §4 |
+| **`GUI4A-ROOT-003`** | `MEDIUM` | `ACCEPTED_IN_DESIGN` | Matriz explícita de dependência de raiz por operação: `dedup` e `archive (dry_run=True)` permanecem **disponíveis com zero raízes**; operações dependentes de filesystem falham fechado com `409 no_authorized_roots`. | §3.5 |
 
 ---
 
@@ -67,9 +68,11 @@ Centralizada em `normalize_platform_path(raw: str) -> Path` em `src/image_encode
   - `help`, exemplos e checagens de pré-requisito são atualizados consistentemente; `ROOTS` não substitui `ROOT`, preservando compatibilidade com `ROOT=<path>`.
   - Comandos CLI existentes (`catalog scan`, `catalog reconcile`) permanecem com `--root` obrigatório.
 
-### 3.4 `GUI4A-LEASE-001` — Validação + Aquisição Atômica de Leases (`RootLease`)
+### 3.4 `GUI4A-LEASE-001` & `GUI4A-LEASE-002` — Validação + Aquisição Atômica de Leases e Ownership antes de `thread.start()`
 
-**Proibido** fazer `validate_path()` seguido de `acquire_root_leases()` em duas chamadas separadas.
+**Proibido:**
+- Fazer `validate_path()` seguido de `acquire_root_leases()` em duas chamadas separadas.
+- Transferir ou atribuir `job.root_lease` **depois** que `jobs.submit(...)` retorna (o worker pode concluir e executar `finally` antes da atribuição, vazando o refcount).
 
 ```python
 @dataclass(frozen=True)
@@ -88,22 +91,33 @@ class RootLease:
      - Mapear **cada** caminho resolvido para sua(s) raiz(es) registrada(s) atual(is) (`matched_ids: set[str]`). Se qualquer caminho deixou de pertencer a uma raiz registrada (ex.: removida/substituída entre a pré-validação e o lock), **abortar fechado sem incrementar nenhum refcount** (`409 root_changed_retry`).
      - Incrementar `self._active_leases[rid] += 1` para cada `rid` em `matched_ids`.
      - Construir e retornar `RootLease(root_ids=tuple(sorted(matched_ids)), resolved_paths=..., release=...)`, cuja função `release()` captura um `_released = False` local e garante **no máximo um decremento** por handle (evitando double-release e underflow).
-3. **Transferência explícita de ownership e liberação única:**
-   - **Operações assíncronas (`JobRegistry`):**
-     1. A rota HTTP adquire o `RootLease` **antes** de chamar `jobs.submit(...)`.
-     2. Se `jobs.submit(...)` falhar (ex.: `JobRegistryShuttingDownError`, `ValueError` de ID duplicado), a própria rota chama `lease.release()` no `except` (**zero leak**).
-     3. Após `jobs.submit(...)` retornar sucesso, o **ownership do `RootLease` passa para `JobRecord`** (armazenado em `job.root_lease`).
-     4. Se o job for **cancelado enquanto ainda está na fila** (antes do worker iniciar ou executar I/O), `JobRecord` / worker chama `job.root_lease.release()`.
-     5. No `finally` do `_worker()` (cobrindo sucesso, exceção, cancelamento cooperativo e shutdown), `lease.release()` é chamado exatamente uma vez.
-   - **Endpoints síncronos (`POST /api/v1/handoff`, `GET /api/v1/handoff/{request_id}`):**
-     - Usam `try: ... finally: lease.release()` diretamente na requisição (ou context manager `with path_guard.acquire_paths(...) as paths:`), nunca dependendo do `JobRegistry`.
-4. **Remoção (`DELETE /api/v1/roots/{root_id}`):**
+3. **Transferência atômica de ownership antes do início do worker (`JobRegistry`):**
+   - **Contrato obrigatório de submissão:**
+     ```python
+     def submit(
+         self,
+         kind: str,
+         runner: JobRunner,
+         *,
+         operation_id: str | None = None,
+         root_lease: RootLease | None = None,
+     ) -> JobRecord: ...
+     ```
+   - `JobRecord` recebe o campo `root_lease: RootLease | None = field(default=None, repr=False)` **na construção**, ainda sob `self._lock`, **antes** de ser inserido em `self._jobs[op_id]` e **antes** da criação/inicialização da thread (`thread.start()`).
+   - **Falha de registro antes da transferência de ownership** (`JobRegistryShuttingDownError` ou `ValueError` de `operation_id` duplicado, lançados antes de `self._jobs[op_id] = job`): o ownership **não** foi transferido; a rota HTTP permanece responsável por chamar `lease.release()` no `except` (**zero leak**).
+   - **Registro bem-sucedido (`self._jobs[op_id] = job`):** o ownership passa **atomicamente** ao `JobRegistry` / `JobRecord` (a rota HTTP **não** chama mais `lease.release()` após retorno de `submit()`).
+   - **Falha em `thread.start()`** (ex.: `RuntimeError` do SO/interpretador): o próprio `JobRegistry.submit()` executa rollback imediato — sob `self._lock, job.promo_lock`, marca `job.state = "failed"`, `job.error = f"{type(exc).__name__}: {exc}"`, `job.finished_at = _utc_now_iso()`, chama `guard.exit_promotion()`, chama `job.root_lease.release()` (idempotente), emite evento terminal `"failed"`, aciona `job.done_event.set()` e notifica `job.condition` (não deixando lease vazado nem job permanentemente ativo) antes de repropagar a exceção.
+   - **Execução do `_worker()`:** no bloco `finally:`, `if job.root_lease is not None: job.root_lease.release()` garante liberação **exatamente uma vez** em todos os caminhos de saída (conclusão imediata, exceção imediata, cancelamento cooperativo e shutdown).
+   - **Precisão sobre cancelamento e arquitetura real do `JobRegistry`:** o `JobRegistry` atual **não** possui agendador de fila separado; ele inicia a thread do worker imediatamente após o registro (o estado inicial `"queued"` cobre apenas a janela transitória até `_worker()` alterar para `"running"`). Se `cancel()` correr com a inicialização do worker, o `cancellation_token` é marcado antes ou durante o `runner(...)`, e o `finally` do `_worker()` continua liberando `job.root_lease` exatamente uma vez. *Caso um agendador de fila seja introduzido no futuro*, o cancelamento em fila deverá obrigatoriamente liberar `job.root_lease` mesmo que o worker nunca seja iniciado.
+4. **Endpoints síncronos (`POST /api/v1/handoff`, `GET /api/v1/handoff/{request_id}`):**
+   - Não usam `JobRegistry`; aplicam `try: ... finally: lease.release()` diretamente na requisição (ou context manager equivalente).
+5. **Remoção (`DELETE /api/v1/roots/{root_id}`):**
    - Serializada pelo mesmo `self._lock`:
      - Inexistente → `404 root_not_found`.
      - `source == "cli"` → `409 root_not_removable`.
      - `self._active_leases.get(root_id, 0) > 0` → **`409 root_in_use`** (com `active_operations_count`).
      - Livre (`refcount == 0`) → removida atomicamente; nunca apaga arquivos em disco.
-5. **IDs estáveis:** `root_id = generate_uuidv7()` (`core/identity.py`), sem hash truncado.
+6. **IDs estáveis:** `root_id = generate_uuidv7()` (`core/identity.py`), sem hash truncado.
 
 ### 3.5 `GUI4A-ROOT-003` — Matriz Explícita de Dependência de Raiz por Operação
 
@@ -167,8 +181,16 @@ Adapter `src/image_encoder/adapters/directory_picker.py` (stdlib pura, `shell=Fa
   - `validate_root_candidate()` independente de `_roots`; `validate_path()` confinado.
   - Zero-root startup (`allow_empty_roots=True`): `dedup` e `archive (dry_run=true)` passam; `scan`, `ingest`, `encode`, `archive (dry_run=false)` e `handoff` falham com `409 no_authorized_roots`.
   - **Race determinística `DELETE` vs aquisição:** provar que `DELETE` não pode suceder entre pré-validação e incremento de lease (e se `DELETE` vencer primeiro, a operação falha fechado com `409 root_changed_retry`).
-  - Falha de `jobs.submit()` libera lease; cancelamento em fila libera lease; exceção e conclusão no worker liberam exatamente 1 vez; chamada repetida de `lease.release()` não causa underflow.
-  - `DELETE` com lease ativo retorna `409 root_in_use`; `DELETE` em raiz CLI retorna `409 root_not_removable`.
+  - **Ownership atômico `JobRegistry.submit(..., root_lease=lease)` (`GUI4A-LEASE-002`):**
+    - Teste determinístico onde o worker conclui imediatamente: `lease` é liberado exatamente uma vez (zero leak).
+    - Teste determinístico onde o worker lança exceção imediatamente: `lease` é liberado exatamente uma vez.
+    - Teste de falha em `thread.start()`: nenhum lease vazado e nenhum job permanentemente ativo (`state == "failed"`, `done_event.is_set() == True`).
+    - Teste de rejeição no `submit()` antes da transferência de ownership (`JobRegistryShuttingDownError` / `ValueError` de ID duplicado): rota libera o `lease`.
+    - Teste de `submit()` bem-sucedido: `JobRecord.root_lease` já aponta para o lease **antes** da execução do worker começar.
+    - Teste de corrida entre `cancel()` e startup do worker: `lease` é liberado exatamente uma vez.
+    - Teste de `lease.release()` repetido: permanece idempotente sem underflow.
+    - Teste de `DELETE`: retorna `409 root_in_use` enquanto o lease está ativo e sucede após a liberação.
+  - `DELETE` em raiz CLI retorna `409 root_not_removable`.
   - Symlink válido (alvo canônico), symlink quebrado, traversal, reservados Windows, UNC, duplicata idempotente, raiz aninhada (`redundant_under`), case-sensitive (POSIX) vs case-insensitive (Windows).
 - **`dev_stack.py` & `Makefile`:**
   - `make dev CATALOG=<path>` sem `ROOT` funciona e **não** emite `--root`.
@@ -185,7 +207,7 @@ Adapter `src/image_encoder/adapters/directory_picker.py` (stdlib pura, `shell=Fa
 
 1. `src/image_encoder/api/path_guard.py` (`normalize_platform_path`, `validate_root_candidate`, `allow_empty_roots`, `RootEntry`, `UUIDv7`, `RootLease`, `validate_and_acquire_leases`, `add_root`/`remove_root`/`list_roots`).
 2. `src/image_encoder/adapters/directory_picker.py` (novo adapter cross-platform single-flight, stdlib pura, `PickerCleanupResult` honesto).
-3. `src/image_encoder/api/jobs.py` (ownership de `RootLease` em `JobRecord`, liberação em cancelamento de fila e `finally` do worker).
+3. `src/image_encoder/api/jobs.py` (`JobRecord.root_lease`, `JobRegistry.submit(..., root_lease=...)` atribuído antes de `thread.start()`, rollback em falha de `thread.start()`, liberação única no `finally` do `_worker()`).
 4. `src/image_encoder/api/app.py` (rotas `/api/v1/roots*`, `validate_and_acquire_leases` em operações/handoff, `archive (dry_run=true)` catalog-only, shutdown do picker).
 5. `src/image_encoder/api/server.py` e `src/image_encoder/cli/main.py` (`--root` opcional em `serve`, `allow_empty_roots=True`).
 6. **`scripts/dev_stack.py` e `Makefile`** (`--root` opcional/repetível, omissão de `--root` quando vazio, `make dev` e `make dev-backend` suportando zero raízes, `CATALOG` obrigatório).
