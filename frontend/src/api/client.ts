@@ -14,7 +14,14 @@ import type {
   CommandResult,
   DoctorData,
   InspectionProfile,
+  OperationCancelResponse,
+  OperationKind,
+  OperationPayloadMap,
+  OperationStatus,
+  OperationStreamEvent,
+  OperationSubmitResponse,
   PickRootResponse,
+  ProgressEvent,
   RemoveRootResponse,
   RootsListResponse,
 } from "./contracts";
@@ -179,6 +186,100 @@ export class LoopbackApiClient {
     );
   }
 
+  submitOperation<K extends OperationKind>(
+    kind: K,
+    payload: OperationPayloadMap[K]
+  ): Promise<OperationSubmitResponse> {
+    return this.requestJson<OperationSubmitResponse>(`/api/v1/operations/${kind}`, {
+      method: "POST",
+      body: payload,
+    });
+  }
+
+  getOperationStatus(operationId: string): Promise<OperationStatus> {
+    return this.requestJson<OperationStatus>(
+      `/api/v1/operations/${encodeURIComponent(operationId)}`
+    );
+  }
+
+  cancelOperation(operationId: string, reason?: string): Promise<OperationCancelResponse> {
+    return this.requestJson<OperationCancelResponse>(
+      `/api/v1/operations/${encodeURIComponent(operationId)}/cancel`,
+      {
+        method: "POST",
+        body: reason ? { reason } : {},
+      }
+    );
+  }
+
+  /**
+   * Consume the same-origin cookie-authenticated SSE stream for an operation.
+   * Sends ``Last-Event-ID`` on reconnect; never places credentials in URL/query strings.
+   */
+  async streamOperationEvents(
+    operationId: string,
+    options: {
+      lastEventId?: number | null;
+      signal?: AbortSignal;
+      onEvent: (event: OperationStreamEvent) => void;
+    }
+  ): Promise<void> {
+    await this.ensureSession();
+    const headers: Record<string, string> = { Accept: "text/event-stream" };
+    if (options.lastEventId !== undefined && options.lastEventId !== null && options.lastEventId > 0) {
+      headers["Last-Event-ID"] = String(options.lastEventId);
+    }
+
+    const resp = await this.fetchImpl(
+      `${this.baseUrl}/api/v1/operations/${encodeURIComponent(operationId)}/events`,
+      {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers,
+        signal: options.signal,
+      }
+    );
+    if (!resp.ok) {
+      throw await this.parseError(resp);
+    }
+    if (!resp.body) {
+      return;
+    }
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder("utf-8");
+    let buffer = "";
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
+
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary !== -1) {
+          const frame = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          const parsed = parseSseFrame(frame);
+          if (parsed !== null) {
+            options.onEvent(parsed);
+          }
+          boundary = buffer.indexOf("\n\n");
+        }
+      }
+      const trailing = buffer.trim();
+      if (trailing) {
+        const parsed = parseSseFrame(trailing);
+        if (parsed !== null) {
+          options.onEvent(parsed);
+        }
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+
   private async parseError(response: Response): Promise<ApiClientError> {
     try {
       const body = (await response.json()) as {
@@ -196,4 +297,74 @@ export class LoopbackApiClient {
       return new ApiClientError(response.status, "http_error", response.statusText);
     }
   }
+}
+
+export function parseSseFrame(rawFrame: string): OperationStreamEvent | null {
+  const lines = rawFrame.split("\n");
+  let eventName = "message";
+  let idValue: number | null = null;
+  const dataLines: string[] = [];
+
+  for (const line of lines) {
+    if (!line || line.startsWith(":")) continue;
+    const colon = line.indexOf(":");
+    const field = colon === -1 ? line : line.slice(0, colon);
+    let value = colon === -1 ? "" : line.slice(colon + 1);
+    if (value.startsWith(" ")) value = value.slice(1);
+
+    if (field === "event") eventName = value;
+    else if (field === "id") {
+      const parsedId = Number.parseInt(value, 10);
+      if (Number.isFinite(parsedId)) idValue = parsedId;
+    } else if (field === "data") {
+      dataLines.push(value);
+    }
+  }
+
+  if (dataLines.length === 0) return null;
+  const rawData = dataLines.join("\n");
+
+  let json: unknown;
+  try {
+    json = JSON.parse(rawData);
+  } catch {
+    return { type: "malformed", rawEvent: eventName, rawData };
+  }
+
+  if (typeof json !== "object" || json === null) {
+    return { type: "malformed", rawEvent: eventName, rawData };
+  }
+  const obj = json as Record<string, unknown>;
+
+  if (eventName === "progress") {
+    if (typeof obj.state !== "string" || typeof obj.message !== "string") {
+      return { type: "malformed", rawEvent: eventName, rawData };
+    }
+    return {
+      type: "progress",
+      seq: idValue,
+      event: json as ProgressEvent,
+    };
+  }
+  if (eventName === "truncated") {
+    const before = obj.truncated_before_seq;
+    if (typeof before !== "number") {
+      return { type: "malformed", rawEvent: eventName, rawData };
+    }
+    return { type: "truncated", truncated_before_seq: before };
+  }
+  if (eventName === "session_expired") {
+    return {
+      type: "session_expired",
+      code: typeof obj.code === "string" ? obj.code : "session_expired",
+      message: typeof obj.message === "string" ? obj.message : "Sessão expirada.",
+    };
+  }
+  if (eventName === "shutdown") {
+    return {
+      type: "shutdown",
+      reason: typeof obj.reason === "string" ? obj.reason : "server_shutting_down",
+    };
+  }
+  return { type: "malformed", rawEvent: eventName, rawData };
 }

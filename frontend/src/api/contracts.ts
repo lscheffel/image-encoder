@@ -166,3 +166,66 @@ export interface InspectionProfile {
   description?: string;
   [key: string]: unknown;
 }
+
+export interface ScanPayload {
+  root_dir: string;
+  volume_id?: string;
+  dry_run: boolean;
+}
+
+export interface IngestPayload {
+  in_dir: string;
+  work_dir: string;
+  out_dir: string;
+  dry_run: boolean;
+}
+
+export interface DedupPayload {
+  dry_run: boolean;
+}
+
+export interface EncodePayload {
+  plan_path: string;
+  source_root: string;
+  work_root: string;
+  dest_root: string;
+  journal_dir: string;
+  is_resume: boolean;
+}
+
+export interface ArchivePayload {
+  dry_run: boolean;
+  archive_dir?: string;
+}
+
+export interface OperationPayloadMap {
+  scan: ScanPayload;
+  ingest: IngestPayload;
+  dedup: DedupPayload;
+  encode: EncodePayload;
+  archive: ArchivePayload;
+}
+
+export interface OperationSubmitResponse extends OperationCapabilities {
+  operation_id: string;
+  kind: OperationKind;
+  state: JobState;
+}
+
+export interface OperationCancelResponse extends OperationStatus {
+  cancellation_accepted: boolean;
+  already_terminal?: boolean;
+}
+
+export type OperationStreamEvent =
+  | { type: "progress"; seq: number | null; event: ProgressEvent }
+  | { type: "truncated"; truncated_before_seq: number }
+  | { type: "session_expired"; code: string; message: string }
+  | { type: "shutdown"; reason: string }
+  | { type: "malformed"; rawEvent: string; rawData: string };
+
+export const TERMINAL_JOB_STATES: ReadonlySet<JobState> = new Set<JobState>([
+  "completed",
+  "failed",
+  "cancelled",
+]);

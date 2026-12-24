@@ -2,6 +2,7 @@ import type { LoopbackApiClient } from "../../api/client";
 import type { WorkspaceId } from "../../api/contracts";
 import { Panel, StatusBadge } from "../ui/primitives";
 import { AcervoWorkspace } from "./AcervoWorkspace";
+import { OperationsWorkspace } from "./OperationsWorkspace";
 import { SystemWorkspace } from "./SystemWorkspace";
 
 interface WorkspaceMeta {
@@ -16,28 +17,7 @@ interface WorkspaceMeta {
   }>;
 }
 
-const WORKSPACE_CONTENT: Record<Exclude<WorkspaceId, "acervo" | "sistema">, WorkspaceMeta> = {
-  operacoes: {
-    heading: "Operações",
-    tagline: "Orquestração de lotes com progresso SSE e cancelamento cooperativo.",
-    milestone: "Execução ao vivo programada para GUI-5",
-    cards: [
-      {
-        title: "Batch Encode",
-        subtitle: "POST /api/v1/operations/encode",
-        badge: { tone: "uncalibrated", label: "uncalibrated" },
-        details:
-          "Suporta cancelamento cooperativo antes de promotion_intent e progresso granular por item (per_item). Após promotion_intent, a promoção conclui atomicamente.",
-      },
-      {
-        title: "Scan · Ingest · Dedup · Archive",
-        subtitle: "Operações não canceláveis no estágio atual",
-        badge: { tone: "non_operational", label: "terminal_only" },
-        details:
-          "Cancelamento retorna HTTP 409 (cancellation_not_supported) e progresso é emitido apenas no evento terminal até evolução em GUI-5.",
-      },
-    ],
-  },
+const WORKSPACE_CONTENT: Record<Exclude<WorkspaceId, "acervo" | "operacoes" | "sistema">, WorkspaceMeta> = {
   inspecao: {
     heading: "Inspeção",
     tagline: "Fila de revisão (review_required), avisos explícitos e handoff.",
@@ -70,6 +50,9 @@ export function WorkspaceView({
 }) {
   if (workspace === "acervo") {
     return <AcervoWorkspace apiClient={apiClient} />;
+  }
+  if (workspace === "operacoes") {
+    return <OperationsWorkspace apiClient={apiClient} />;
   }
   if (workspace === "sistema") {
     return <SystemWorkspace apiClient={apiClient} />;
