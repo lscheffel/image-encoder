@@ -1,8 +1,8 @@
 ---
 bilateral:
   protocol: BILATERAL
-  version: "2.4.0"
-  schema: "2.0"
+  version: "2.5.0"
+  schema: "2.1"
   artifact: handoff
   mode: AUTO
   role: GIVER
@@ -11,28 +11,28 @@ bilateral:
   sender: null
   recipient: null
   direction: null
+  in_response_to: null
   status: awaiting-recipient
   subject: "<subject>"
-  objective: "<expected result>"
-  entry_state: "<actual state>"
+  objective: "<observable result>"
+  entry_state: "<verified state>"
   scope: {included: [], excluded: []}
+  acceptance_criteria: []
   preexisting_decisions: []
   proposals: []
   authorization: {permitted: [], prohibited: [], stop_conditions: []}
 ---
-# GIVER — Thesis / Mission Handoff
-## State and context
-Reconstruct actual maturity, artifacts, prior decisions, constraints, observed facts, and recipient access assumptions.
-## Problem and objective
-Separate operator intent, observed problem, and candidate solution. State success criteria.
-## Scope
-List inclusions, exclusions, dependencies, and constraints.
-## Thesis / contribution
-Present the proposal, diagnosis, options, or mission appropriate to the stage.
-## Evidence and uncertainty
-Separate FACT, EVIDENCE, INFERENCE, HYPOTHESIS, ASSUMPTION, PROPOSAL, DECISION, RECOMMENDATION, UNKNOWN. Cite exact artifacts/hashes where relevant.
-## Risks and alternatives
-Record material trade-offs, disagreements, and stop conditions.
+# GIVER — Mission / Thesis Handoff
+## Operator intent and objective
+State requested outcome, observed problem, and one primary objective. Do not silently substitute a preferred solution.
+## Verified entry state
+List facts, inspected evidence, refs/paths/hashes, constraints, dependencies, and unknowns. For repositories include remote, branch, full HEAD, upstream/divergence, dirty/untracked state, and other known workspaces.
+## Scope and acceptance
+Define inclusions/exclusions, required acceptance criteria, optional improvements, and deliverables.
+## Thesis / mission
+Present diagnosis, design, or bounded task. Separate fact, inference, hypothesis, proposal, decision, recommendation, and unknown.
+## Authorization
+Enumerate permitted/prohibited operations. For Git distinguish inspect, edit, test, commit, push, merge/rebase, release/deploy. Preserve WIP; state stop conditions.
 ## Request to recipient
-Specify requested work, expected return, and what must not change.
-**Close:** deliver and wait; no next role is mandatory.
+Specify work, independent checks, return artifacts, and what must remain unchanged. Require live-state verification before writing.
+**Close:** issue handoff and yield; do not assume recipient has started or completed work.
