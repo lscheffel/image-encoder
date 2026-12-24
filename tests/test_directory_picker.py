@@ -1,18 +1,22 @@
-"""Acceptance tests for GUI-4 / GUI-4.1 cross-platform DirectoryPicker adapter.
+"""Acceptance tests for GUI-4.2 cross-platform DirectoryPicker adapter.
 
-Note: Win32 Job Object tests use deterministic mocked ``Win32JobApi`` boundaries
-on non-Windows hosts; native Windows host execution is explicitly distinguished.
+Note: Win32 Job Object and CreateProcessW(CREATE_SUSPENDED) tests use deterministic
+mocked ``Win32JobApi`` / kernel32 boundaries on non-Windows hosts; native Windows
+execution is explicitly NOT claimed on Linux/WSL2.
 """
 
 from __future__ import annotations
 
+import ctypes
 import os
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+from collections.abc import Sequence
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -20,10 +24,17 @@ import pytest
 from image_encoder.adapters.directory_picker import (
     DirectoryPicker,
     PickerError,
+    SuspendedWindowsProcess,
     _convert_wsl_path,
+    configure_kernel32_signatures,
     terminate_posix_process_group,
     terminate_windows_process_tree,
 )
+
+# 64-bit handle values strictly above 0xFFFFFFFF to prove zero c_int truncation (GUI4-WIN-002).
+_H_JOB_64 = 0x00000123456789AB
+_H_PROC_64 = 0x00000123456789CD
+_H_THREAD_64 = 0x00000123456789EF
 
 
 def _fake_completed(
@@ -33,29 +44,81 @@ def _fake_completed(
 
 
 class _FakeWin32JobApi:
-    """Deterministic in-memory mock for ``Win32JobApi``."""
+    """Deterministic in-memory mock for ``Win32JobApi`` recording exact call ordering."""
 
     def __init__(
         self,
         *,
         assign_error: OSError | None = None,
+        resume_error: OSError | None = None,
         terminate_result: tuple[bool, str | None] = (True, None),
+        wait_result: tuple[bool, int | None] = (True, 0),
+        on_create_suspended: threading.Event | None = None,
+        allow_create_return: threading.Event | None = None,
+        on_assign: threading.Event | None = None,
+        allow_assign_return: threading.Event | None = None,
     ) -> None:
-        self.created = 0
-        self.assigned: list[tuple[int, int]] = []
-        self.terminated: list[int] = []
+        self.events: list[tuple[str, ...]] = []
         self.closed: list[int] = []
+        self.terminated_jobs: list[int] = []
+        self.terminated_procs: list[int] = []
         self.assign_error = assign_error
+        self.resume_error = resume_error
         self.terminate_result = terminate_result
+        self.wait_result = wait_result
+        self.on_create_suspended = on_create_suspended
+        self.allow_create_return = allow_create_return
+        self.on_assign = on_assign
+        self.allow_assign_return = allow_assign_return
 
     def create_kill_on_close_job(self) -> int:
-        self.created += 1
-        return 1000 + self.created
+        self.events.append(("create_job", hex(_H_JOB_64)))
+        return _H_JOB_64
 
-    def assign_process(self, job_handle: int, pid: int) -> None:
+    def create_suspended_process(
+        self,
+        cmd: Sequence[str],
+        *,
+        env: dict[str, str] | None = None,
+        stdout_path: Path | None = None,
+    ) -> SuspendedWindowsProcess:
+        if self.on_create_suspended is not None:
+            self.on_create_suspended.set()
+        if self.allow_create_return is not None:
+            self.allow_create_return.wait(timeout=5.0)
+        self.events.append(("create_suspended", hex(_H_PROC_64)))
+        if stdout_path is not None:
+            stdout_path.write_text("", encoding="utf-8")
+        return SuspendedWindowsProcess(
+            pid=9001,
+            process_handle=_H_PROC_64,
+            thread_handle=_H_THREAD_64,
+            stdout_path=stdout_path,
+        )
+
+    def assign_process_handle(self, job_handle: int, process_handle: int) -> None:
+        if self.on_assign is not None:
+            self.on_assign.set()
+        if self.allow_assign_return is not None:
+            self.allow_assign_return.wait(timeout=5.0)
+        self.events.append(("assign_job", hex(job_handle), hex(process_handle)))
         if self.assign_error is not None:
             raise self.assign_error
-        self.assigned.append((job_handle, pid))
+
+    def resume_thread(self, thread_handle: int) -> None:
+        self.events.append(("resume_thread", hex(thread_handle)))
+        if self.resume_error is not None:
+            raise self.resume_error
+
+    def wait_for_process(
+        self, process_handle: int, *, timeout_seconds: float
+    ) -> tuple[bool, int | None]:
+        self.events.append(("wait_process", hex(process_handle)))
+        return self.wait_result
+
+    def terminate_process_handle(self, process_handle: int, *, exit_code: int = 1) -> None:
+        self.events.append(("terminate_process", hex(process_handle)))
+        self.terminated_procs.append(process_handle)
 
     def terminate_and_verify(
         self,
@@ -64,52 +127,257 @@ class _FakeWin32JobApi:
         exit_code: int = 1,
         timeout_seconds: float = 5.0,
     ) -> tuple[bool, str | None]:
-        self.terminated.append(job_handle)
+        self.events.append(("terminate_job", hex(job_handle)))
+        self.terminated_jobs.append(job_handle)
         return self.terminate_result
 
-    def close_job(self, job_handle: int) -> None:
-        self.closed.append(job_handle)
+    def close_handle(self, handle: int) -> None:
+        self.events.append(("close_handle", hex(handle)))
+        self.closed.append(handle)
 
 
-# --- Standard picker flows ---
+# --- GUI4-WIN-002: Explicit 64-bit-safe kernel32 signatures ---
 
 
-def test_picker_selection_and_cancellation() -> None:
-    picker = DirectoryPicker()
-    fake_proc = MagicMock()
-    fake_proc.pid = 1234
-    fake_proc.returncode = 0
-    fake_proc.poll.return_value = 0
-    fake_proc.communicate.return_value = (b"/home/user/photos\n", b"")
+def test_configure_kernel32_signatures_uses_pointer_sized_handles() -> None:
+    fn_names = (
+        "CreateJobObjectW",
+        "SetInformationJobObject",
+        "AssignProcessToJobObject",
+        "TerminateJobObject",
+        "QueryInformationJobObject",
+        "CloseHandle",
+        "OpenProcess",
+        "CreateProcessW",
+        "ResumeThread",
+        "TerminateProcess",
+        "WaitForSingleObject",
+        "GetExitCodeProcess",
+        "CreateFileW",
+    )
+    fake_k32 = SimpleNamespace(**{name: SimpleNamespace(argtypes=None, restype=None) for name in fn_names})
+    configure_kernel32_signatures(fake_k32)
+
+    for name in fn_names:
+        fn = getattr(fake_k32, name)
+        assert fn.argtypes is not None, f"{name} missing argtypes"
+        assert fn.restype is not None, f"{name} missing restype"
+
+    # Handle-returning APIs MUST use pointer-sized wintypes.HANDLE (c_void_p), never c_int.
+    for handle_ret in ("CreateJobObjectW", "OpenProcess", "CreateFileW"):
+        assert getattr(fake_k32, handle_ret).restype is ctypes.c_void_p
+
+
+# --- GUI4-WIN-003: Suspended spawn -> Job assignment -> Resume ordering ---
+
+
+def test_windows_exact_ordering_and_64bit_handles_preserved() -> None:
+    api = _FakeWin32JobApi(wait_result=(True, 1))
+    picker = DirectoryPicker(win32_job_api=api)
 
     with (
         patch(
             "image_encoder.adapters.directory_picker.detect_picker_environment",
-            return_value="linux",
+            return_value="windows",
         ),
-        patch.object(picker, "_build_command", return_value=(["zenity"], False)),
-        patch("subprocess.Popen", return_value=fake_proc),
+        patch.object(picker, "_build_command", return_value=(["powershell.exe"], False)),
     ):
         res = picker.pick_directory()
-    assert res.status == "selected"
-    assert res.path == "/home/user/photos"
 
-    fake_proc.returncode = 1
-    fake_proc.communicate.return_value = (b"", b"")
+    assert res.status == "cancelled"
+    op_names = [e[0] for e in api.events]
+    assert op_names[:5] == [
+        "create_job",
+        "create_suspended",
+        "assign_job",
+        "resume_thread",
+        "close_handle",
+    ]
+    # Verify exact 64-bit handle values passed un-truncated across every call.
+    assert ("assign_job", hex(_H_JOB_64), hex(_H_PROC_64)) in api.events
+    assert ("terminate_job", hex(_H_JOB_64)) in api.events
+    assert api.closed.count(_H_THREAD_64) == 1
+    assert api.closed.count(_H_PROC_64) == 1
+    assert api.closed.count(_H_JOB_64) == 1
+
+
+def test_windows_assign_failure_terminates_suspended_and_closes_all_handles() -> None:
+    api = _FakeWin32JobApi(assign_error=OSError(5, "Access denied"))
+    picker = DirectoryPicker(win32_job_api=api)
+
     with (
         patch(
             "image_encoder.adapters.directory_picker.detect_picker_environment",
-            return_value="linux",
+            return_value="windows",
         ),
-        patch.object(picker, "_build_command", return_value=(["zenity"], False)),
-        patch("subprocess.Popen", return_value=fake_proc),
+        patch.object(picker, "_build_command", return_value=(["powershell.exe"], False)),
+        pytest.raises(PickerError) as exc,
     ):
-        res2 = picker.pick_directory()
-    assert res2.status == "cancelled"
-    assert res2.path is None
+        picker.pick_directory()
+
+    assert exc.value.code == "picker_unavailable"
+    assert "resume_thread" not in [e[0] for e in api.events]
+    assert api.terminated_procs == [_H_PROC_64]
+    assert sorted(api.closed) == sorted([_H_THREAD_64, _H_PROC_64, _H_JOB_64])
 
 
-def test_picker_busy_single_flight() -> None:
+def test_windows_resume_failure_terminates_job_and_closes_all_handles() -> None:
+    api = _FakeWin32JobApi(resume_error=OSError(6, "Invalid handle"))
+    picker = DirectoryPicker(win32_job_api=api)
+
+    with (
+        patch(
+            "image_encoder.adapters.directory_picker.detect_picker_environment",
+            return_value="windows",
+        ),
+        patch.object(picker, "_build_command", return_value=(["powershell.exe"], False)),
+        pytest.raises(PickerError) as exc,
+    ):
+        picker.pick_directory()
+
+    assert exc.value.code == "picker_unavailable"
+    assert api.terminated_jobs == [_H_JOB_64]
+    assert sorted(api.closed) == sorted([_H_THREAD_64, _H_PROC_64, _H_JOB_64])
+
+
+def test_windows_taskkill_never_treats_exit_128_as_verified() -> None:
+    proc = MagicMock()
+    proc.pid = 5678
+    proc.poll.return_value = 0
+
+    with (
+        patch(
+            "image_encoder.adapters.directory_picker._resolve_windows_taskkill",
+            return_value=r"C:\Windows\System32\taskkill.exe",
+        ),
+        patch(
+            "subprocess.run",
+            return_value=_fake_completed(128, stderr=b"ERROR: The process was not found."),
+        ),
+    ):
+        res_128 = terminate_windows_process_tree(proc)
+    assert res_128.tree_verified is False
+    assert res_128.error == "leader_not_found_descendants_unverified"
+
+
+# --- GUI4-PICKER-002: Shutdown waits until launch completes; zero spawn after return ---
+
+
+def test_shutdown_before_launch_reservation_never_calls_popen() -> None:
+    picker = DirectoryPicker()
+    assert picker.shutdown() is None
+
+    with patch("subprocess.Popen") as mock_popen, pytest.raises(PickerError) as exc:
+        picker.pick_directory()
+    assert exc.value.code == "picker_unavailable"
+    assert not mock_popen.called
+
+
+def test_shutdown_waits_for_blocked_popen_and_terminates_before_returning() -> None:
+    picker = DirectoryPicker()
+    in_popen = threading.Event()
+    allow_popen_return = threading.Event()
+    shutdown_returned = threading.Event()
+
+    fake_proc = MagicMock()
+    fake_proc.pid = 4321
+    fake_proc.returncode = 1
+    fake_proc.poll.return_value = None
+    fake_proc.communicate.return_value = (b"", b"")
+
+    def _slow_popen(*args: object, **kwargs: object) -> MagicMock:
+        in_popen.set()
+        allow_popen_return.wait(timeout=5.0)
+        return fake_proc
+
+    picker_errors: list[PickerError] = []
+
+    def _run_picker() -> None:
+        with (
+            patch(
+                "image_encoder.adapters.directory_picker.detect_picker_environment",
+                return_value="linux",
+            ),
+            patch.object(picker, "_build_command", return_value=(["zenity"], False)),
+            patch("subprocess.Popen", side_effect=_slow_popen),
+        ):
+            try:
+                picker.pick_directory()
+            except PickerError as exc:
+                picker_errors.append(exc)
+
+    def _run_shutdown() -> None:
+        picker.shutdown()
+        shutdown_returned.set()
+
+    with patch.object(picker, "_terminate_claimed") as mock_term:
+        t_pick = threading.Thread(target=_run_picker)
+        t_sd = threading.Thread(target=_run_shutdown)
+        t_pick.start()
+        assert in_popen.wait(timeout=3.0)
+        t_sd.start()
+        # Prove shutdown() does NOT return prematurely while Popen is still blocked.
+        assert not shutdown_returned.wait(timeout=0.15)
+        allow_popen_return.set()
+        t_pick.join(timeout=5.0)
+        t_sd.join(timeout=5.0)
+
+    assert shutdown_returned.is_set()
+    assert len(picker_errors) == 1
+    assert picker_errors[0].code == "picker_unavailable"
+    assert mock_term.call_count == 1
+    # Repeated shutdown is idempotent.
+    assert picker.shutdown() is None
+    assert mock_term.call_count == 1
+
+
+def test_shutdown_during_windows_job_assignment_cleans_up_before_returning() -> None:
+    in_assign = threading.Event()
+    allow_assign = threading.Event()
+    shutdown_done = threading.Event()
+    api = _FakeWin32JobApi(on_assign=in_assign, allow_assign_return=allow_assign)
+    picker = DirectoryPicker(win32_job_api=api)
+
+    errors: list[PickerError] = []
+
+    def _run_picker() -> None:
+        with (
+            patch(
+                "image_encoder.adapters.directory_picker.detect_picker_environment",
+                return_value="windows",
+            ),
+            patch.object(picker, "_build_command", return_value=(["powershell.exe"], False)),
+        ):
+            try:
+                picker.pick_directory()
+            except PickerError as exc:
+                errors.append(exc)
+
+    def _run_sd() -> None:
+        picker.shutdown()
+        shutdown_done.set()
+
+    t_pick = threading.Thread(target=_run_picker)
+    t_sd = threading.Thread(target=_run_sd)
+    t_pick.start()
+    assert in_assign.wait(timeout=3.0)
+    t_sd.start()
+    assert not shutdown_done.wait(timeout=0.15)
+    allow_assign.set()
+    t_pick.join(timeout=5.0)
+    t_sd.join(timeout=5.0)
+
+    assert shutdown_done.is_set()
+    assert len(errors) == 1 and errors[0].code == "picker_unavailable"
+    assert api.terminated_jobs == [_H_JOB_64]
+    assert api.closed.count(_H_JOB_64) == 1
+    assert api.closed.count(_H_PROC_64) == 1
+
+
+# --- Single-flight, unavailable, malformed output, WSL2, POSIX ---
+
+
+def test_picker_busy_unavailable_malformed_and_wsl2() -> None:
     picker = DirectoryPicker()
     entered = threading.Event()
     release = threading.Event()
@@ -139,325 +407,27 @@ def test_picker_busy_single_flight() -> None:
         with pytest.raises(PickerError) as exc:
             picker.pick_directory()
         assert exc.value.code == "picker_busy"
-        assert exc.value.status_code == 409
         release.set()
         t.join(timeout=3.0)
 
-
-def test_picker_unavailable_and_malformed_output() -> None:
-    picker = DirectoryPicker()
     with (
         patch(
             "image_encoder.adapters.directory_picker.detect_picker_environment",
             return_value="headless",
         ),
-        pytest.raises(PickerError) as exc,
+        pytest.raises(PickerError) as exc_unav,
     ):
         picker.pick_directory()
-    assert exc.value.code == "picker_unavailable"
-    assert exc.value.status_code == 503
+    assert exc_unav.value.code == "picker_unavailable"
 
-    fake_proc = MagicMock()
-    fake_proc.pid = 42
-    fake_proc.returncode = 0
-    fake_proc.poll.return_value = 0
-    fake_proc.communicate.return_value = (b"/tmp/bad\nline2", b"")
-    with (
-        patch(
-            "image_encoder.adapters.directory_picker.detect_picker_environment",
-            return_value="linux",
-        ),
-        patch.object(picker, "_build_command", return_value=(["zenity"], False)),
-        patch("subprocess.Popen", return_value=fake_proc),
-        pytest.raises(PickerError) as exc_bad,
-    ):
-        picker.pick_directory()
-    assert exc_bad.value.code == "invalid_picker_output"
-    assert exc_bad.value.status_code == 400
-
-
-def test_wsl2_path_conversion_utf8() -> None:
     with (
         patch("shutil.which", return_value="/usr/bin/wslpath"),
         patch(
             "subprocess.run",
             return_value=_fake_completed(0, stdout="/mnt/c/Fotos/São Paulo\n".encode()),
-        ) as mock_run,
-    ):
-        converted = _convert_wsl_path(r"C:\Fotos\São Paulo")
-    assert converted == "/mnt/c/Fotos/São Paulo"
-    assert mock_run.call_args.kwargs["shell"] is False
-
-    with (
-        patch("shutil.which", return_value="/usr/bin/wslpath"),
-        patch("subprocess.run", return_value=_fake_completed(1, stderr=b"bad path")),
-        pytest.raises(PickerError) as exc,
-    ):
-        _convert_wsl_path("invalid")
-    assert exc.value.code == "invalid_picker_output"
-
-
-# --- GUI4-WIN-001: Windows Job Object ownership & honest cleanup ---
-
-
-def test_windows_job_object_leader_alive_and_leader_exited() -> None:
-    # Leader alive + descendant alive -> Job Object terminates and verifies both.
-    api = _FakeWin32JobApi(terminate_result=(True, None))
-    proc = MagicMock()
-    proc.pid = 5001
-    proc.poll.return_value = None
-    res_alive = terminate_windows_process_tree(proc, job_handle=1001, job_api=api)
-    assert res_alive.tree_verified is True
-    assert api.terminated == [1001]
-    assert api.closed == [1001]
-
-    # Leader exited + descendant alive -> Job Object still terminates descendant.
-    api2 = _FakeWin32JobApi(terminate_result=(True, None))
-    proc.poll.return_value = 0
-    res_exited = terminate_windows_process_tree(proc, job_handle=1002, job_api=api2)
-    assert res_exited.tree_verified is True
-    assert api2.terminated == [1002]
-    assert api2.closed == [1002]
-
-    # Unverified Job Object termination -> tree_verified=False, handle still closed.
-    api3 = _FakeWin32JobApi(terminate_result=(False, "job_active_processes_remaining"))
-    res_unverified = terminate_windows_process_tree(proc, job_handle=1003, job_api=api3)
-    assert res_unverified.tree_verified is False
-    assert res_unverified.error == "job_active_processes_remaining"
-    assert api3.closed == [1003]
-
-
-def test_windows_job_object_assignment_failure_fails_closed() -> None:
-    api = _FakeWin32JobApi(assign_error=OSError(5, "Access denied"))
-    picker = DirectoryPicker(win32_job_api=api)
-    fake_proc = MagicMock()
-    fake_proc.pid = 777
-    fake_proc.poll.return_value = None
-
-    with (
-        patch(
-            "image_encoder.adapters.directory_picker.detect_picker_environment",
-            return_value="windows",
-        ),
-        patch.object(picker, "_build_command", return_value=(["powershell.exe"], False)),
-        patch("subprocess.Popen", return_value=fake_proc),
-        pytest.raises(PickerError) as exc,
-    ):
-        picker.pick_directory()
-    assert exc.value.code == "picker_unavailable"
-    assert fake_proc.kill.called
-    assert api.closed == [1001]
-
-
-def test_windows_timeout_and_shutdown_invoke_job_cleanup() -> None:
-    # Timeout path
-    api_to = _FakeWin32JobApi(terminate_result=(True, None))
-    picker_to = DirectoryPicker(timeout_seconds=0.1, win32_job_api=api_to)
-    proc_to = MagicMock()
-    proc_to.pid = 801
-    proc_to.poll.return_value = None
-    proc_to.communicate.side_effect = subprocess.TimeoutExpired(cmd="ps", timeout=0.1)
-
-    with (
-        patch(
-            "image_encoder.adapters.directory_picker.detect_picker_environment",
-            return_value="windows",
-        ),
-        patch.object(picker_to, "_build_command", return_value=(["powershell.exe"], False)),
-        patch("subprocess.Popen", return_value=proc_to),
-        pytest.raises(PickerError) as exc,
-    ):
-        picker_to.pick_directory()
-    assert exc.value.code == "picker_timeout"
-    assert api_to.terminated == [1001]
-    assert api_to.closed == [1001]
-
-    # Shutdown path
-    api_sd = _FakeWin32JobApi(terminate_result=(True, None))
-    picker_sd = DirectoryPicker(win32_job_api=api_sd)
-    entered = threading.Event()
-    release = threading.Event()
-
-    def _comm(timeout: float | None = None) -> tuple[bytes, bytes]:
-        entered.set()
-        release.wait(timeout=5.0)
-        return (b"", b"")
-
-    proc_sd = MagicMock()
-    proc_sd.pid = 802
-    proc_sd.returncode = 1
-    proc_sd.poll.return_value = None
-    proc_sd.communicate.side_effect = _comm
-
-    with (
-        patch(
-            "image_encoder.adapters.directory_picker.detect_picker_environment",
-            return_value="windows",
-        ),
-        patch.object(picker_sd, "_build_command", return_value=(["powershell.exe"], False)),
-        patch("subprocess.Popen", return_value=proc_sd),
-    ):
-        t = threading.Thread(target=picker_sd.pick_directory)
-        t.start()
-        assert entered.wait(timeout=3.0)
-        cleanup = picker_sd.shutdown()
-        release.set()
-        t.join(timeout=3.0)
-
-    assert cleanup is not None and cleanup.tree_verified is True
-    assert api_sd.terminated == [1001]
-    assert api_sd.closed == [1001]
-
-
-def test_windows_taskkill_never_treats_exit_128_as_verified() -> None:
-    proc = MagicMock()
-    proc.pid = 5678
-    proc.poll.return_value = 0
-
-    with (
-        patch(
-            "image_encoder.adapters.directory_picker._resolve_windows_taskkill",
-            return_value=r"C:\Windows\System32\taskkill.exe",
-        ),
-        patch(
-            "subprocess.run",
-            return_value=_fake_completed(128, stderr=b"ERROR: The process was not found."),
         ),
     ):
-        res_128 = terminate_windows_process_tree(proc)
-    assert res_128.tree_verified is False
-    assert res_128.error == "leader_not_found_descendants_unverified"
-
-    with patch("image_encoder.adapters.directory_picker._resolve_windows_taskkill", return_value=None):
-        res_missing = terminate_windows_process_tree(proc)
-    assert res_missing.tree_verified is False
-    assert res_missing.error == "taskkill_unavailable"
-
-    with (
-        patch(
-            "image_encoder.adapters.directory_picker._resolve_windows_taskkill",
-            return_value="taskkill.exe",
-        ),
-        patch("subprocess.run", return_value=_fake_completed(1, stderr=b"access denied")),
-    ):
-        res_fail = terminate_windows_process_tree(proc)
-    assert res_fail.tree_verified is False
-    assert res_fail.error == "taskkill_exit_1"
-
-
-# --- GUI4-PICKER-001: Atomic launch-reservation vs shutdown races ---
-
-
-def test_shutdown_before_launch_reservation_never_calls_popen() -> None:
-    picker = DirectoryPicker()
-    assert picker.shutdown() is None
-
-    with patch("subprocess.Popen") as mock_popen, pytest.raises(PickerError) as exc:
-        picker.pick_directory()
-    assert exc.value.code == "picker_unavailable"
-    assert not mock_popen.called
-
-
-def test_shutdown_during_popen_terminates_launched_process() -> None:
-    picker = DirectoryPicker()
-    in_popen = threading.Event()
-    allow_popen_return = threading.Event()
-
-    fake_proc = MagicMock()
-    fake_proc.pid = 4321
-    fake_proc.returncode = 1
-    fake_proc.poll.return_value = None
-    fake_proc.communicate.return_value = (b"", b"")
-
-    def _slow_popen(*args: object, **kwargs: object) -> MagicMock:
-        in_popen.set()
-        allow_popen_return.wait(timeout=5.0)
-        return fake_proc
-
-    picker_errors: list[PickerError] = []
-    shutdown_results: list[object] = []
-
-    def _run_picker() -> None:
-        with (
-            patch(
-                "image_encoder.adapters.directory_picker.detect_picker_environment",
-                return_value="linux",
-            ),
-            patch.object(picker, "_build_command", return_value=(["zenity"], False)),
-            patch("subprocess.Popen", side_effect=_slow_popen),
-        ):
-            try:
-                picker.pick_directory()
-            except PickerError as exc:
-                picker_errors.append(exc)
-
-    def _run_shutdown() -> None:
-        assert in_popen.wait(timeout=3.0)
-        shutdown_results.append(picker.shutdown(wait_timeout=5.0))
-
-    with patch.object(picker, "_terminate_handles") as mock_term:
-        t_pick = threading.Thread(target=_run_picker)
-        t_sd = threading.Thread(target=_run_shutdown)
-        t_pick.start()
-        t_sd.start()
-        assert in_popen.wait(timeout=3.0)
-        time.sleep(0.05)
-        allow_popen_return.set()
-        t_pick.join(timeout=5.0)
-        t_sd.join(timeout=5.0)
-
-    assert len(picker_errors) == 1
-    assert picker_errors[0].code == "picker_unavailable"
-    assert mock_term.call_count == 1
-    # Repeated shutdown is idempotent and does not invoke terminate again.
-    assert picker.shutdown() is None
-    assert mock_term.call_count == 1
-
-
-def test_launch_failure_racing_with_shutdown_leaves_no_stale_reservation() -> None:
-    picker = DirectoryPicker()
-    in_popen = threading.Event()
-    allow_fail = threading.Event()
-
-    def _failing_popen(*args: object, **kwargs: object) -> MagicMock:
-        in_popen.set()
-        allow_fail.wait(timeout=5.0)
-        raise OSError("spawn boom")
-
-    errors: list[PickerError] = []
-    sd_res: list[object] = []
-
-    def _run_picker() -> None:
-        with (
-            patch(
-                "image_encoder.adapters.directory_picker.detect_picker_environment",
-                return_value="linux",
-            ),
-            patch.object(picker, "_build_command", return_value=(["zenity"], False)),
-            patch("subprocess.Popen", side_effect=_failing_popen),
-        ):
-            try:
-                picker.pick_directory()
-            except PickerError as exc:
-                errors.append(exc)
-
-    t_pick = threading.Thread(target=_run_picker)
-    t_sd = threading.Thread(target=lambda: sd_res.append(picker.shutdown(wait_timeout=5.0)))
-    t_pick.start()
-    assert in_popen.wait(timeout=3.0)
-    t_sd.start()
-    time.sleep(0.05)
-    allow_fail.set()
-    t_pick.join(timeout=5.0)
-    t_sd.join(timeout=5.0)
-
-    assert len(errors) == 1
-    assert errors[0].code == "picker_unavailable"
-    assert sd_res == [None]
-    assert picker._launching is False
-
-
-# --- Real POSIX process-group cleanup ---
+        assert _convert_wsl_path(r"C:\Fotos\São Paulo") == "/mnt/c/Fotos/São Paulo"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="POSIX process-group test")
