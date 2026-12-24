@@ -2,12 +2,13 @@
 
 Starts both processes in dedicated process groups, monitors them continuously,
 stops the peer immediately if either exits unexpectedly, and handles SIGINT/SIGTERM
-without leaving orphaned child processes.
+by terminating the entire process group (including descendants that outlive their leader).
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import signal
 import subprocess
@@ -17,26 +18,48 @@ from collections.abc import Sequence
 from pathlib import Path
 
 
-def _terminate_process_group(proc: subprocess.Popen[bytes], *, grace_seconds: float = 5.0) -> None:
-    if proc.poll() is not None:
-        return
+def _process_group_alive(pgid: int) -> bool:
+    """Return True if any process remains in process group ``pgid``."""
     try:
-        pgid = os.getpgid(proc.pid)
-        os.killpg(pgid, signal.SIGTERM)
+        os.killpg(pgid, 0)
+        return True
     except ProcessLookupError:
-        return
+        return False
+    except PermissionError:
+        return True
+
+
+def _terminate_process_group(
+    proc: subprocess.Popen[bytes],
+    *,
+    pgid: int | None = None,
+    grace_seconds: float = 5.0,
+) -> None:
+    """Terminate the entire process group even if the leader has already exited (GUI31-PROC-001)."""
+    # Because start_new_session=True, the stable PGID equals proc.pid even after leader exit.
+    group_id = pgid if pgid is not None else proc.pid
+
+    # Always signal the group first, regardless of proc.poll().
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(group_id, signal.SIGTERM)
 
     deadline = time.monotonic() + grace_seconds
     while time.monotonic() < deadline:
-        if proc.poll() is not None:
+        leader_done = proc.poll() is not None
+        group_alive = _process_group_alive(group_id)
+        if leader_done and not group_alive:
             return
         time.sleep(0.05)
 
-    try:
-        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-    except ProcessLookupError:
-        return
-    proc.wait(timeout=2.0)
+    # Escalate to SIGKILL for any surviving descendants or stubborn leader.
+    if _process_group_alive(group_id) or proc.poll() is None:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(group_id, signal.SIGKILL)
+
+    # Reap leader only if not already reaped.
+    if proc.poll() is None:
+        with contextlib.suppress(subprocess.TimeoutExpired):
+            proc.wait(timeout=2.0)
 
 
 def run_dev_stack(
@@ -46,6 +69,7 @@ def run_dev_stack(
     frontend_cwd: Path | None = None,
     env: dict[str, str] | None = None,
     poll_interval: float = 0.1,
+    grace_seconds: float = 5.0,
 ) -> int:
     """Supervise backend and frontend processes until signal or unexpected exit."""
     child_env = os.environ.copy()
@@ -63,16 +87,20 @@ def run_dev_stack(
 
     backend: subprocess.Popen[bytes] | None = None
     frontend: subprocess.Popen[bytes] | None = None
+    backend_pgid: int | None = None
+    frontend_pgid: int | None = None
     exit_code = 0
 
     try:
         backend = subprocess.Popen(list(backend_cmd), env=child_env, start_new_session=True)
+        backend_pgid = backend.pid
         frontend = subprocess.Popen(
             list(frontend_cmd),
             cwd=str(frontend_cwd) if frontend_cwd is not None else None,
             env=child_env,
             start_new_session=True,
         )
+        frontend_pgid = frontend.pid
 
         while not stop_requested:
             b_rc = backend.poll()
@@ -90,9 +118,9 @@ def run_dev_stack(
             time.sleep(poll_interval)
     finally:
         if frontend is not None:
-            _terminate_process_group(frontend)
+            _terminate_process_group(frontend, pgid=frontend_pgid, grace_seconds=grace_seconds)
         if backend is not None:
-            _terminate_process_group(backend)
+            _terminate_process_group(backend, pgid=backend_pgid, grace_seconds=grace_seconds)
         signal.signal(signal.SIGINT, prev_int)
         signal.signal(signal.SIGTERM, prev_term)
 

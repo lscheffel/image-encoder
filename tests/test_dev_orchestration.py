@@ -219,3 +219,122 @@ def test_make_help_and_missing_config_checks() -> None:
     )
     assert dry.returncode == 0
     assert "scripts/dev_stack.py" in dry.stdout
+
+
+# --- GUI31-PROC-001: Process group cleanup when leader exits with live descendant ---
+
+
+def _is_pid_alive_non_zombie(pid: int) -> bool:
+    """Distinguish a running process from a terminated/zombie process on POSIX."""
+    stat_path = Path(f"/proc/{pid}/stat")
+    if stat_path.exists():
+        try:
+            content = stat_path.read_text(encoding="utf-8")
+            # State char follows the closing ')' of comm field.
+            after_comm = content.rsplit(")", 1)[1].strip()
+            state = after_comm.split()[0]
+            return state not in ("Z", "X", "x")
+        except (OSError, IndexError, ValueError):
+            return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+
+
+def _wait_for_pid_file(pid_file: Path, *, timeout: float = 3.0) -> int:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if pid_file.is_file():
+            raw = pid_file.read_text(encoding="utf-8").strip()
+            if raw.isdigit():
+                return int(raw)
+        time.sleep(0.02)
+    raise AssertionError(f"Timed out waiting for descendant PID in {pid_file}")
+
+
+def _wait_until_dead(pid: int, *, timeout: float = 3.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not _is_pid_alive_non_zombie(pid):
+            return True
+        time.sleep(0.03)
+    return not _is_pid_alive_non_zombie(pid)
+
+
+def test_t1_terminate_process_group_kills_descendant_after_leader_exit(tmp_path: Path) -> None:
+    child_pid_file = tmp_path / "child.pid"
+    leader_script = (
+        "import pathlib, subprocess, sys; "
+        f"c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+        f"pathlib.Path({str(child_pid_file)!r}).write_text(str(c.pid), encoding='utf-8')"
+    )
+    leader = subprocess.Popen([sys.executable, "-c", leader_script], start_new_session=True)
+    stable_pgid = leader.pid
+    child_pid = _wait_for_pid_file(child_pid_file)
+    leader.wait(timeout=3.0)
+    assert leader.poll() is not None
+    assert _is_pid_alive_non_zombie(child_pid) is True
+
+    dev_stack._terminate_process_group(leader, pgid=stable_pgid, grace_seconds=1.0)
+    assert _wait_until_dead(child_pid), f"Descendant PID {child_pid} survived leader exit cleanup!"
+
+
+def test_t2_run_dev_stack_cleans_descendant_on_leader_unexpected_exit(tmp_path: Path) -> None:
+    backend_child_file = tmp_path / "backend_child.pid"
+    frontend_child_file = tmp_path / "frontend_child.pid"
+
+    backend_script = (
+        "import pathlib, subprocess, sys; "
+        f"c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+        f"pathlib.Path({str(backend_child_file)!r}).write_text(str(c.pid), encoding='utf-8'); "
+        "sys.exit(7)"
+    )
+    frontend_script = (
+        "import pathlib, subprocess, sys, time; "
+        f"c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+        f"pathlib.Path({str(frontend_child_file)!r}).write_text(str(c.pid), encoding='utf-8'); "
+        "time.sleep(30)"
+    )
+    rc = dev_stack.run_dev_stack(
+        backend_cmd=[sys.executable, "-c", backend_script],
+        frontend_cmd=[sys.executable, "-c", frontend_script],
+        poll_interval=0.05,
+        grace_seconds=1.0,
+    )
+    assert rc == 7
+    b_child = int(backend_child_file.read_text(encoding="utf-8").strip())
+    assert _wait_until_dead(b_child), f"Backend descendant {b_child} survived unexpected exit!"
+    if frontend_child_file.is_file():
+        f_child = int(frontend_child_file.read_text(encoding="utf-8").strip())
+        assert _wait_until_dead(f_child), f"Frontend descendant {f_child} survived peer exit!"
+
+
+def test_t3_sigterm_cleans_surviving_descendant_when_leader_exits_first(tmp_path: Path) -> None:
+    child_pid_file = tmp_path / "sigterm_child.pid"
+    backend_script = (
+        "import os, pathlib, signal, subprocess, sys, time; "
+        "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)']); "
+        f"pathlib.Path({str(child_pid_file)!r}).write_text(str(c.pid), encoding='utf-8'); "
+        "signal.signal(signal.SIGTERM, lambda *_: os._exit(0)); "
+        "time.sleep(30)"
+    )
+    sup_code = (
+        "import sys, importlib.util; "
+        f"s = importlib.util.spec_from_file_location('d', {str(_DEV_STACK_PATH)!r}); "
+        "m = importlib.util.module_from_spec(s); s.loader.exec_module(m); "
+        "sys.exit(m.run_dev_stack("
+        f"backend_cmd=[sys.executable, '-c', {backend_script!r}], "
+        "frontend_cmd=[sys.executable, '-c', 'import time; time.sleep(30)'], "
+        "poll_interval=0.05, grace_seconds=1.0))"
+    )
+    sup = subprocess.Popen([sys.executable, "-c", sup_code])
+    child_pid = _wait_for_pid_file(child_pid_file)
+    assert _is_pid_alive_non_zombie(child_pid) is True
+
+    os.kill(sup.pid, signal.SIGTERM)
+    rc = sup.wait(timeout=5.0)
+    assert rc == 0
+    assert _wait_until_dead(child_pid), f"Descendant {child_pid} survived SIGTERM cleanup!"
+
