@@ -223,19 +223,63 @@ def test_e2e_doctor_reports_integrated_after_wiring() -> None:
 
 def test_c1_icc_validation_rejects_malformed_and_truncated() -> None:
     ok_short, r_short = validate_icc_profile_bytes(b"short")
-    assert not ok_short and "icc_header_too_short" in r_short
+    assert not ok_short and "icc_header_or_tag_count_too_short" in r_short
 
+    # 128..131-byte headers missing mandatory 4-byte tag count must be rejected.
+    for length in (128, 129, 130, 131):
+        hdr = bytearray(length)
+        hdr[0:4] = length.to_bytes(4, "big")
+        hdr[16:20] = b"RGB "
+        hdr[36:40] = b"acsp"
+        ok_len, r_len = validate_icc_profile_bytes(bytes(hdr))
+        assert not ok_len and "icc_header_or_tag_count_too_short" in r_len
+
+    # 132-byte minimum container with zero tags must be rejected.
+    zero_tags = bytearray(132)
+    zero_tags[0:4] = (132).to_bytes(4, "big")
+    zero_tags[16:20] = b"RGB "
+    zero_tags[36:40] = b"acsp"
+    zero_tags[128:132] = (0).to_bytes(4, "big")
+    ok_zero, r_zero = validate_icc_profile_bytes(bytes(zero_tags))
+    assert not ok_zero and "icc_empty_tag_table" in r_zero
+
+    # Bad magic signature.
     fake = bytearray(132)
     fake[0:4] = (132).to_bytes(4, "big")
     fake[16:20] = b"RGB "
-    fake[36:40] = b"XXXX"  # bad magic
+    fake[36:40] = b"XXXX"
     ok_magic, r_magic = validate_icc_profile_bytes(bytes(fake))
     assert not ok_magic and "icc_missing_acsp_signature" in r_magic
 
+    # Declared size > actual (truncated).
     fake[36:40] = b"acsp"
-    fake[0:4] = (200).to_bytes(4, "big")  # declared > actual (truncated)
+    fake[0:4] = (200).to_bytes(4, "big")
     ok_trunc, r_trunc = validate_icc_profile_bytes(bytes(fake))
     assert not ok_trunc and "icc_size_mismatch" in r_trunc
+
+    # Tag offset overlapping header/tag table (table_end = 132 + 12 = 144).
+    overlap = bytearray(148)
+    overlap[0:4] = (148).to_bytes(4, "big")
+    overlap[16:20] = b"RGB "
+    overlap[36:40] = b"acsp"
+    overlap[128:132] = (1).to_bytes(4, "big")
+    overlap[132:136] = b"desc"
+    overlap[136:140] = (100).to_bytes(4, "big")  # overlaps header
+    overlap[140:144] = (8).to_bytes(4, "big")
+    ok_ov, r_ov = validate_icc_profile_bytes(bytes(overlap))
+    assert not ok_ov and "icc_tag_overlaps_header_or_table" in r_ov
+
+    # Valid minimal profile with 1 tag pointing at valid non-overlapping data offset.
+    valid = bytearray(152)
+    valid[0:4] = (152).to_bytes(4, "big")
+    valid[16:20] = b"RGB "
+    valid[36:40] = b"acsp"
+    valid[128:132] = (1).to_bytes(4, "big")
+    valid[132:136] = b"desc"
+    valid[136:140] = (144).to_bytes(4, "big")
+    valid[140:144] = (8).to_bytes(4, "big")
+    ok_val, r_val = validate_icc_profile_bytes(bytes(valid))
+    assert ok_val and r_val == "ok"
 
 
 def test_c1_e2e_malformed_icc_fails_closed(
