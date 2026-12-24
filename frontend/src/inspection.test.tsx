@@ -236,9 +236,10 @@ describe("GUI-6 InspectionWorkspace", () => {
     );
   });
 
-  it("creates handoff only on explicit user action, supports dry_run, status lookup, and surfaces PathGuard errors without credential leakage", async () => {
+  it("creates handoff only on explicit user action, separates dry_run preview from persisted create, supports status lookup, and surfaces PathGuard errors without credential leakage", async () => {
     const handoffBodies: Array<Record<string, unknown>> = [];
     let handoffCalls = 0;
+    let statusGetCalls = 0;
 
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
@@ -267,19 +268,21 @@ describe("GUI-6 InspectionWorkspace", () => {
             400
           );
         }
+        const rid = body.dry_run ? "req-dry-1" : "req-real-1";
         return jsonResponse({
           schema_version: "1.0",
           command: "handoff.create",
           ok: true,
           exit_code: 0,
           dry_run: Boolean(body.dry_run),
-          summary: { request_id: "req-123", state: "pending" },
-          data: { request_id: "req-123", state: "pending" },
+          summary: { request_id: rid, state: "pending" },
+          data: { request_id: rid, state: "pending" },
           warnings: [],
           errors: [],
         });
       }
-      if (url.includes("/api/v1/handoff/req-123") && method === "GET") {
+      if (url.includes("/api/v1/handoff/req-real-1") && method === "GET") {
+        statusGetCalls += 1;
         expect(url).toContain("handoff_root=%2Fallowed%2Fhandoff");
         return jsonResponse({
           schema_version: "1.0",
@@ -287,8 +290,8 @@ describe("GUI-6 InspectionWorkspace", () => {
           ok: true,
           exit_code: 0,
           dry_run: false,
-          summary: { request_id: "req-123", state: "pending" },
-          data: { request_id: "req-123", state: "pending" },
+          summary: { request_id: "req-real-1", state: "pending" },
+          data: { request_id: "req-real-1", state: "pending" },
           warnings: [],
           errors: [],
         });
@@ -319,12 +322,19 @@ describe("GUI-6 InspectionWorkspace", () => {
       "outside_allowed_roots"
     );
 
-    // Valid dry_run creation + exact payload + no credential leakage
+    // 1. dry_run=true shows preview, does NOT populate lookup fields, does NOT trigger status GET.
     fireEvent.change(screen.getByLabelText("handoff_root"), {
       target: { value: "/allowed/handoff" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Criar handoff" }));
-    expect(await screen.findByTestId("handoff-result")).toHaveTextContent("req-123");
+    expect(await screen.findByTestId("handoff-result")).toHaveTextContent("req-dry-1");
+    expect(screen.getByTestId("handoff-result")).toHaveTextContent("não persistida");
+    expect(screen.getByTestId("handoff-feedback")).toHaveTextContent(
+      "Simulação concluída (não persistida)"
+    );
+    expect(screen.getByLabelText("request_id para consulta")).toHaveValue("");
+    expect(screen.getByLabelText("handoff_root para consulta")).toHaveValue("");
+    expect(statusGetCalls).toBe(0);
     expect(handoffBodies[1]).toEqual({
       handoff_root: "/allowed/handoff",
       source_path: "/allowed/src/a.jpg",
@@ -335,8 +345,16 @@ describe("GUI-6 InspectionWorkspace", () => {
     });
     expect(JSON.stringify(handoffBodies[1])).not.toContain("secret-session-tok");
 
-    // Status lookup with request_id + handoff_root
+    // 2. Effective create (dry_run=false) populates lookup fields and status GET works.
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("button", { name: "Criar handoff" }));
+    expect(await screen.findByTestId("handoff-result")).toHaveTextContent("req-real-1");
+    expect(screen.getByLabelText("request_id para consulta")).toHaveValue("req-real-1");
+    expect(screen.getByLabelText("handoff_root para consulta")).toHaveValue("/allowed/handoff");
+    expect(JSON.stringify(handoffBodies[2])).not.toContain("secret-session-tok");
+
     fireEvent.click(screen.getByRole("button", { name: "Consultar status" }));
     expect(await screen.findByTestId("handoff-lookup-result")).toHaveTextContent("pending");
+    expect(statusGetCalls).toBe(1);
   });
 });

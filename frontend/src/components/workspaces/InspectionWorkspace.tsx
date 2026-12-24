@@ -206,15 +206,20 @@ export function InspectionWorkspace({ apiClient }: { apiClient: LoopbackApiClien
           : typeof res.data.request_id === "string"
             ? res.data.request_id
             : "";
-      if (createdId) {
+      const isEffectiveCreate = !res.dry_run && res.ok;
+      if (isEffectiveCreate && createdId) {
         setLookupRequestId(createdId);
         setLookupRoot(handoffRoot.trim());
       }
       setHandoffFeedback({
-        tone: res.ok ? "operational" : "blocked",
-        label: res.dry_run ? "Simulação concluída (dry_run)" : "Handoff criado",
+        tone: res.ok ? (res.dry_run ? "info" : "operational") : "blocked",
+        label: res.dry_run
+          ? "Simulação concluída (não persistida)"
+          : "Handoff criado",
         detail: createdId
-          ? `request_id=${createdId}`
+          ? res.dry_run
+            ? `Prévia request_id=${createdId} (nenhum manifesto handoff.json foi gravado).`
+            : `request_id=${createdId}`
           : `exit_code=${res.exit_code}`,
       });
     } catch (err) {
@@ -632,6 +637,11 @@ export function InspectionWorkspace({ apiClient }: { apiClient: LoopbackApiClien
               <div>state: {handoffResult.summary.state}</div>
             )}
             <div>dry_run: {String(handoffResult.dry_run)}</div>
+            {handoffResult.dry_run && (
+              <div className="text-[var(--text-muted)]">
+                Simulação não persistida — nenhum handoff.json foi gravado.
+              </div>
+            )}
           </div>
         )}
 
