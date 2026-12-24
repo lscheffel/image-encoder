@@ -111,16 +111,23 @@ def test_static_serving_spa_fallback_api_isolation_and_traversal_defense(tmp_pat
     assert "console.log('ok');" in r_js.text
     assert "immutable" in r_js.headers.get("cache-control", "")
 
-    # Direct reload on internal SPA routes serves index.html.
-    for spa_route in ("/operacoes", "/inspecao", "/sistema"):
+    # Direct reload on explicitly allowed SPA routes serves index.html.
+    for spa_route in ("/acervo", "/operacoes", "/inspecao", "/sistema"):
         r_spa = client.get(spa_route)
         assert r_spa.status_code == 200
         assert "APP" in r_spa.text
 
-    # Missing asset with extension returns 404 JSON (never masks with index.html).
-    r_missing = client.get("/assets/missing.js")
-    assert r_missing.status_code == 404
-    assert r_missing.json()["errors"][0]["code"] == "asset_not_found"
+    # Unknown extensionless routes MUST return structured JSON 404 (not index.html).
+    for unknown_route in ("/unknown", "/foo/bar"):
+        r_unk = client.get(unknown_route)
+        assert r_unk.status_code == 404
+        assert r_unk.json()["errors"][0]["code"] == "not_found"
+
+    # Missing assets under /assets (with OR without extension) MUST return JSON 404.
+    for missing_asset in ("/assets/missing.js", "/assets/nonexistent"):
+        r_missing = client.get(missing_asset)
+        assert r_missing.status_code == 404
+        assert r_missing.json()["errors"][0]["code"] == "asset_not_found"
 
     # Unknown API route returns JSON 404 (requires session cookie; middleware guards /api/v1/*).
     r_api_other = client.get("/api/unknown")

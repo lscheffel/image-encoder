@@ -2,7 +2,8 @@
 
 - **Data:** `2026-12-20`
 - **Branch de consolidação:** `feat/phase5b-ffmpeg-perceptual-calibration` (HEAD funcional `025e0134709e27b8843eb0a28b821a3e3c5a45b6`)
-- **Escopo:** `M0 — Canonical State Consolidation` (baseline técnica das Fases 0–5B Rev. 4)
+- **Escopo atual (`Unreleased` em `feat/gui-mvp`):** baseline `0.1.0` (`M0`) + Standalone GUI MVP (`GUI-1`..`GUI-6` aprovadas; `GUI-7`/`GUI-7.1` aguardando adjudicação final). **Nenhuma nova versão foi lançada nem mesclada em `main`.**
+- **Limitações atuais da GUI Standalone:** sem seletor de catálogo/multi-catálogo (catálogo SQLite dev fixo via `scripts/dev_config.py`), raízes da GUI em memória, `FastAPI + Uvicorn` apenas no extra `[web]`, validação Win32 (`Job Object`/`STARTUPINFOEXW`) feita via mocks em Linux/WSL2, sem Chrome/Playwright E2E, `ADR-011` permanece `ACCEPTED — NOT ARCHIVED`.
 
 ---
 

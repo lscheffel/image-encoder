@@ -1,8 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { App } from "./App";
+import { beforeEach, describe, expect, it } from "vitest";
+import { App, parseWorkspacePath } from "./App";
 
 describe("GUI-3 AppShell, workspaces, themes, and CommandPalette", () => {
+  beforeEach(() => {
+    window.history.replaceState(null, "", "/");
+  });
   it("renders all five persistent structural slots and exposes operational invariants", () => {
     render(<App />);
     expect(screen.getByTestId("slot-global-header")).toBeInTheDocument();
@@ -68,5 +71,34 @@ describe("GUI-3 AppShell, workspaces, themes, and CommandPalette", () => {
 
     expect(document.documentElement.getAttribute("data-theme")).toBe("midnight");
     expect(screen.queryByLabelText("Filtrar comandos")).not.toBeInTheDocument();
+  });
+
+  it("synchronizes URL pathname with active workspace, unknown routes, and Back/Forward popstate", () => {
+    expect(parseWorkspacePath("/")).toBe("acervo");
+    expect(parseWorkspacePath("/acervo")).toBe("acervo");
+    expect(parseWorkspacePath("/operacoes")).toBe("operacoes");
+    expect(parseWorkspacePath("/inspecao")).toBe("inspecao");
+    expect(parseWorkspacePath("/sistema")).toBe("sistema");
+    expect(parseWorkspacePath("/nao-existe")).toBe("not_found");
+
+    // Initial load at /operacoes restores Operações.
+    window.history.replaceState(null, "", "/operacoes");
+    const { unmount } = render(<App />);
+    expect(screen.getByRole("heading", { name: "Operações" })).toBeInTheDocument();
+    // Selecting another workspace updates pathname without reload.
+    fireEvent.click(screen.getByRole("button", { name: "Sistema" }));
+    expect(window.location.pathname).toBe("/sistema");
+    expect(screen.getByRole("heading", { name: "Sistema" })).toBeInTheDocument();
+
+    // Popstate Back/Forward restores workspace.
+    window.history.replaceState(null, "", "/inspecao");
+    fireEvent(window, new PopStateEvent("popstate"));
+    expect(screen.getByRole("heading", { name: "Inspeção" })).toBeInTheDocument();
+    unmount();
+
+    // Unknown route does NOT silently select Acervo.
+    window.history.replaceState(null, "", "/nao-existe");
+    render(<App />);
+    expect(screen.getByTestId("route-not-found")).toBeInTheDocument();
   });
 });

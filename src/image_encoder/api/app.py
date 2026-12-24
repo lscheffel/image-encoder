@@ -178,9 +178,7 @@ def create_app(
     app.state.jobs = jobs
 
     class LoopbackSecurityMiddleware(BaseHTTPMiddleware):
-        async def dispatch(
-            self, request: Request, call_next: RequestResponseEndpoint
-        ) -> Response:
+        async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
             # 1. Reject duplicate/ambiguous security headers.
             raw_headers: list[tuple[bytes, bytes]] = request.scope.get("headers", [])
             header_counts: dict[str, int] = {}
@@ -544,9 +542,7 @@ def create_app(
 
     # --- Operations (async jobs + SSE + cooperative cancellation) ---
 
-    def _build_operation_runner(
-        kind: str, payload: dict[str, Any]
-    ) -> tuple[JobRunner, RootLease | None]:
+    def _build_operation_runner(kind: str, payload: dict[str, Any]) -> tuple[JobRunner, RootLease | None]:
         if kind in overrides:
             return overrides[kind], None
 
@@ -568,6 +564,7 @@ def create_app(
         if kind == "archive":
             dry_run = bool(payload.get("dry_run", False))
             if dry_run:
+
                 def _archive_plan_runner(
                     _op_id: str,
                     _emit: Any,
@@ -947,6 +944,9 @@ def create_app(
 
     if static_root is not None:
         index_html = static_root / "index.html"
+        allowed_spa_routes: frozenset[str] = frozenset(
+            {"", "index.html", "acervo", "operacoes", "inspecao", "sistema"}
+        )
 
         @app.get("/{full_path:path}")
         def serve_frontend(full_path: str) -> Response:
@@ -976,7 +976,9 @@ def create_app(
                     content=_envelope_error(403, "path_traversal_rejected", "Path traversal is forbidden."),
                 )
 
-            if not parts or decoded == "index.html":
+            rel = "/".join(parts)
+            # Explicit allowlist for SPA client routes only (GUI7-BLOCKER-02).
+            if rel in allowed_spa_routes:
                 return FileResponse(
                     index_html,
                     headers={
@@ -985,7 +987,6 @@ def create_app(
                     },
                 )
 
-            rel = "/".join(parts)
             candidate = (static_root / rel).resolve(strict=False)
             if not candidate.is_relative_to(static_root):
                 return JSONResponse(
@@ -993,33 +994,34 @@ def create_app(
                     content=_envelope_error(403, "path_traversal_rejected", "Asset escapes static root."),
                 )
 
-            if candidate.is_file():
-                cache_control = (
-                    "public, max-age=31536000, immutable"
-                    if rel.startswith("assets/")
-                    else "no-cache"
-                )
-                return FileResponse(
-                    candidate,
-                    headers={
-                        "Cache-Control": cache_control,
-                        "X-Content-Type-Options": "nosniff",
-                    },
+            # Requests under /assets must NEVER receive index.html fallback.
+            if rel == "assets" or rel.startswith("assets/"):
+                if candidate.is_file():
+                    return FileResponse(
+                        candidate,
+                        headers={
+                            "Cache-Control": "public, max-age=31536000, immutable",
+                            "X-Content-Type-Options": "nosniff",
+                        },
+                    )
+                return JSONResponse(
+                    status_code=404,
+                    content=_envelope_error(404, "asset_not_found", f"Static asset not found: /{rel}"),
                 )
 
-            # SPA fallback strictly for extensionless frontend client routes.
-            if "." not in parts[-1]:
+            if candidate.is_file():
                 return FileResponse(
-                    index_html,
+                    candidate,
                     headers={
                         "Cache-Control": "no-cache",
                         "X-Content-Type-Options": "nosniff",
                     },
                 )
 
+            code = "asset_not_found" if "." in parts[-1] else "not_found"
             return JSONResponse(
                 status_code=404,
-                content=_envelope_error(404, "asset_not_found", f"Static asset not found: /{rel}"),
+                content=_envelope_error(404, code, f"Route or asset not found: /{rel}"),
             )
 
     return app

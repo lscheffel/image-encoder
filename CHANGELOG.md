@@ -4,19 +4,20 @@ Todas as mudanças notáveis deste projeto são documentadas neste arquivo, segu
 
 ---
 
-## [Unreleased] — Milestone `M0` (Consolidação Canônica)
+## [Unreleased] — Standalone GUI MVP (`feat/gui-mvp`, não mesclada em `main`)
 
 ### Added
-- `M0 Rev. 2`: reconciliado front matter e seções obsoletas de `ADR-004`, `ADR-006`, `ADR-008`, `ADR-009` e `ADR-009-TODO.md`; expandido `TD-008` com `ADR-007-ER.md`; desmembrado `TD-009` em `TD-009` (proveniência `git_dirty=True`) e `TD-011` (CI ausente); adicionada política de ownership em `tech-debt-registry.json`; corrigidas contagens e proveniência de versão (`adr-archive` skill `v3.1.0` vs template ER `v2.1.0`) em `DOCUMENTATION_AUDIT_REPORT.md`.
-- Registro estruturado de débito técnico em `docs/governance/tech-debt-registry.json` (`TD-001`..`TD-011`).
-- Documentação canônica completa dos 6 pilares: `CHANGELOG.md`, `USAGE.md`, `RELEASE-NOTES.md`, `STATE.md`, e atualização de `README.md` e `AGENTS.md`.
-- Mapa de documentação e disposição de artefatos (`docs/DOCUMENTATION_MAP.md`), relatório de auditoria (`docs/DOCUMENTATION_AUDIT_REPORT.md`) e avaliação de prontidão do próximo marco (`docs/NEXT_MILESTONE_READINESS.md`).
-- `ADR-007-ER.md` gerado algoritmicamente via `spx adr archive ADR-007` (com `ADR-007` e seu Decision Set arquivados em `docs/adr/archive/`).
+- **GUI Standalone MVP (`ADR-011` / `DEC-012` / `TD-006` `IN_PROGRESS`):**
+  - `GUI-1` / `GUI-1.1`: API loopback opcional `[web]` (`FastAPI + Uvicorn`, `dependencies = []` no core), `LoopbackSecurityMiddleware`, cookie `HttpOnly; SameSite=Strict`, CSRF em memória JS, `bootstrap-info` same-origin, `PathGuard`, `JobRegistry` com `PromotionGuard` atômico e shutdown gracioso.
+  - `GUI-2` / `GUI-2.1` / `GUI-2.2`: contratos puros em `application/` (`ProgressEvent`, `CancellationToken`, paginação keyset read-only `list_assets`, `list_derivations`, `list_review_queue`).
+  - `GUI-3` / `GUI-3.1`: shell React 19 + Vite 6 + TS + Tailwind v4 (`darkroom`/`midnight`/`light`), `CommandPalette`, orquestração `make dev` / `scripts/dev_stack.py` com proxy same-origin Vite e catálogo dev fixo (`scripts/dev_config.py`).
+  - `GUI-4`..`GUI-4.4`: gerenciamento de raízes em memória (`PathGuard` + `RootLease` atômico), seletor nativo cross-platform (`DirectoryPicker` com Job Object / `STARTUPINFOEXW` / `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`, testado via mocks em Linux/WSL2) e workspaces `Acervo` e `Sistema`.
+  - `GUI-5`: workspace `Operações` com submissão explícita (`scan`/`ingest`/`dedup`/`encode`/`archive`), SSE same-origin com `Last-Event-ID` replay, cancelamento cooperativo orientado a capacidades e invalidação/recuperação de sessão expirada.
+  - `GUI-6`: workspace `Inspeção` com fila `review_required` (warnings/reason codes literais), derivações paginadas sem arestas fabricadas e handoff explícito (separação entre prévia `dry_run` e criação efetiva).
+  - `GUI-7` / `GUI-7.1`: serving estático de produção same-origin via `image-encoder serve --static-dir frontend/dist` com allowlist explícita de rotas SPA (`/`, `/acervo`, `/operacoes`, `/inspecao`, `/sistema`), sincronização URL/History/`popstate` no frontend, testes HTTP/subprocesso E2E reais (`tests/test_gui7_standalone_e2e.py`) e reconciliação documental.
 
 ### Changed
-- Corrigidos links relativos quebrados em `docs/adr/frozen/ADR-001.md`, `docs/adr/ADR-004.md` e `docs/adr/ADR-006.md`.
-- Reconciliado `docs/PLANO-ACAO-BILATERAL-GARIMPO.md` com o estado efetivo das Fases 5A, 5B (Rev. 1–4) e `M0`.
-- Esclarecida a distinção entre `ADR-008/DEC-014` (limiares perceptuais e `hdr_strict`, ainda aberto) e `ADR-009/DEC-014` (Modelo B CLI JSON, concluído).
+- **M0 (Consolidação Canônica):** reconciliado front matter de `ADR-004`, `ADR-006`, `ADR-008`, `ADR-009` e `ADR-009-TODO.md`; registro estruturado de débito técnico em `docs/governance/tech-debt-registry.json`; `ADR-007-ER.md` gerado via `spx adr archive ADR-007`.
 
 ---
 

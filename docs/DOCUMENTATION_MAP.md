@@ -23,7 +23,7 @@
 | **Roadmap consolidado M1 + Corpus + GUI Web** | [`docs/M1-CORPUS-GUI-ROADMAP.md`](./M1-CORPUS-GUI-ROADMAP.md) | Especificação para adjudicação bilateral (corpora, fontes, GUI Web standalone/hosted, contratos mínimos e reavaliação 4D) |
 | **Plano de aquisição do corpus e licenças** | [`docs/CORPUS-ACQUISITION-PLAN.md`](./CORPUS-ACQUISITION-PLAN.md) | Lista mínima de aquisição, segregação por licença (`CC0`/`Permissiva`/`Freeware`/`CC-BY-SA`/excluídos) e manifesto |
 | **Contratos de aplicação (GUI Web)** | [`docs/APPLICATION-CONTRACTS-GUI.md`](./APPLICATION-CONTRACTS-GUI.md) | Especificação técnica de `ProgressEvent`, `CancellationToken` e consultas paginadas read-only |
-| **Proposta ADR-011 (API Loopback Standalone)** | [`docs/adr/ADR-011.md`](./adr/ADR-011.md) (`BP`, `TODO`, `PI`) | Quadra SOTA `PROPOSED` para API HTTP loopback mínima do modo Standalone (`TD-006` segue `DEFERRED`) |
+| **ADR-011 (API Loopback Standalone)** | [`docs/adr/ADR-011.md`](./adr/ADR-011.md) (`BP`, `TODO`, `PI`) | **`ACCEPTED` — NÃO arquivada** (`DEC-012`: `FastAPI + Uvicorn` em `[web]`; `TD-006` `IN_PROGRESS` para Standalone MVP; `GUI-1`..`GUI-6` aprovadas, `GUI-7`/`GUI-7.1` em adjudicação final) |
 | **Auditoria de documentação** | [`docs/DOCUMENTATION_AUDIT_REPORT.md`](./DOCUMENTATION_AUDIT_REPORT.md) | Relatório de conformidade `technical-documentation` (Fase 7) |
 | **Protocolo de benchmark** | [`docs/BENCHMARK-PROTOCOL.md`](./BENCHMARK-PROTOCOL.md) | Protocolo pronto para reativação de `ADR-001` |
 | **Evidência de calibração** | [`docs/reports/calibration/sdr-calibration-report.md`](./reports/calibration/sdr-calibration-report.md) (`.json`) | Evidência exploratória sintética (Rev. 3) — **não** ativa limiares |

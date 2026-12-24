@@ -8,7 +8,7 @@
 
 Sistema **local-first**, com **zero dependências Python obrigatórias em runtime**, para gestão do ciclo de vida de acervos multimídia pessoais: ingestão defensiva, identidade imutável (`Blob` / `Asset` / `Derivation` / `Location`), Ledger transacional (`SQLite WAL` + manifestos JSONL selados), deduplicação não-destrutiva em 3 níveis, empacotamento de *cold archive* em shards ZIP (`STORE`, ZIP64), **Quality Gate** independente do encoder, integração bilateral desacoplada com [`image-rotation`](../image-rotation) e conversão em lote declarativa **No-Worse-Off**.
 
-> **Estado atual (`M0` — Consolidação Canônica):** Fases **3A–3D**, **4A**, **4B / 4B.5 / 4B.6**, **4C**, **5A** e **5B (Rev. 1–4)** concluídas. **Perfis oficiais permanecem não calibrados** (`parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope="structural_only"`). API local / Web UI (Fase 4D) permanece postergada.
+> **Estado atual (`feat/gui-mvp`):** Fases **3A–3D**, **4A**, **4B / 4B.5 / 4B.6**, **4C**, **5A** e **5B (Rev. 1–4)** concluídas. **GUI Web Standalone MVP (`ADR-011` / `DEC-012` / `TD-006`):** `GUI-1`..`GUI-6` aprovadas e encerradas; `GUI-7` / `GUI-7.1` (serving estático same-origin via `image-encoder serve --static-dir frontend/dist`, URL routing `/`, `/acervo`, `/operacoes`, `/inspecao`, `/sistema`, testes E2E HTTP reais e reconciliação documental) aguardam adjudicação final. **Perfis oficiais permanecem não calibrados** (`parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope="structural_only"`, `hdr_strict.operational=False`). `FastAPI + Uvicorn` ficam exclusivamente no extra opcional `[web]` (`dependencies = []` no core).
 
 ---
 
