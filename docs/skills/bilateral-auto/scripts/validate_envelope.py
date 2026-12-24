@@ -3,20 +3,28 @@
 
 Schema authority (SSOT): docs/skills/bilateral-auto/references/output-contract.md
 
-Constrained YAML subset (fails closed on unsupported syntax):
-- Supports space-indented mappings and lists, flow lists ([] / ["a", "b"]),
-  empty flow maps ({}), quoted strings, booleans, null/~, integers,
-  unquoted scalars, inline/line # comments, and | / > block scalars.
-- Rejects tabs in indentation, YAML anchors/aliases (& / *), tags (!!),
-  multi-document markers inside the envelope, unclosed quotes/brackets,
-  inconsistent indentation, and duplicate keys.
-- Preserves raw source key order so lexical `end` checks cannot be masked
-  by dict deduplication.
+Validation levels (aligned with output-contract.md §8):
+- Level 1 — Structural: YAML subset syntax, envelope root, `end` terminator,
+  required fields per role/profile, field types, UNKNOWN SHA constraints, and
+  duplicate-key detection.
+- Level 2 — Pairwise: matching stream_id, in_response_to continuity, monotonic
+  serial NNN within stream_id, allowed role transitions, explicit writer
+  transfer, WIP deltas across staged/unstaged/untracked, head_change_reason
+  when HEAD changes, and strict finding identity (claim OR severity mismatch).
+- Level 3 — Historical Chain / Ledger: immutable IDs, valid finding status
+  transitions, CRITICAL BLOCKER/MATERIAL implemented_by != verified_by,
+  compaction boundaries preserving OPEN findings, and canonical SHA-256 digest
+  verification when canonical segment input is provided (otherwise
+  DIGEST_UNVERIFIED).
+- Level 4 — External Factual Verification: OUT OF SCOPE for this validator.
 
-Epistemic boundary:
-- Implements Levels 1 (lexical), 2 (structural), and 3 (contextual/pairwise).
-- Level 4 external factual verification, human operator authentication, and
-  cognitive blind-first-pass isolation are explicitly OUT OF SCOPE.
+Constrained YAML subset (fails closed on unsupported syntax):
+- Supports space-indented mappings and lists, flow lists, empty flow maps ({}),
+  quoted strings, booleans, null/~, integers, plain scalars (including internal
+  apostrophes), inline/line # comments, and | / > block scalars.
+- Rejects tabs in indentation, YAML anchors/aliases (& / *), tags (!!),
+  document markers (--- / ...) inside the envelope, non-empty flow maps,
+  unclosed quotes/brackets, inconsistent indentation, and duplicate keys.
 """
 
 from __future__ import annotations
@@ -38,7 +46,6 @@ ENVELOPE_ROOT_TO_ROLE: dict[str, str] = {
 }
 VALID_PROFILES = frozenset({"LIGHT", "STANDARD", "CRITICAL"})
 VALID_MODES = frozenset({"AUTO", "EXPLICIT"})
-VALID_ROLES = frozenset({"GIVER", "TAKER", "REEVALUATOR", "CONSOLIDATOR"})
 VALID_END_STATUSES = frozenset(
     {"IN_PROGRESS", "AWAITING_OPERATOR", "RECOVERY_REQUIRED", "CLOSED"}
 )
@@ -77,6 +84,14 @@ VALID_RULING_DECISIONS = frozenset(
     }
 )
 VALID_BLIND_STAGES = frozenset({"INITIAL_BLIND", "POST_DISCLOSURE", "NOT_APPLICABLE"})
+ALLOWED_ROLE_TRANSITIONS: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("GIVER", "TAKER"),
+        ("TAKER", "REEVALUATOR"),
+        ("REEVALUATOR", "CONSOLIDATOR"),
+        ("CONSOLIDATOR", "GIVER"),
+    }
+)
 LEDGER_EVENT_REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     "finding_opened": ("ref_id", "severity", "claim"),
     "finding_status_changed": ("ref_id", "from_status", "to_status"),
@@ -90,6 +105,7 @@ LEDGER_EVENT_REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
 
 STREAM_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
 SERIAL_RE = re.compile(r"^BILAT-(\d{8})-(\d{3,})$")
+FINDING_ID_RE = re.compile(r"^AUD-\d{3,}$")
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_.-]*)\s*:(.*)$")
@@ -142,7 +158,13 @@ class ValidationResult:
         location: str | None = None,
     ) -> None:
         self.diagnostics.append(
-            Diagnostic(code=code, level=level, severity=severity, message=message, location=location)
+            Diagnostic(
+                code=code,
+                level=level,
+                severity=severity,
+                message=message,
+                location=location,
+            )
         )
         if severity == "ERROR":
             self.valid = False
@@ -198,7 +220,15 @@ class ParseFailure(Exception):
         self.line_no = line_no
 
 
+def _is_quote_open_boundary(line: str, idx: int) -> bool:
+    """Return True if a quote at `idx` can start a quoted scalar token."""
+    if idx == 0:
+        return True
+    return line[idx - 1] in " \t:,[{"
+
+
 def _strip_comment(line: str) -> str:
+    """Strip YAML comments (` #`) outside properly opened quoted scalars."""
     in_single = False
     in_double = False
     escaped = False
@@ -210,12 +240,13 @@ def _strip_comment(line: str) -> str:
             escaped = True
             continue
         if ch == "'" and not in_double:
-            in_single = not in_single
+            if in_single or _is_quote_open_boundary(line, idx):
+                in_single = not in_single
         elif ch == '"' and not in_single:
-            in_double = not in_double
-        elif ch == "#" and not in_single and not in_double:
-            if idx == 0 or line[idx - 1].isspace():
-                return line[:idx].rstrip()
+            if in_double or _is_quote_open_boundary(line, idx):
+                in_double = not in_double
+        elif ch == "#" and not in_single and not in_double and (idx == 0 or line[idx - 1].isspace()):
+            return line[:idx].rstrip()
     return line.rstrip()
 
 
@@ -231,7 +262,7 @@ def _parse_flow_list(raw: str, line_no: int) -> list[Any]:
     in_double = False
     escaped = False
     depth = 0
-    for ch in inner:
+    for idx, ch in enumerate(inner):
         if escaped:
             buf.append(ch)
             escaped = False
@@ -240,10 +271,10 @@ def _parse_flow_list(raw: str, line_no: int) -> list[Any]:
             buf.append(ch)
             escaped = True
             continue
-        if ch == "'" and not in_double:
+        if ch == "'" and not in_double and (in_single or _is_quote_open_boundary(inner, idx)):
             in_single = not in_single
             buf.append(ch)
-        elif ch == '"' and not in_single:
+        elif ch == '"' and not in_single and (in_double or _is_quote_open_boundary(inner, idx)):
             in_double = not in_double
             buf.append(ch)
         elif not in_single and not in_double:
@@ -280,7 +311,9 @@ def _parse_scalar(raw: str, line_no: int) -> Any:
         return OrderedMapping()
     if val.startswith("{"):
         raise ParseFailure(
-            "UNSUPPORTED_YAML_SYNTAX", "Non-empty flow mappings are not supported.", line_no
+            "UNSUPPORTED_YAML_SYNTAX",
+            "Non-empty flow mappings are not supported.",
+            line_no,
         )
     if val.startswith('"'):
         if len(val) < 2 or not val.endswith('"'):
@@ -322,9 +355,10 @@ def _extract_yaml_block(text: str) -> str:
 def parse_yaml_subset(raw_text: str) -> OrderedMapping:
     yaml_text = _extract_yaml_block(raw_text)
     raw_lines = yaml_text.splitlines()
-    tokens: list[tuple[int, int, str]] = []  # (line_no, indent, content)
+    tokens: list[tuple[int, int, str]] = []
     for line_no, raw_line in enumerate(raw_lines, 1):
-        if "\t" in raw_line[: len(raw_line) - len(raw_line.lstrip(" \t"))]:
+        leading = raw_line[: len(raw_line) - len(raw_line.lstrip(" \t"))]
+        if "\t" in leading:
             raise ParseFailure("MALFORMED_YAML", "Tabs are forbidden in YAML indentation.", line_no)
         stripped = _strip_comment(raw_line)
         if not stripped.strip():
@@ -343,10 +377,10 @@ def parse_yaml_subset(raw_text: str) -> OrderedMapping:
 
     pos = 0
 
-    def parse_block_scalar(parent_indent: int, start_line: int) -> str:
+    def parse_block_scalar(key_indent: int, start_line: int) -> str:
         nonlocal pos
         collected: list[str] = []
-        while pos < len(tokens) and tokens[pos][1] > parent_indent:
+        while pos < len(tokens) and tokens[pos][1] > key_indent:
             collected.append(tokens[pos][2])
             pos += 1
         if not collected:
@@ -359,7 +393,8 @@ def parse_yaml_subset(raw_text: str) -> OrderedMapping:
             raise ParseFailure("TRUNCATED", "Unexpected end of input.")
         line_no, indent, content = tokens[pos]
         if indent != expected_indent:
-            raise ParseFailure("MALFORMED_YAML", f"Unexpected indentation {indent} (expected {expected_indent}).", line_no)
+            msg = f"Unexpected indentation {indent} (expected {expected_indent})."
+            raise ParseFailure("MALFORMED_YAML", msg, line_no)
         if content == "-" or content.startswith("- "):
             return parse_list(expected_indent)
         return parse_mapping(expected_indent)
@@ -388,25 +423,28 @@ def parse_yaml_subset(raw_text: str) -> OrderedMapping:
                 key, val_raw = m.group(1), m.group(2).strip()
                 item_indent = expected_indent + 2
                 if val_raw == "":
-                    if pos >= len(tokens) or tokens[pos][1] <= expected_indent:
+                    if pos >= len(tokens) or tokens[pos][1] <= item_indent:
                         raise ParseFailure("TRUNCATED", f"Dangling key '{key}:' inside list item.", line_no)
                     item_map.set(key, parse_node(tokens[pos][1]), line_no)
                 elif val_raw in {"|", ">", "|-", ">-"}:
-                    item_map.set(key, parse_block_scalar(expected_indent, line_no), line_no)
+                    item_map.set(key, parse_block_scalar(item_indent, line_no), line_no)
                 else:
                     item_map.set(key, _parse_scalar(val_raw, line_no), line_no)
                 while pos < len(tokens) and tokens[pos][1] > expected_indent:
                     next_line, next_indent, next_content = tokens[pos]
                     if next_indent != item_indent:
-                        raise ParseFailure("MALFORMED_YAML", "Inconsistent indentation inside list mapping.", next_line)
+                        msg = "Inconsistent indentation inside list mapping."
+                        raise ParseFailure("MALFORMED_YAML", msg, next_line)
                     nm = KEY_RE.match(next_content)
                     if not nm:
-                        raise ParseFailure("MALFORMED_YAML", f"Expected mapping entry, got: {next_content}", next_line)
+                        msg = f"Expected mapping entry, got: {next_content}"
+                        raise ParseFailure("MALFORMED_YAML", msg, next_line)
                     nkey, nval_raw = nm.group(1), nm.group(2).strip()
                     pos += 1
                     if nval_raw == "":
                         if pos >= len(tokens) or tokens[pos][1] <= item_indent:
-                            raise ParseFailure("TRUNCATED", f"Dangling key '{nkey}:' at end of input.", next_line)
+                            msg = f"Dangling key '{nkey}:' at end of input."
+                            raise ParseFailure("TRUNCATED", msg, next_line)
                         item_map.set(nkey, parse_node(tokens[pos][1]), next_line)
                     elif nval_raw in {"|", ">", "|-", ">-"}:
                         item_map.set(nkey, parse_block_scalar(item_indent, next_line), next_line)
@@ -435,7 +473,8 @@ def parse_yaml_subset(raw_text: str) -> OrderedMapping:
             pos += 1
             if val_raw == "":
                 if pos >= len(tokens) or tokens[pos][1] <= expected_indent:
-                    raise ParseFailure("TRUNCATED", f"Dangling key '{key}:' without value or nested block.", line_no)
+                    msg = f"Dangling key '{key}:' without value or nested block."
+                    raise ParseFailure("TRUNCATED", msg, line_no)
                 mapping.set(key, parse_node(tokens[pos][1]), line_no)
             elif val_raw in {"|", ">", "|-", ">-"}:
                 mapping.set(key, parse_block_scalar(expected_indent, line_no), line_no)
@@ -447,21 +486,21 @@ def parse_yaml_subset(raw_text: str) -> OrderedMapping:
     if not isinstance(root, OrderedMapping):
         raise ParseFailure("MALFORMED_YAML", "Outer YAML document must be a mapping.", tokens[0][0])
     if pos < len(tokens):
-        raise ParseFailure("MALFORMED_YAML", "Unexpected trailing content after YAML document.", tokens[pos][0])
+        raise ParseFailure(
+            "MALFORMED_YAML",
+            "Unexpected trailing content after YAML document.",
+            tokens[pos][0],
+        )
     return root
 
 
 def _has_nested_end(obj: Any) -> bool:
     if isinstance(obj, OrderedMapping):
         for k, v, _ in obj.items_list:
-            if k == "end":
-                return True
-            if _has_nested_end(v):
+            if k == "end" or _has_nested_end(v):
                 return True
     elif isinstance(obj, list):
-        for item in obj:
-            if _has_nested_end(item):
-                return True
+        return any(_has_nested_end(item) for item in obj)
     return False
 
 
@@ -498,7 +537,9 @@ def _collect_duplicates(obj: Any, path: str, result: ValidationResult) -> None:
 
 
 def compute_canonical_segment_digest(entries: list[dict[str, Any]]) -> str:
-    payload = json.dumps(entries, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    payload = json.dumps(
+        entries, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
 
 
@@ -506,171 +547,366 @@ def _parse_serial(serial: Any) -> tuple[str, int] | None:
     if not isinstance(serial, str):
         return None
     m = SERIAL_RE.fullmatch(serial)
-    if not m:
-        return None
-    return m.group(1), int(m.group(2))
+    return (m.group(1), int(m.group(2))) if m else None
 
 
 def _validate_worktree_state(ws: Any, result: ValidationResult, location: str) -> None:
     if not isinstance(ws, OrderedMapping):
-        result.add("INVALID_WORKTREE_STATE", 2, f"{location} must be a typed mapping.", location=location)
+        result.add("INVALID_WORKTREE_STATE", 1, f"{location} must be a typed mapping.", location=location)
         return
     status = ws.get("status")
     if status not in VALID_WORKTREE_STATUSES:
-        result.add("INVALID_WORKTREE_STATE", 2, f"{location}.status '{status}' not in {sorted(VALID_WORKTREE_STATUSES)}.", location=location)
+        msg = f"{location}.status '{status}' not in {sorted(VALID_WORKTREE_STATUSES)}."
+        result.add("INVALID_WORKTREE_STATE", 1, msg, location=location)
     for key in ("staged", "unstaged", "untracked"):
         if key not in ws or not isinstance(ws.get(key), list):
-            result.add("INVALID_WORKTREE_STATE", 2, f"{location}.{key} must be a list.", location=location)
+            result.add("INVALID_WORKTREE_STATE", 1, f"{location}.{key} must be a list.", location=location)
     preserved = ws.get("preexisting_wip_preserved")
     if preserved not in (True, False, "NOT_APPLICABLE"):
-        result.add("INVALID_WORKTREE_STATE", 2, f"{location}.preexisting_wip_preserved must be bool or 'NOT_APPLICABLE'.", location=location)
+        msg = f"{location}.preexisting_wip_preserved must be bool or 'NOT_APPLICABLE'."
+        result.add("INVALID_WORKTREE_STATE", 1, msg, location=location)
 
 
 def _validate_authorization(auth: Any, result: ValidationResult) -> None:
     if not isinstance(auth, OrderedMapping):
-        result.add("INVALID_AUTHORIZATION", 2, "authorization must be a mapping.", location="authorization")
+        result.add("INVALID_AUTHORIZATION", 1, "authorization must be a mapping.", location="authorization")
         return
     status = auth.get("status")
     if status not in VALID_AUTH_STATUSES:
-        result.add("INVALID_AUTHORIZATION", 2, f"authorization.status '{status}' is invalid.", location="authorization.status")
+        result.add(
+            "INVALID_AUTHORIZATION",
+            1,
+            f"authorization.status '{status}' is invalid.",
+            location="authorization.status",
+        )
     if not isinstance(auth.get("required_for_next_action"), bool):
-        result.add("INVALID_AUTHORIZATION", 2, "authorization.required_for_next_action must be boolean.", location="authorization.required_for_next_action")
+        result.add(
+            "INVALID_AUTHORIZATION",
+            1,
+            "authorization.required_for_next_action must be boolean.",
+            location="authorization.required_for_next_action",
+        )
     for key in ("authorized_operations", "gated_operations", "scope", "prohibited"):
         if key not in auth or not isinstance(auth.get(key), list):
-            result.add("INVALID_AUTHORIZATION", 2, f"authorization.{key} must be a list.", location=f"authorization.{key}")
+            result.add(
+                "INVALID_AUTHORIZATION",
+                1,
+                f"authorization.{key} must be a list.",
+                location=f"authorization.{key}",
+            )
     if status == "OPERATOR_AUTHORIZED":
         ref = auth.get("operator_declaration_ref")
         if not isinstance(ref, str) or not ref.strip():
-            result.add("MISSING_OPERATOR_DECLARATION_REF", 2, "OPERATOR_AUTHORIZED requires non-empty operator_declaration_ref.", location="authorization.operator_declaration_ref")
+            result.add(
+                "MISSING_OPERATOR_DECLARATION_REF",
+                1,
+                "OPERATOR_AUTHORIZED requires non-empty operator_declaration_ref.",
+                location="authorization.operator_declaration_ref",
+            )
         if not isinstance(auth.get("authorized_operations"), list) or not auth.get("authorized_operations"):
-            result.add("INVALID_AUTHORIZATION", 2, "OPERATOR_AUTHORIZED requires non-empty authorized_operations.", location="authorization.authorized_operations")
+            result.add(
+                "INVALID_AUTHORIZATION",
+                1,
+                "OPERATOR_AUTHORIZED requires non-empty authorized_operations.",
+                location="authorization.authorized_operations",
+            )
         if not isinstance(auth.get("scope"), list) or not auth.get("scope"):
-            result.add("INVALID_AUTHORIZATION", 2, "OPERATOR_AUTHORIZED requires non-empty scope.", location="authorization.scope")
+            result.add(
+                "INVALID_AUTHORIZATION",
+                1,
+                "OPERATOR_AUTHORIZED requires non-empty scope.",
+                location="authorization.scope",
+            )
 
 
-def _validate_findings(findings: Any, result: ValidationResult) -> None:
+def _validate_findings(findings: Any, profile: Any, result: ValidationResult) -> dict[str, OrderedMapping]:
     if not isinstance(findings, list):
-        result.add("INVALID_FINDINGS", 2, "findings must be a list.", location="findings")
-        return
-    seen_ids: set[str] = set()
+        result.add("INVALID_FINDINGS", 1, "findings must be a list.", location="findings")
+        return {}
+    by_id: dict[str, OrderedMapping] = {}
     for idx, item in enumerate(findings):
         loc = f"findings[{idx}]"
         if not isinstance(item, OrderedMapping):
-            result.add("INVALID_FINDINGS", 2, f"{loc} must be a mapping.", location=loc)
+            result.add("INVALID_FINDINGS", 1, f"{loc} must be a mapping.", location=loc)
             continue
         fid = item.get("id")
         if not isinstance(fid, str) or not fid.strip():
-            result.add("INVALID_FINDINGS", 2, f"{loc}.id must be a non-empty string.", location=loc)
-        elif fid in seen_ids:
-            result.add("DUPLICATE_FINDING_ID", 3, f"Duplicate finding id '{fid}' in findings list.", location=loc)
+            result.add("INVALID_FINDINGS", 1, f"{loc}.id must be a non-empty string.", location=loc)
+        elif fid in by_id:
+            result.add("DUPLICATE_FINDING_ID", 3, f"Duplicate finding id '{fid}'.", location=loc)
         else:
-            seen_ids.add(fid)
-        if item.get("severity") not in VALID_SEVERITIES:
-            result.add("INVALID_FINDINGS", 2, f"{loc}.severity invalid.", location=loc)
+            by_id[fid] = item
+        for nullable_key in ("linked_from", "implemented_by", "verified_by"):
+            if nullable_key not in item:
+                result.add(
+                    "INVALID_FINDINGS",
+                    1,
+                    f"{loc}.{nullable_key} must be present (string or null).",
+                    location=loc,
+                )
+            elif item.get(nullable_key) is not None and not isinstance(item.get(nullable_key), str):
+                result.add(
+                    "INVALID_FINDINGS",
+                    1,
+                    f"{loc}.{nullable_key} must be string or null.",
+                    location=loc,
+                )
+        sev = item.get("severity")
+        if sev not in VALID_SEVERITIES:
+            result.add("INVALID_FINDINGS", 1, f"{loc}.severity invalid.", location=loc)
         if item.get("classification") not in VALID_CLASSIFICATIONS:
-            result.add("INVALID_FINDINGS", 2, f"{loc}.classification invalid.", location=loc)
-        if item.get("status") not in VALID_FINDING_STATUSES:
-            result.add("INVALID_FINDINGS", 2, f"{loc}.status invalid.", location=loc)
+            result.add("INVALID_FINDINGS", 1, f"{loc}.classification invalid.", location=loc)
+        fstatus = item.get("status")
+        if fstatus not in VALID_FINDING_STATUSES:
+            result.add("INVALID_FINDINGS", 1, f"{loc}.status invalid.", location=loc)
         for req_str in ("claim", "evidence", "impact", "authored_by"):
             if not isinstance(item.get(req_str), str) or not item.get(req_str).strip():
-                result.add("INVALID_FINDINGS", 2, f"{loc}.{req_str} must be a non-empty string.", location=loc)
+                result.add(
+                    "INVALID_FINDINGS",
+                    1,
+                    f"{loc}.{req_str} must be a non-empty string.",
+                    location=loc,
+                )
+        if (
+            profile == "CRITICAL"
+            and sev in {"BLOCKER", "MATERIAL"}
+            and fstatus in {"RESOLVED", "ACCEPTED_RESIDUAL", "REJECTED"}
+        ):
+            impl_by = item.get("implemented_by")
+            ver_by = item.get("verified_by")
+            if isinstance(impl_by, str) and impl_by and impl_by == ver_by:
+                result.add(
+                    "SELF_VERIFICATION_FORBIDDEN",
+                    3,
+                    f"{loc} ({fid}) requires implemented_by != verified_by for {sev} in CRITICAL.",
+                    location=loc,
+                )
+    return by_id
 
 
 def _validate_rulings(rulings: Any, result: ValidationResult) -> None:
     if not isinstance(rulings, list):
-        result.add("INVALID_RULINGS", 2, "rulings must be a list.", location="rulings")
+        result.add("INVALID_RULINGS", 1, "rulings must be a list.", location="rulings")
         return
     seen_ids: set[str] = set()
     for idx, item in enumerate(rulings):
         loc = f"rulings[{idx}]"
         if not isinstance(item, OrderedMapping):
-            result.add("INVALID_RULINGS", 2, f"{loc} must be a mapping.", location=loc)
+            result.add("INVALID_RULINGS", 1, f"{loc} must be a mapping.", location=loc)
             continue
         rid = item.get("id")
         if not isinstance(rid, str) or not rid.strip():
-            result.add("INVALID_RULINGS", 2, f"{loc}.id must be a non-empty string.", location=loc)
+            result.add("INVALID_RULINGS", 1, f"{loc}.id must be a non-empty string.", location=loc)
         elif rid in seen_ids:
-            result.add("DUPLICATE_RULING_ID", 3, f"Duplicate ruling id '{rid}' in rulings list.", location=loc)
+            result.add("DUPLICATE_RULING_ID", 3, f"Duplicate ruling id '{rid}'.", location=loc)
         else:
             seen_ids.add(rid)
         if item.get("authority") not in VALID_RULING_AUTHORITIES:
-            result.add("INVALID_RULINGS", 2, f"{loc}.authority invalid.", location=loc)
+            result.add("INVALID_RULINGS", 1, f"{loc}.authority invalid.", location=loc)
         if item.get("decision") not in VALID_RULING_DECISIONS:
-            result.add("INVALID_RULINGS", 2, f"{loc}.decision invalid.", location=loc)
-        if not isinstance(item.get("linked_findings"), list):
-            result.add("INVALID_RULINGS", 2, f"{loc}.linked_findings must be a list.", location=loc)
+            result.add("INVALID_RULINGS", 1, f"{loc}.decision invalid.", location=loc)
+        for req_str in ("subject", "rationale"):
+            if not isinstance(item.get(req_str), str) or not item.get(req_str).strip():
+                result.add(
+                    "INVALID_RULINGS",
+                    1,
+                    f"{loc}.{req_str} must be a non-empty string.",
+                    location=loc,
+                )
+        linked = item.get("linked_findings")
+        if not isinstance(linked, list):
+            result.add("INVALID_RULINGS", 1, f"{loc}.linked_findings must be a list.", location=loc)
+        else:
+            for ref in linked:
+                if not isinstance(ref, str) or not FINDING_ID_RE.fullmatch(ref):
+                    result.add(
+                        "INVALID_RULING_LINK",
+                        1,
+                        f"{loc}.linked_findings entry '{ref}' must match {FINDING_ID_RE.pattern}.",
+                        location=loc,
+                    )
 
 
-def _validate_ledger(ledger: Any, profile: Any, result: ValidationResult) -> None:
+def _validate_ledger(
+    ledger: Any,
+    profile: Any,
+    findings_by_id: dict[str, OrderedMapping],
+    result: ValidationResult,
+    canonical_segments_data: dict[str, list[dict[str, Any]]] | None = None,
+) -> list[OrderedMapping]:
     if ledger is None:
         if profile in {"STANDARD", "CRITICAL"}:
-            result.add("MISSING_REQUIRED_FIELD", 2, f"ledger is mandatory for profile '{profile}'.", location="ledger")
-        return
+            result.add(
+                "MISSING_REQUIRED_FIELD",
+                1,
+                f"ledger is mandatory for profile '{profile}'.",
+                location="ledger",
+            )
+        return []
     if not isinstance(ledger, OrderedMapping):
-        result.add("INVALID_LEDGER", 2, "ledger must be a mapping.", location="ledger")
-        return
+        result.add("INVALID_LEDGER", 1, "ledger must be a mapping.", location="ledger")
+        return []
     entries_count = ledger.get("entries_count")
     if not isinstance(entries_count, int) or isinstance(entries_count, bool) or entries_count < 0:
-        result.add("INVALID_LEDGER", 2, "ledger.entries_count must be a non-negative integer.", location="ledger.entries_count")
+        result.add(
+            "INVALID_LEDGER",
+            1,
+            "ledger.entries_count must be a non-negative integer.",
+            location="ledger.entries_count",
+        )
     segments = ledger.get("compacted_segments")
     if not isinstance(segments, list):
-        result.add("INVALID_LEDGER", 2, "ledger.compacted_segments must be a list.", location="ledger.compacted_segments")
+        result.add(
+            "INVALID_LEDGER",
+            1,
+            "ledger.compacted_segments must be a list.",
+            location="ledger.compacted_segments",
+        )
         segments = []
     entries = ledger.get("entries")
     if not isinstance(entries, list):
-        result.add("INVALID_LEDGER", 2, "ledger.entries must be a list.", location="ledger.entries")
+        result.add("INVALID_LEDGER", 1, "ledger.entries must be a list.", location="ledger.entries")
         entries = []
 
     compacted_total = 0
     for idx, seg in enumerate(segments):
         loc = f"ledger.compacted_segments[{idx}]"
         if not isinstance(seg, OrderedMapping):
-            result.add("INVALID_LEDGER", 2, f"{loc} must be a mapping.", location=loc)
+            result.add("INVALID_LEDGER", 1, f"{loc} must be a mapping.", location=loc)
             continue
+        seg_id = seg.get("segment_id")
         cnt = seg.get("entry_count")
         if not isinstance(cnt, int) or isinstance(cnt, bool) or cnt < 1:
-            result.add("INVALID_LEDGER", 2, f"{loc}.entry_count must be a positive integer.", location=loc)
+            result.add("INVALID_LEDGER", 1, f"{loc}.entry_count must be positive int.", location=loc)
         else:
             compacted_total += cnt
         if seg.get("canonical_format") != CANONICAL_FORMAT:
-            result.add("INVALID_LEDGER", 2, f"{loc}.canonical_format must be '{CANONICAL_FORMAT}'.", location=loc)
+            result.add(
+                "INVALID_LEDGER",
+                1,
+                f"{loc}.canonical_format must be '{CANONICAL_FORMAT}'.",
+                location=loc,
+            )
         digest = seg.get("digest_sha256")
         if not isinstance(digest, str) or not SHA256_RE.fullmatch(digest):
-            result.add("INVALID_LEDGER", 2, f"{loc}.digest_sha256 must be 64 lowercase hex chars.", location=loc)
+            result.add(
+                "INVALID_LEDGER",
+                1,
+                f"{loc}.digest_sha256 must be 64 lowercase hex chars.",
+                location=loc,
+            )
+        elif (
+            canonical_segments_data is not None
+            and isinstance(seg_id, str)
+            and seg_id in canonical_segments_data
+        ):
+            computed = compute_canonical_segment_digest(canonical_segments_data[seg_id])
+            if computed != digest:
+                result.add(
+                    "DIGEST_MISMATCH",
+                    3,
+                    f"{loc}.digest_sha256 mismatch (expected {computed}, got {digest}).",
+                    location=loc,
+                )
+            else:
+                result.add(
+                    "DIGEST_VERIFIED",
+                    3,
+                    f"{loc}.digest_sha256 verified against canonical segment input.",
+                    severity="INFO",
+                    location=loc,
+                )
         else:
             result.add(
                 "DIGEST_UNVERIFIED",
                 3,
-                f"{loc}.digest_sha256 is structurally valid but cryptographically unverified without canonical segment input.",
+                f"{loc}.digest_sha256 is structurally valid but unverified without canonical input.",
                 severity="INFO",
                 location=loc,
             )
 
+    valid_entries: list[OrderedMapping] = []
+    active_ref_ids: set[str] = set()
     prev_seq = 0
     for idx, entry in enumerate(entries):
         loc = f"ledger.entries[{idx}]"
         if not isinstance(entry, OrderedMapping):
-            result.add("INVALID_LEDGER", 2, f"{loc} must be a mapping.", location=loc)
+            result.add("INVALID_LEDGER", 1, f"{loc} must be a mapping.", location=loc)
             continue
+        valid_entries.append(entry)
         for req in ("entry_id", "seq", "event_type", "actor", "serial", "reason"):
             if req not in entry:
-                result.add("INVALID_LEDGER", 2, f"{loc}.{req} is required.", location=loc)
+                result.add("INVALID_LEDGER", 1, f"{loc}.{req} is required.", location=loc)
         seq = entry.get("seq")
         if isinstance(seq, int) and not isinstance(seq, bool):
             if seq <= prev_seq:
-                result.add("LEDGER_SEQ_NOT_MONOTONIC", 3, f"{loc}.seq ({seq}) must be strictly greater than previous ({prev_seq}).", location=loc)
+                result.add(
+                    "LEDGER_SEQ_NOT_MONOTONIC",
+                    3,
+                    f"{loc}.seq ({seq}) must be strictly greater than previous ({prev_seq}).",
+                    location=loc,
+                )
             prev_seq = seq
         ev_type = entry.get("event_type")
         if ev_type not in LEDGER_EVENT_REQUIRED_FIELDS:
-            result.add("INVALID_LEDGER", 2, f"{loc}.event_type '{ev_type}' is unknown.", location=loc)
+            result.add(
+                "INVALID_LEDGER",
+                1,
+                f"{loc}.event_type '{ev_type}' is unknown.",
+                location=loc,
+            )
         else:
             for rf in LEDGER_EVENT_REQUIRED_FIELDS[ev_type]:
                 if rf not in entry:
-                    result.add("INVALID_LEDGER", 2, f"{loc}.{rf} is required for event_type '{ev_type}'.", location=loc)
+                    result.add(
+                        "INVALID_LEDGER",
+                        1,
+                        f"{loc}.{rf} is required for event_type '{ev_type}'.",
+                        location=loc,
+                    )
+        ref_id = entry.get("ref_id")
+        if isinstance(ref_id, str):
+            active_ref_ids.add(ref_id)
+        if ev_type == "finding_status_changed":
+            fs = entry.get("from_status")
+            ts = entry.get("to_status")
+            if fs not in VALID_FINDING_STATUSES or ts not in VALID_FINDING_STATUSES:
+                result.add(
+                    "INVALID_FINDING_TRANSITION",
+                    3,
+                    f"{loc} has invalid finding status transition '{fs}' -> '{ts}'.",
+                    location=loc,
+                )
+            elif fs == ts:
+                result.add(
+                    "INVALID_FINDING_TRANSITION",
+                    3,
+                    f"{loc} has no-op finding status transition '{fs}' -> '{ts}'.",
+                    location=loc,
+                )
 
-    if isinstance(entries_count, int) and not isinstance(entries_count, bool):
-        if entries_count < len(entries) + compacted_total:
-            result.add("INVALID_LEDGER", 3, "ledger.entries_count is smaller than active entries plus compacted segment counts.", location="ledger.entries_count")
+    if segments:
+        for fid, fobj in findings_by_id.items():
+            if fobj.get("status") == "OPEN" and fid not in active_ref_ids:
+                result.add(
+                    "OPEN_FINDING_COMPACTED",
+                    3,
+                    f"OPEN finding '{fid}' must retain an active entry in ledger.entries.",
+                    location="ledger.entries",
+                )
+
+    if (
+        isinstance(entries_count, int)
+        and not isinstance(entries_count, bool)
+        and entries_count < len(entries) + compacted_total
+    ):
+        result.add(
+            "INVALID_LEDGER",
+            3,
+            "ledger.entries_count is smaller than active entries plus compacted segments.",
+            location="ledger.entries_count",
+        )
+    return valid_entries
 
 
 def _extract_envelope(raw_text: str, result: ValidationResult) -> tuple[str, OrderedMapping] | None:
@@ -683,10 +919,18 @@ def _extract_envelope(raw_text: str, result: ValidationResult) -> tuple[str, Ord
     _collect_duplicates(outer, "", result)
     outer_roots = [k for k in outer.keys_in_order() if k in ENVELOPE_ROOT_TO_ROLE]
     if not outer_roots:
-        result.add("MISSING_ENVELOPE_ROOT", 1, f"Expected one envelope root in {sorted(ENVELOPE_ROOT_TO_ROLE)}.")
+        result.add(
+            "MISSING_ENVELOPE_ROOT",
+            1,
+            f"Expected one envelope root in {sorted(ENVELOPE_ROOT_TO_ROLE)}.",
+        )
         return None
     if len(set(outer_roots)) > 1:
-        result.add("AMBIGUOUS_ENVELOPE_ROOT", 1, f"Multiple distinct envelope roots found: {outer_roots}.")
+        result.add(
+            "AMBIGUOUS_ENVELOPE_ROOT",
+            1,
+            f"Multiple distinct envelope roots found: {outer_roots}.",
+        )
         return None
     root_key = outer_roots[0]
     env = outer.get(root_key)
@@ -696,18 +940,195 @@ def _extract_envelope(raw_text: str, result: ValidationResult) -> tuple[str, Ord
     result.envelope_root = root_key
     result.protocol = env.get("protocol") if isinstance(env.get("protocol"), str) else None
     if "end" in outer:
-        result.add("MISSING_END_KEY", 1, "'end' must be inside the envelope root mapping, not on the outer YAML mapping.")
+        result.add(
+            "MISSING_END_KEY",
+            1,
+            "'end' must be inside the envelope root mapping, not on the outer YAML mapping.",
+        )
     return root_key, env
 
 
-def validate_envelope(raw_text: str, *, previous_text: str | None = None) -> ValidationResult:
+def _validate_pairwise(
+    prev_env: OrderedMapping,
+    curr_env: OrderedMapping,
+    curr_findings: dict[str, OrderedMapping],
+    curr_ledger_entries: list[OrderedMapping],
+    parsed_serial: tuple[str, int] | None,
+    result: ValidationResult,
+) -> None:
+    prev_stream = prev_env.get("stream_id")
+    curr_stream = curr_env.get("stream_id")
+    if prev_stream != curr_stream:
+        return  # Independent streams maintain independent serial sequences.
+
+    prev_serial_raw = prev_env.get("serial")
+    if curr_env.get("in_response_to") != prev_serial_raw:
+        result.add(
+            "IN_RESPONSE_TO_MISMATCH",
+            2,
+            f"Expected in_response_to='{prev_serial_raw}', got '{curr_env.get('in_response_to')}'.",
+            location="in_response_to",
+        )
+
+    prev_parsed = _parse_serial(prev_serial_raw)
+    if prev_parsed is not None and parsed_serial is not None:
+        prev_date, prev_nnn = prev_parsed
+        curr_date, curr_nnn = parsed_serial
+        if curr_date < prev_date:
+            result.add(
+                "DATE_REGRESSION_WARNING",
+                2,
+                f"Emission date {curr_date} precedes previous {prev_date}.",
+                severity="WARNING",
+                location="serial",
+            )
+        if curr_nnn <= prev_nnn:
+            result.add(
+                "SERIAL_NOT_MONOTONIC",
+                2,
+                f"Serial NNN {curr_nnn} must be > {prev_nnn} in '{curr_stream}' (AWAITING_OPERATOR).",
+                location="serial",
+            )
+        elif curr_nnn > prev_nnn + 1:
+            has_gap = any(e.get("event_type") == "serial_gap_declared" for e in curr_ledger_entries)
+            if not has_gap:
+                result.add(
+                    "UNDECLARED_SERIAL_GAP",
+                    2,
+                    f"Serial jumped from {prev_nnn} to {curr_nnn} without serial_gap_declared event.",
+                    location="ledger.entries",
+                )
+
+    prev_role = prev_env.get("role")
+    curr_role = curr_env.get("role")
+    curr_end = curr_env.get("end")
+    curr_end_status = curr_end.get("status") if isinstance(curr_end, OrderedMapping) else None
+    if curr_end_status not in {"AWAITING_OPERATOR", "RECOVERY_REQUIRED"} and (
+        isinstance(prev_role, str) and isinstance(curr_role, str)
+    ):
+        allowed = (prev_role, curr_role) in ALLOWED_ROLE_TRANSITIONS
+        light_waived = (
+            (prev_role, curr_role) == ("TAKER", "CONSOLIDATOR")
+            and curr_env.get("profile") == "LIGHT"
+        )
+        if not allowed and not light_waived:
+            result.add(
+                "INVALID_ROLE_TRANSITION",
+                2,
+                f"Role transition '{prev_role}' -> '{curr_role}' is not allowed.",
+                location="role",
+            )
+
+    prev_wo = prev_env.get("writer_ownership")
+    curr_wo = curr_env.get("writer_ownership")
+    if (
+        isinstance(prev_wo, OrderedMapping)
+        and isinstance(curr_wo, OrderedMapping)
+        and prev_wo.get("current_writer") != curr_wo.get("current_writer")
+        and (
+            curr_wo.get("transfer_requested") is not True
+            or curr_wo.get("previous_writer_stopped") is not True
+        )
+    ):
+        result.add(
+            "INVALID_WRITER_TRANSFER",
+            2,
+            "Writer change requires transfer_requested=true and previous_writer_stopped=true.",
+            location="writer_ownership",
+        )
+
+    prev_repo = prev_env.get("repository")
+    curr_repo = curr_env.get("repository")
+    head_moved = False
+    if isinstance(prev_repo, OrderedMapping) and isinstance(curr_repo, OrderedMapping):
+        prev_head = prev_repo.get("head_sha")
+        curr_head = curr_repo.get("head_sha")
+        if prev_head != curr_head and prev_head != "UNKNOWN" and curr_head != "UNKNOWN":
+            head_moved = True
+        if head_moved or curr_repo.get("head_changed") is True:
+            reason = curr_repo.get("head_change_reason")
+            if not isinstance(reason, str) or not reason.strip():
+                result.add(
+                    "MISSING_HEAD_CHANGE_REASON",
+                    2,
+                    "repository.head_change_reason is required when HEAD changed.",
+                    location="repository.head_change_reason",
+                )
+
+        prev_ws = prev_repo.get("worktree_state")
+        curr_ws = curr_repo.get("worktree_state")
+        if (
+            isinstance(prev_ws, OrderedMapping)
+            and isinstance(curr_ws, OrderedMapping)
+            and prev_ws.get("status") != "NOT_CHECKED"
+            and curr_ws.get("status") != "NOT_CHECKED"
+        ):
+            all_curr = (
+                set(curr_ws.get("staged", []))
+                | set(curr_ws.get("unstaged", []))
+                | set(curr_ws.get("untracked", []))
+            )
+            for set_name in ("staged", "unstaged", "untracked"):
+                prev_set = set(prev_ws.get(set_name, []))
+                curr_set = set(curr_ws.get(set_name, []))
+                missing = sorted(prev_set - curr_set)
+                for path in missing:
+                    # Authorized staging moves unstaged/untracked -> staged; commit clears staged.
+                    if set_name == "staged" and head_moved:
+                        continue
+                    if set_name in {"unstaged", "untracked"} and path in set(curr_ws.get("staged", [])):
+                        continue
+                    if path not in all_curr:
+                        result.add(
+                            "WIP_PATH_LOST",
+                            2,
+                            f"Preexisting path '{path}' disappeared from worktree_state.{set_name}.",
+                            location=f"repository.worktree_state.{set_name}",
+                        )
+
+    prev_findings = prev_env.get("findings")
+    if isinstance(prev_findings, list):
+        reclassified_pairs = {
+            (e.get("ref_id"), e.get("from_severity"), e.get("to_severity"))
+            for e in curr_ledger_entries
+            if e.get("event_type") == "finding_reclassified"
+        }
+        for pf in prev_findings:
+            if not isinstance(pf, OrderedMapping):
+                continue
+            fid = pf.get("id")
+            if isinstance(fid, str) and fid in curr_findings:
+                cf = curr_findings[fid]
+                if pf.get("claim") != cf.get("claim"):
+                    result.add(
+                        "FINDING_CLAIM_MUTATED",
+                        2,
+                        f"Finding '{fid}' claim changed; create a new ID with linked_from.",
+                        location="findings",
+                    )
+                if pf.get("severity") != cf.get("severity"):
+                    pair = (fid, pf.get("severity"), cf.get("severity"))
+                    if pair not in reclassified_pairs:
+                        result.add(
+                            "FINDING_SEVERITY_MUTATED",
+                            2,
+                            f"Finding '{fid}' severity changed without finding_reclassified event.",
+                            location="findings",
+                        )
+
+
+def validate_envelope(
+    raw_text: str,
+    *,
+    previous_text: str | None = None,
+    canonical_segments_data: dict[str, list[dict[str, Any]]] | None = None,
+) -> ValidationResult:
     result = ValidationResult(valid=True)
     extracted = _extract_envelope(raw_text, result)
     if extracted is None:
         return result
     root_key, env = extracted
 
-    # Legacy 2.x read-only compatibility (DEC-006)
     if result.protocol in LEGACY_PROTOCOLS:
         result.legacy_read_only = True
         result.skipped_checks = [
@@ -721,38 +1142,54 @@ def validate_envelope(raw_text: str, *, previous_text: str | None = None) -> Val
         ]
         for req in ("serial", "protocol", "sender", "recipient"):
             if req not in env:
-                result.add("MISSING_REQUIRED_FIELD", 2, f"Legacy 2.x envelope missing '{req}'.", location=req)
+                result.add(
+                    "MISSING_REQUIRED_FIELD",
+                    1,
+                    f"Legacy 2.x envelope missing '{req}'.",
+                    location=req,
+                )
         return result
 
     if result.protocol != "BILATERAL 4.0.1":
-        result.add("INVALID_PROTOCOL_VERSION", 2, f"Expected 'BILATERAL 4.0.1' (or legacy 2.5.0/2.5.1), got '{result.protocol}'.", location="protocol")
+        result.add(
+            "INVALID_PROTOCOL_VERSION",
+            1,
+            f"Expected 'BILATERAL 4.0.1' (or legacy 2.5.0/2.5.1), got '{result.protocol}'.",
+            location="protocol",
+        )
 
-    # Level 1: end terminator inside envelope root mapping (U2-AUD-001, DEC-009)
     env_keys = env.keys_in_order()
     if "end" not in env:
         if _has_nested_end(env):
-            result.add("MISSING_END_KEY", 1, "'end' is nested inside another field instead of being a direct key of the envelope root mapping.")
+            msg = "'end' is nested inside another field instead of being a direct key of the envelope."
         else:
-            result.add("MISSING_END_KEY", 1, "Envelope root mapping is missing mandatory 'end' key.")
+            msg = "Envelope root mapping is missing mandatory 'end' key."
+        result.add("MISSING_END_KEY", 1, msg)
     elif env_keys[-1] != "end":
         result.add("MISSING_END_KEY", 1, f"Sibling key '{env_keys[-1]}' follows 'end' inside '{root_key}'.")
     else:
         end_obj = env.get("end")
         if not isinstance(end_obj, OrderedMapping):
-            result.add("INVALID_END", 2, "end must be a mapping with status and complete.", location="end")
+            result.add("INVALID_END", 1, "end must be a mapping with status and complete.", location="end")
         else:
             end_status = end_obj.get("status")
             end_complete = end_obj.get("complete")
             if end_status not in VALID_END_STATUSES:
-                result.add("INVALID_END_STATUS", 2, f"end.status '{end_status}' not in {sorted(VALID_END_STATUSES)}.", location="end.status")
+                msg = f"end.status '{end_status}' not in {sorted(VALID_END_STATUSES)}."
+                result.add("INVALID_END_STATUS", 1, msg, location="end.status")
             if not isinstance(end_complete, bool):
-                result.add("INVALID_END_COMPLETE", 2, "end.complete must be a boolean.", location="end.complete")
+                result.add(
+                    "INVALID_END_COMPLETE",
+                    1,
+                    "end.complete must be boolean.",
+                    location="end.complete",
+                )
             if end_status == "CLOSED":
                 result.cycle_closed = True
                 if env.get("role") != "CONSOLIDATOR":
-                    result.add("INVALID_CLOSURE_ROLE", 3, f"end.status='CLOSED' is permitted only for CONSOLIDATOR, got '{env.get('role')}'.", location="end.status")
+                    msg = f"end.status='CLOSED' is permitted only for CONSOLIDATOR, got '{env.get('role')}'."
+                    result.add("INVALID_CLOSURE_ROLE", 2, msg, location="end.status")
 
-    # Level 2: required fields
     for req in (
         "stream_id",
         "serial",
@@ -773,124 +1210,156 @@ def validate_envelope(raw_text: str, *, previous_text: str | None = None) -> Val
         "end",
     ):
         if req not in env:
-            result.add("MISSING_REQUIRED_FIELD", 2, f"Missing required field '{req}'.", location=req)
+            result.add("MISSING_REQUIRED_FIELD", 1, f"Missing required field '{req}'.", location=req)
 
     stream_id = env.get("stream_id")
     if not isinstance(stream_id, str) or not STREAM_ID_RE.fullmatch(stream_id):
-        result.add("INVALID_STREAM_ID", 2, f"stream_id '{stream_id}' must match {STREAM_ID_RE.pattern}.", location="stream_id")
+        msg = f"stream_id '{stream_id}' must match {STREAM_ID_RE.pattern}."
+        result.add("INVALID_STREAM_ID", 1, msg, location="stream_id")
 
     parsed_serial = _parse_serial(env.get("serial"))
     if parsed_serial is None:
-        result.add("INVALID_SERIAL", 2, f"serial '{env.get('serial')}' must match {SERIAL_RE.pattern}.", location="serial")
+        msg = f"serial '{env.get('serial')}' must match {SERIAL_RE.pattern}."
+        result.add("INVALID_SERIAL", 1, msg, location="serial")
 
     profile = env.get("profile")
     if profile not in VALID_PROFILES:
-        result.add("INVALID_PROFILE", 2, f"profile '{profile}' not in {sorted(VALID_PROFILES)}.", location="profile")
+        result.add("INVALID_PROFILE", 1, f"profile '{profile}' invalid.", location="profile")
 
     if env.get("mode") not in VALID_MODES:
-        result.add("INVALID_MODE", 2, f"mode '{env.get('mode')}' not in {sorted(VALID_MODES)}.", location="mode")
+        result.add("INVALID_MODE", 1, f"mode '{env.get('mode')}' invalid.", location="mode")
 
     expected_role = ENVELOPE_ROOT_TO_ROLE[root_key]
     if env.get("role") != expected_role:
-        result.add("ROLE_ROOT_MISMATCH", 2, f"Envelope root '{root_key}' requires role '{expected_role}', got '{env.get('role')}'.", location="role")
+        msg = f"Envelope root '{root_key}' requires role '{expected_role}', got '{env.get('role')}'."
+        result.add("ROLE_ROOT_MISMATCH", 1, msg, location="role")
 
     wo = env.get("writer_ownership")
     if not isinstance(wo, OrderedMapping):
-        result.add("INVALID_WRITER_OWNERSHIP", 2, "writer_ownership must be a mapping.", location="writer_ownership")
+        result.add(
+            "INVALID_WRITER_OWNERSHIP",
+            1,
+            "writer_ownership must be a mapping.",
+            location="writer_ownership",
+        )
     else:
         if not isinstance(wo.get("transfer_requested"), bool):
-            result.add("INVALID_WRITER_OWNERSHIP", 2, "writer_ownership.transfer_requested must be boolean.", location="writer_ownership.transfer_requested")
+            result.add(
+                "INVALID_WRITER_OWNERSHIP",
+                1,
+                "writer_ownership.transfer_requested must be boolean.",
+                location="writer_ownership.transfer_requested",
+            )
         if wo.get("previous_writer_stopped") not in (True, False, "NOT_APPLICABLE"):
-            result.add("INVALID_WRITER_OWNERSHIP", 2, "writer_ownership.previous_writer_stopped must be bool or 'NOT_APPLICABLE'.", location="writer_ownership.previous_writer_stopped")
+            result.add(
+                "INVALID_WRITER_OWNERSHIP",
+                1,
+                "writer_ownership.previous_writer_stopped must be bool or 'NOT_APPLICABLE'.",
+                location="writer_ownership.previous_writer_stopped",
+            )
 
     repo = env.get("repository")
     if not isinstance(repo, OrderedMapping):
-        result.add("INVALID_REPOSITORY", 2, "repository must be a mapping.", location="repository")
+        result.add("INVALID_REPOSITORY", 1, "repository must be a mapping.", location="repository")
     else:
         _validate_worktree_state(repo.get("worktree_state"), result, "repository.worktree_state")
         for sha_key in ("base_sha", "head_sha"):
             sha_val = repo.get(sha_key)
             if sha_val != "UNKNOWN" and (not isinstance(sha_val, str) or not SHA40_RE.fullmatch(sha_val)):
-                result.add("INVALID_SHA", 2, f"repository.{sha_key} must be 40 lowercase hex chars or 'UNKNOWN'.", location=f"repository.{sha_key}")
+                msg = f"repository.{sha_key} must be 40 lowercase hex chars or 'UNKNOWN'."
+                result.add("INVALID_SHA", 1, msg, location=f"repository.{sha_key}")
             if result.cycle_closed and profile in {"STANDARD", "CRITICAL"} and sha_val == "UNKNOWN":
-                result.add("UNKNOWN_SHA_FORBIDDEN", 2, f"repository.{sha_key} cannot be UNKNOWN when closing '{profile}'.", location=f"repository.{sha_key}")
+                msg = f"repository.{sha_key} cannot be UNKNOWN when closing '{profile}'."
+                result.add("UNKNOWN_SHA_FORBIDDEN", 1, msg, location=f"repository.{sha_key}")
 
     if env.get("role") == "REEVALUATOR" and profile in {"STANDARD", "CRITICAL"}:
         target = env.get("target")
         if not isinstance(target, OrderedMapping):
-            result.add("MISSING_TARGET", 2, "target is mandatory for REEVALUATOR in STANDARD/CRITICAL.", location="target")
+            result.add(
+                "MISSING_TARGET",
+                1,
+                "target is mandatory for REEVALUATOR in STANDARD/CRITICAL.",
+                location="target",
+            )
         else:
             _validate_worktree_state(target.get("worktree_state"), result, "target.worktree_state")
             if env.get("status") == "AUDIT_COMPLETE":
                 for sha_key in ("base_sha", "head_sha"):
                     sha_val = target.get(sha_key)
                     if not isinstance(sha_val, str) or not SHA40_RE.fullmatch(sha_val):
-                        result.add("UNKNOWN_SHA_FORBIDDEN", 2, f"target.{sha_key} must be 40 lowercase hex chars on AUDIT_COMPLETE.", location=f"target.{sha_key}")
+                        msg = f"target.{sha_key} must be 40 lowercase hex chars on AUDIT_COMPLETE."
+                        result.add("UNKNOWN_SHA_FORBIDDEN", 1, msg, location=f"target.{sha_key}")
             bfp = target.get("blind_first_pass")
             if not isinstance(bfp, OrderedMapping):
-                result.add("INVALID_BLIND_FIRST_PASS", 2, "target.blind_first_pass must be a mapping.", location="target.blind_first_pass")
-            elif bfp.get("stage") not in VALID_BLIND_STAGES:
-                result.add("INVALID_BLIND_FIRST_PASS", 2, "target.blind_first_pass.stage invalid.", location="target.blind_first_pass.stage")
+                result.add(
+                    "INVALID_BLIND_FIRST_PASS",
+                    1,
+                    "target.blind_first_pass must be a mapping.",
+                    location="target.blind_first_pass",
+                )
+            else:
+                if bfp.get("stage") not in VALID_BLIND_STAGES:
+                    result.add(
+                        "INVALID_BLIND_FIRST_PASS",
+                        1,
+                        "target.blind_first_pass.stage invalid.",
+                        location="target.blind_first_pass.stage",
+                    )
+                if profile == "CRITICAL" and bfp.get("required") is not True:
+                    result.add(
+                        "INVALID_BLIND_FIRST_PASS",
+                        1,
+                        "target.blind_first_pass.required must be true in CRITICAL.",
+                        location="target.blind_first_pass.required",
+                    )
 
     _validate_authorization(env.get("authorization"), result)
-    _validate_findings(env.get("findings"), result)
+    findings_by_id = _validate_findings(env.get("findings"), profile, result)
     _validate_rulings(env.get("rulings"), result)
-    _validate_ledger(env.get("ledger"), profile, result)
+    ledger_entries = _validate_ledger(
+        env.get("ledger"), profile, findings_by_id, result, canonical_segments_data
+    )
 
-    # Level 3: pairwise comparison against previous envelope
-    if previous_text is not None and parsed_serial is not None and isinstance(stream_id, str):
+    if previous_text is not None:
         prev_res = ValidationResult(valid=True)
         prev_ext = _extract_envelope(previous_text, prev_res)
         if prev_ext is not None:
             _, prev_env = prev_ext
-            prev_stream = prev_env.get("stream_id")
-            prev_parsed = _parse_serial(prev_env.get("serial"))
-            if prev_stream == stream_id and prev_parsed is not None:
-                prev_date, prev_nnn = prev_parsed
-                curr_date, curr_nnn = parsed_serial
-                if curr_date < prev_date:
-                    result.add("DATE_REGRESSION_WARNING", 3, f"Emission date {curr_date} precedes previous {prev_date}.", severity="WARNING", location="serial")
-                if curr_nnn <= prev_nnn:
-                    result.add(
-                        "SERIAL_NOT_MONOTONIC",
-                        3,
-                        f"Serial NNN {curr_nnn} must be strictly greater than previous {prev_nnn} within stream '{stream_id}' (emit AWAITING_OPERATOR).",
-                        location="serial",
-                    )
-                elif curr_nnn > prev_nnn + 1:
-                    ledger = env.get("ledger")
-                    entries = ledger.get("entries") if isinstance(ledger, OrderedMapping) else []
-                    has_gap_event = isinstance(entries, list) and any(
-                        isinstance(e, OrderedMapping) and e.get("event_type") == "serial_gap_declared"
-                        for e in entries
-                    )
-                    if not has_gap_event:
-                        result.add(
-                            "UNDECLARED_SERIAL_GAP",
-                            3,
-                            f"Serial jumped from {prev_nnn} to {curr_nnn} without serial_gap_declared ledger event.",
-                            location="ledger.entries",
-                        )
+            _validate_pairwise(prev_env, env, findings_by_id, ledger_entries, parsed_serial, result)
 
     return result
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Validate BILATERAL AUTO 4.0.1 YAML envelopes (stdlib only).")
+    parser = argparse.ArgumentParser(
+        description="Validate BILATERAL AUTO 4.0.1 YAML envelopes (stdlib only)."
+    )
     parser.add_argument("--input", required=True, help="Path to Markdown or YAML envelope file.")
-    parser.add_argument("--previous", help="Optional path to previous envelope for Level 3 pairwise checks.")
+    parser.add_argument("--previous", help="Optional path to previous envelope for Level 2 pairwise checks.")
+    parser.add_argument(
+        "--canonical-segments",
+        help="Optional JSON mapping segment_id -> canonical entry list for Level 3 digest checks.",
+    )
     parser.add_argument("--format", choices=("json", "text"), default="json")
     args = parser.parse_args(argv)
 
     raw = Path(args.input).read_text(encoding="utf-8")
     prev = Path(args.previous).read_text(encoding="utf-8") if args.previous else None
-    res = validate_envelope(raw, previous_text=prev)
+    seg_data = (
+        json.loads(Path(args.canonical_segments).read_text(encoding="utf-8"))
+        if args.canonical_segments
+        else None
+    )
+    res = validate_envelope(raw, previous_text=prev, canonical_segments_data=seg_data)
 
     if args.format == "json":
         print(json.dumps(res.to_dict(), indent=2, ensure_ascii=False))
     else:
         state = "PASS" if res.valid else "FAIL"
-        print(f"{state} (protocol={res.protocol}, root={res.envelope_root}, legacy_read_only={res.legacy_read_only})")
+        print(
+            f"{state} (protocol={res.protocol}, root={res.envelope_root}, "
+            f"legacy_read_only={res.legacy_read_only})"
+        )
         for d in res.diagnostics:
             loc = f" [{d.location}]" if d.location else ""
             print(f"  - [{d.severity}] L{d.level} {d.code}{loc}: {d.message}")

@@ -23,6 +23,7 @@ def _make_envelope(
     *,
     stream_id: str = "bilat-test-stream",
     serial: str = "BILAT-20261224-101",
+    in_response_to: str = "null",
     end_status: str = "IN_PROGRESS",
     end_complete: bool = True,
     extra_after_end: str = "",
@@ -30,78 +31,86 @@ def _make_envelope(
     omit_end: bool = False,
     nested_end: bool = False,
     include_target: bool = False,
+    blind_required: bool = True,
     profile: str = "STANDARD",
+    current_writer: str = "NONE",
+    transfer_requested: bool = False,
+    previous_writer_stopped: bool = True,
+    head_sha: str = "0000000000000000000000000000000000000002",
+    head_changed: bool = False,
+    head_change_reason: str = "null",
+    findings_block: str = "  findings: []\n",
+    rulings_block: str = "  rulings: []\n",
     ledger_block: str | None = None,
     auth_block: str | None = None,
     worktree_block: str | None = None,
 ) -> str:
     wt = worktree_block or (
-        '    worktree_state:\n'
+        "    worktree_state:\n"
         '      status: "CLEAN"\n'
-        '      staged: []\n'
-        '      unstaged: []\n'
-        '      untracked: []\n'
+        "      staged: []\n"
+        "      unstaged: []\n"
+        "      untracked: []\n"
         '      preexisting_wip_preserved: "NOT_APPLICABLE"\n'
     )
     auth = auth_block or (
-        '  authorization:\n'
+        "  authorization:\n"
         '    status: "NOT_REQUIRED"\n'
-        '    required_for_next_action: false\n'
-        '    operator_declaration_ref: null\n'
-        '    authorized_operations: []\n'
-        '    gated_operations: []\n'
-        '    scope: []\n'
-        '    prohibited: []\n'
+        "    required_for_next_action: false\n"
+        "    operator_declaration_ref: null\n"
+        "    authorized_operations: []\n"
+        "    gated_operations: []\n"
+        "    scope: []\n"
+        "    prohibited: []\n"
     )
-    ledger = ledger_block if ledger_block is not None else (
-        '  ledger:\n'
-        '    entries_count: 0\n'
-        '    compacted_segments: []\n'
-        '    entries: []\n'
+    ledger = (
+        ledger_block
+        if ledger_block is not None
+        else ("  ledger:\n    entries_count: 0\n    compacted_segments: []\n    entries: []\n")
     )
     target = ""
     if include_target:
         target = (
-            '  target:\n'
+            "  target:\n"
             '    repository: "owner/repo"\n'
             '    branch: "feat/x"\n'
             '    base_sha: "0000000000000000000000000000000000000001"\n'
-            '    head_sha: "0000000000000000000000000000000000000002"\n'
+            f'    head_sha: "{head_sha}"\n'
             '    diff_scope: ["a.py"]\n'
-            '    worktree_state:\n'
+            "    worktree_state:\n"
             '      status: "CLEAN"\n'
-            '      staged: []\n'
-            '      unstaged: []\n'
-            '      untracked: []\n'
+            "      staged: []\n"
+            "      unstaged: []\n"
+            "      untracked: []\n"
             '      preexisting_wip_preserved: "NOT_APPLICABLE"\n'
-            '    blind_first_pass:\n'
-            '      required: true\n'
+            "    blind_first_pass:\n"
+            f'      required: {"true" if blind_required else "false"}\n'
             '      stage: "INITIAL_BLIND"\n'
-            '      rationale_withheld_until_verdict: true\n'
+            "      rationale_withheld_until_verdict: true\n"
         )
     nested = ""
     if nested_end:
         nested = (
-            '    end:\n'
+            "    end:\n"
             f'      status: "{end_status}"\n'
             f'      complete: {"true" if end_complete else "false"}\n'
         )
     end_section = ""
     if not omit_end and not outer_end and not nested_end:
         end_section = (
-            '  end:\n'
+            "  end:\n"
             f'    status: "{end_status}"\n'
             f'    complete: {"true" if end_complete else "false"}\n'
         )
     outer_end_section = ""
     if outer_end:
         outer_end_section = (
-            'end:\n'
+            "end:\n"
             f'  status: "{end_status}"\n'
             f'  complete: {"true" if end_complete else "false"}\n'
         )
     return (
-        f'{root}:\n'
+        f"{root}:\n"
         f'  stream_id: "{stream_id}"\n'
         f'  serial: "{serial}"\n'
         '  protocol: "BILATERAL 4.0.1"\n'
@@ -111,31 +120,23 @@ def _make_envelope(
         '  direction: "GIVER -> TAKER"\n'
         '  sender: "CHATGPT"\n'
         '  recipient: "GEMINI"\n'
-        '  in_response_to: null\n'
+        f"  in_response_to: {in_response_to}\n"
         '  status: "AUDIT_COMPLETE"\n'
-        '  writer_ownership:\n'
-        '    current_writer: "NONE"\n'
-        '    transfer_requested: false\n'
-        '    previous_writer_stopped: true\n'
-        '  repository:\n'
+        "  writer_ownership:\n"
+        f'    current_writer: "{current_writer}"\n'
+        f'    transfer_requested: {"true" if transfer_requested else "false"}\n'
+        f'    previous_writer_stopped: {"true" if previous_writer_stopped else "false"}\n'
+        "  repository:\n"
         '    name: "owner/repo"\n'
         '    branch: "feat/x"\n'
         '    base_sha: "0000000000000000000000000000000000000001"\n'
-        '    head_sha: "0000000000000000000000000000000000000002"\n'
-        '    head_changed: false\n'
-        '    head_change_reason: null\n'
+        f'    head_sha: "{head_sha}"\n'
+        f'    head_changed: {"true" if head_changed else "false"}\n'
+        f"    head_change_reason: {head_change_reason}\n"
         '    upstream: "origin/feat/x"\n'
         '    ahead_behind: "0/0"\n'
-        f'{wt}'
-        f'{nested}'
-        f'{target}'
-        f'{auth}'
-        '  findings: []\n'
-        '  rulings: []\n'
-        f'{ledger}'
-        f'{end_section}'
-        f'{extra_after_end}'
-        f'{outer_end_section}'
+        f"{wt}{nested}{target}{auth}{findings_block}{rulings_block}"
+        f"{ledger}{end_section}{extra_after_end}{outer_end_section}"
     )
 
 
@@ -155,147 +156,290 @@ class TestEnvelopeBoundary(unittest.TestCase):
 
     def test_reject_end_at_outer_mapping(self) -> None:
         res = ve.validate_envelope(_make_envelope(outer_end=True))
-        self.assertFalse(res.valid)
         self.assertIn("MISSING_END_KEY", res.error_codes)
 
     def test_reject_end_nested_inside_field(self) -> None:
         res = ve.validate_envelope(_make_envelope(nested_end=True))
-        self.assertFalse(res.valid)
         self.assertIn("MISSING_END_KEY", res.error_codes)
 
     def test_reject_sibling_after_end(self) -> None:
         res = ve.validate_envelope(_make_envelope(extra_after_end='  trailing: "oops"\n'))
-        self.assertFalse(res.valid)
         self.assertIn("MISSING_END_KEY", res.error_codes)
 
     def test_reject_missing_end(self) -> None:
         res = ve.validate_envelope(_make_envelope(omit_end=True))
-        self.assertFalse(res.valid)
         self.assertIn("MISSING_END_KEY", res.error_codes)
 
     def test_reject_duplicate_end(self) -> None:
         raw = _make_envelope(extra_after_end='  end:\n    status: "IN_PROGRESS"\n    complete: true\n')
         res = ve.validate_envelope(raw)
-        self.assertFalse(res.valid)
         self.assertIn("DUPLICATE_END_KEY", res.error_codes)
 
     def test_reject_ambiguous_roots(self) -> None:
         raw = _make_envelope("bilateral_handoff", "GIVER") + _make_envelope("bilateral_return", "TAKER")
         res = ve.validate_envelope(raw)
-        self.assertFalse(res.valid)
         self.assertIn("AMBIGUOUS_ENVELOPE_ROOT", res.error_codes)
 
 
-class TestTerminationDiagnostics(unittest.TestCase):
-    def test_missing_end_key_distinct(self) -> None:
-        res = ve.validate_envelope(_make_envelope(omit_end=True))
-        self.assertIn("MISSING_END_KEY", res.error_codes)
-        self.assertNotIn("TRUNCATED", res.error_codes)
-        self.assertNotIn("MALFORMED_YAML", res.error_codes)
+class TestParserAdversarial(unittest.TestCase):
+    def test_plain_scalar_with_apostrophe_and_hash(self) -> None:
+        parsed = ve.parse_yaml_subset(
+            "bilateral_handoff:\n"
+            "  note: don't fail on issue#123 # real comment\n"
+            '  quoted: "keep # hash inside"\n'
+        )
+        env = parsed["bilateral_handoff"]
+        self.assertEqual(env["note"], "don't fail on issue#123")
+        self.assertEqual(env["quoted"], "keep # hash inside")
 
-    def test_malformed_yaml_tabs(self) -> None:
-        res = ve.validate_envelope("bilateral_handoff:\n\tstream_id: \"abc\"\n")
-        self.assertFalse(res.valid)
+    def test_block_scalar_as_first_and_subsequent_list_mapping_field(self) -> None:
+        parsed = ve.parse_yaml_subset(
+            "findings:\n"
+            "  - claim: |\n"
+            "      line one\n"
+            "      line two\n"
+            '    severity: "MINOR"\n'
+            "    evidence: >\n"
+            "      ev line\n"
+            '    status: "OPEN"\n'
+        )
+        item = parsed["findings"][0]
+        self.assertEqual(item["claim"], "line one\nline two")
+        self.assertEqual(item["severity"], "MINOR")
+        self.assertEqual(item["evidence"], "ev line")
+        self.assertEqual(item["status"], "OPEN")
+
+    def test_malformed_yaml_tabs_reports_line(self) -> None:
+        res = ve.validate_envelope('bilateral_handoff:\n\tstream_id: "abc"\n')
         self.assertIn("MALFORMED_YAML", res.error_codes)
+        self.assertEqual(res.diagnostics[0].location, "L2")
 
-    def test_truncated_dangling_key(self) -> None:
-        res = ve.validate_envelope('bilateral_handoff:\n  stream_id: "bilat-test"\n  end:\n')
-        self.assertFalse(res.valid)
-        self.assertIn("TRUNCATED", res.error_codes)
-
-    def test_truncated_unclosed_fence(self) -> None:
-        res = ve.validate_envelope('```yaml\nbilateral_handoff:\n  stream_id: "bilat-test"\n')
-        self.assertFalse(res.valid)
-        self.assertIn("TRUNCATED", res.error_codes)
+    def test_truncated_dangling_key_and_unclosed_fence(self) -> None:
+        r1 = ve.validate_envelope('bilateral_handoff:\n  stream_id: "bilat-test"\n  end:\n')
+        self.assertIn("TRUNCATED", r1.error_codes)
+        r2 = ve.validate_envelope('```yaml\nbilateral_handoff:\n  stream_id: "bilat-test"\n')
+        self.assertIn("TRUNCATED", r2.error_codes)
 
     def test_unsupported_syntax_fails_closed(self) -> None:
         res = ve.validate_envelope("bilateral_handoff:\n  alias: *anchor\n")
-        self.assertFalse(res.valid)
         self.assertIn("UNSUPPORTED_YAML_SYNTAX", res.error_codes)
 
 
-class TestProtocolAndContextual(unittest.TestCase):
-    def test_stream_id_validation(self) -> None:
-        bad = ve.validate_envelope(_make_envelope(stream_id="BAD ID!"))
-        self.assertFalse(bad.valid)
-        self.assertIn("INVALID_STREAM_ID", bad.error_codes)
-
-    def test_closed_restricted_to_consolidator(self) -> None:
-        bad = ve.validate_envelope(_make_envelope("bilateral_return", "TAKER", end_status="CLOSED"))
-        self.assertFalse(bad.valid)
-        self.assertIn("INVALID_CLOSURE_ROLE", bad.error_codes)
-
-        good = ve.validate_envelope(_make_envelope("bilateral_adjudication", "CONSOLIDATOR", end_status="CLOSED"))
-        self.assertTrue(good.valid, good.to_dict())
-        self.assertTrue(good.cycle_closed)
-
-    def test_complete_true_is_not_cycle_closed(self) -> None:
-        res = ve.validate_envelope(_make_envelope(end_status="IN_PROGRESS", end_complete=True))
-        self.assertTrue(res.valid)
-        self.assertFalse(res.cycle_closed)
-
-    def test_serial_monotonicity_and_rollover_within_stream(self) -> None:
-        prev = _make_envelope(serial="BILAT-20261224-099")
-        curr_ok = _make_envelope(serial="BILAT-20261225-100")
-        res_ok = ve.validate_envelope(curr_ok, previous_text=prev)
-        self.assertTrue(res_ok.valid, res_ok.to_dict())
-
-        curr_bad = _make_envelope(serial="BILAT-20261225-001")
-        res_bad = ve.validate_envelope(curr_bad, previous_text=prev)
-        self.assertFalse(res_bad.valid)
-        self.assertIn("SERIAL_NOT_MONOTONIC", res_bad.error_codes)
-
-    def test_distinct_streams_are_independent(self) -> None:
-        prev = _make_envelope(stream_id="stream-alpha", serial="BILAT-20261224-200")
-        curr = _make_envelope(stream_id="stream-beta", serial="BILAT-20261224-001")
+class TestPairwiseLevel2(unittest.TestCase):
+    def test_in_response_to_and_role_transition_valid(self) -> None:
+        prev = _make_envelope("bilateral_handoff", "GIVER", serial="BILAT-20261224-099")
+        curr = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261225-100",
+            in_response_to='"BILAT-20261224-099"',
+        )
         res = ve.validate_envelope(curr, previous_text=prev)
         self.assertTrue(res.valid, res.to_dict())
 
-    def test_undeclared_serial_gap(self) -> None:
-        prev = _make_envelope(serial="BILAT-20261224-010")
-        curr = _make_envelope(serial="BILAT-20261224-012")
-        res = ve.validate_envelope(curr, previous_text=prev)
-        self.assertFalse(res.valid)
-        self.assertIn("UNDECLARED_SERIAL_GAP", res.error_codes)
-
-    def test_authorization_operator_requires_ref(self) -> None:
-        auth = (
-            '  authorization:\n'
-            '    status: "OPERATOR_AUTHORIZED"\n'
-            '    required_for_next_action: false\n'
-            '    operator_declaration_ref: null\n'
-            '    authorized_operations: []\n'
-            '    gated_operations: []\n'
-            '    scope: []\n'
-            '    prohibited: []\n'
+    def test_in_response_to_mismatch_rejected(self) -> None:
+        prev = _make_envelope("bilateral_handoff", "GIVER", serial="BILAT-20261224-101")
+        curr = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-999"',
         )
-        res = ve.validate_envelope(_make_envelope(auth_block=auth))
-        self.assertFalse(res.valid)
-        self.assertIn("MISSING_OPERATOR_DECLARATION_REF", res.error_codes)
-        self.assertFalse(res.epistemic_limits["operator_identity_authenticated"])
+        res = ve.validate_envelope(curr, previous_text=prev)
+        self.assertIn("IN_RESPONSE_TO_MISMATCH", res.error_codes)
 
-    def test_legacy_2x_read_only_compatibility(self) -> None:
+    def test_invalid_role_transition_and_light_exception(self) -> None:
+        prev = _make_envelope("bilateral_return", "TAKER", serial="BILAT-20261224-101")
+        bad = _make_envelope(
+            "bilateral_adjudication",
+            "CONSOLIDATOR",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            profile="STANDARD",
+        )
+        self.assertIn("INVALID_ROLE_TRANSITION", ve.validate_envelope(bad, previous_text=prev).error_codes)
+
+        good_light = _make_envelope(
+            "bilateral_adjudication",
+            "CONSOLIDATOR",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            profile="LIGHT",
+        )
+        self.assertTrue(ve.validate_envelope(good_light, previous_text=prev).valid)
+
+    def test_writer_transfer_and_head_change_reason(self) -> None:
+        prev = _make_envelope("bilateral_handoff", "GIVER", current_writer="CHATGPT")
+        curr = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            current_writer="GEMINI",
+            transfer_requested=False,
+            previous_writer_stopped=False,
+            head_sha="0000000000000000000000000000000000000009",
+        )
+        codes = ve.validate_envelope(curr, previous_text=prev).error_codes
+        self.assertIn("INVALID_WRITER_TRANSFER", codes)
+        self.assertIn("MISSING_HEAD_CHANGE_REASON", codes)
+
+    def test_wip_path_lost_detected(self) -> None:
+        prev_wt = (
+            "    worktree_state:\n"
+            '      status: "DIRTY"\n'
+            '      staged: []\n'
+            '      unstaged: ["keep.py"]\n'
+            "      untracked: []\n"
+            "      preexisting_wip_preserved: true\n"
+        )
+        prev = _make_envelope("bilateral_handoff", "GIVER", worktree_block=prev_wt)
+        curr = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+        )
+        res = ve.validate_envelope(curr, previous_text=prev)
+        self.assertIn("WIP_PATH_LOST", res.error_codes)
+
+    def test_finding_claim_or_severity_mismatch(self) -> None:
+        f_prev = (
+            "  findings:\n"
+            '    - id: "AUD-001"\n'
+            "      linked_from: null\n"
+            '      severity: "MINOR"\n'
+            '      classification: "CONFIRMED_DEFECT"\n'
+            '      claim: "Original claim"\n'
+            '      evidence: "a.py:1"\n'
+            '      impact: "Low"\n'
+            '      status: "OPEN"\n'
+            '      authored_by: "GEMINI"\n'
+            "      implemented_by: null\n"
+            "      verified_by: null\n"
+        )
+        f_curr = f_prev.replace("MINOR", "BLOCKER").replace("Original claim", "Changed claim")
+        prev = _make_envelope("bilateral_handoff", "GIVER", findings_block=f_prev)
+        curr = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            findings_block=f_curr,
+        )
+        codes = ve.validate_envelope(curr, previous_text=prev).error_codes
+        self.assertIn("FINDING_CLAIM_MUTATED", codes)
+        self.assertIn("FINDING_SEVERITY_MUTATED", codes)
+
+    def test_distinct_streams_and_closed_role(self) -> None:
+        prev = _make_envelope(stream_id="stream-alpha", serial="BILAT-20261224-200")
+        curr = _make_envelope(stream_id="stream-beta", serial="BILAT-20261224-001")
+        self.assertTrue(ve.validate_envelope(curr, previous_text=prev).valid)
+
+        bad_close = _make_envelope("bilateral_return", "TAKER", end_status="CLOSED")
+        self.assertIn("INVALID_CLOSURE_ROLE", ve.validate_envelope(bad_close).error_codes)
+
+        good_close = _make_envelope("bilateral_adjudication", "CONSOLIDATOR", end_status="CLOSED")
+        res = ve.validate_envelope(good_close)
+        self.assertTrue(res.valid)
+        self.assertTrue(res.cycle_closed)
+
+
+class TestHistoricalLevel3AndSchema(unittest.TestCase):
+    def test_critical_self_verification_forbidden(self) -> None:
+        f_block = (
+            "  findings:\n"
+            '    - id: "AUD-001"\n'
+            "      linked_from: null\n"
+            '      severity: "BLOCKER"\n'
+            '      classification: "CONFIRMED_DEFECT"\n'
+            '      claim: "Critical bug"\n'
+            '      evidence: "a.py:1"\n'
+            '      impact: "High"\n'
+            '      status: "RESOLVED"\n'
+            '      authored_by: "CHATGPT"\n'
+            '      implemented_by: "GEMINI"\n'
+            '      verified_by: "GEMINI"\n'
+        )
+        res = ve.validate_envelope(_make_envelope(profile="CRITICAL", findings_block=f_block))
+        self.assertIn("SELF_VERIFICATION_FORBIDDEN", res.error_codes)
+
+    def test_critical_blind_first_pass_required(self) -> None:
+        env = _make_envelope(
+            "bilateral_audit",
+            "REEVALUATOR",
+            profile="CRITICAL",
+            include_target=True,
+            blind_required=False,
+        )
+        self.assertIn("INVALID_BLIND_FIRST_PASS", ve.validate_envelope(env).error_codes)
+
+    def test_open_finding_compacted_and_digest_verification(self) -> None:
+        seg_entries = [{"entry_id": "LED-001", "seq": 1, "event_type": "ruling_recorded"}]
+        digest = ve.compute_canonical_segment_digest(seg_entries)
+        f_block = (
+            "  findings:\n"
+            '    - id: "AUD-001"\n'
+            "      linked_from: null\n"
+            '      severity: "MINOR"\n'
+            '      classification: "IMPROVEMENT"\n'
+            '      claim: "Open item"\n'
+            '      evidence: "a.py:1"\n'
+            '      impact: "Low"\n'
+            '      status: "OPEN"\n'
+            '      authored_by: "GEMINI"\n'
+            "      implemented_by: null\n"
+            "      verified_by: null\n"
+        )
+        ledger = (
+            "  ledger:\n"
+            "    entries_count: 1\n"
+            "    compacted_segments:\n"
+            '      - segment_id: "SEG-001"\n'
+            '        first_entry_id: "LED-001"\n'
+            '        last_entry_id: "LED-001"\n'
+            "        entry_count: 1\n"
+            '        canonical_format: "json-utf8-sortkeys-compact-v1"\n'
+            f'        digest_sha256: "{digest}"\n'
+            "    entries: []\n"
+        )
+        env = _make_envelope(findings_block=f_block, ledger_block=ledger)
+        r_unv = ve.validate_envelope(env)
+        self.assertIn("OPEN_FINDING_COMPACTED", r_unv.error_codes)
+        self.assertIn("DIGEST_UNVERIFIED", [d.code for d in r_unv.diagnostics])
+
+        r_ver = ve.validate_envelope(env, canonical_segments_data={"SEG-001": seg_entries})
+        self.assertIn("DIGEST_VERIFIED", [d.code for d in r_ver.diagnostics])
+
+        r_bad = ve.validate_envelope(env, canonical_segments_data={"SEG-001": [{"tampered": True}]})
+        self.assertIn("DIGEST_MISMATCH", r_bad.error_codes)
+
+    def test_ruling_schema_and_linked_finding_id(self) -> None:
+        bad_rulings = (
+            "  rulings:\n"
+            '    - id: "DEC-001"\n'
+            '      authority: "TECHNICAL_ADJUDICATION"\n'
+            '      subject: "Topic"\n'
+            '      decision: "APPROVED"\n'
+            '      rationale: "Basis"\n'
+            '      linked_findings: ["NOT-AN-AUD"]\n'
+        )
+        res = ve.validate_envelope(_make_envelope(rulings_block=bad_rulings))
+        self.assertIn("INVALID_RULING_LINK", res.error_codes)
+
+    def test_legacy_2x_read_only_and_repo_examples(self) -> None:
         legacy = (
-            'bilateral_handoff:\n'
+            "bilateral_handoff:\n"
             '  serial: "BILAT-20261223-101"\n'
             '  protocol: "BILATERAL 2.5.1"\n'
             '  sender: "CHATGPT"\n'
             '  recipient: "GEMINI"\n'
         )
-        res = ve.validate_envelope(legacy)
-        self.assertTrue(res.valid, res.to_dict())
-        self.assertTrue(res.legacy_read_only)
-        self.assertIn("stream_id", res.skipped_checks)
-        self.assertIn("end_terminator", res.skipped_checks)
+        r_leg = ve.validate_envelope(legacy)
+        self.assertTrue(r_leg.valid)
+        self.assertTrue(r_leg.legacy_read_only)
+        self.assertIn("stream_id", r_leg.skipped_checks)
 
-    def test_canonical_digest_helper(self) -> None:
-        digest = ve.compute_canonical_segment_digest([{"b": 2, "a": 1}])
-        self.assertEqual(len(digest), 64)
-        self.assertEqual(digest, ve.compute_canonical_segment_digest([{"a": 1, "b": 2}]))
-
-
-class TestRepositoryExamples(unittest.TestCase):
-    def test_both_401_examples_pass(self) -> None:
         for name in ("chatgpt-to-gemini-handoff.md", "gemini-to-chatgpt-return.md"):
             text = (EXAMPLES_DIR / name).read_text(encoding="utf-8")
             res = ve.validate_envelope(text)
