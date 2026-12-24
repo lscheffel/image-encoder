@@ -8,11 +8,19 @@ from pathlib import Path
 
 import pytest
 
-from image_encoder.adapters.avifenc_encoder import AvifencEncoderAdapter, compute_icc_sha256
+from image_encoder.adapters.avifenc_encoder import (
+    AvifencEncoderAdapter,
+    compute_icc_sha256,
+    validate_icc_profile_bytes,
+)
 from image_encoder.adapters.ffmpeg_encoder import SourceColorInfo
 from image_encoder.application.doctor import run_doctor
-from image_encoder.application.encode import execute_encode, plan_encode
+from image_encoder.application.encode import _classify_source_color_for_routing, execute_encode, plan_encode
 from image_encoder.core.encoder.contracts import MetadataPolicy
+from image_encoder.core.encoder.journal import EncodeJournal
+from image_encoder.core.identity import compute_full_sha256, generate_uuidv7
+from image_encoder.persistence.database import CatalogDatabase
+from image_encoder.persistence.repositories import LedgerRepository
 
 CORPUS_ROOT = Path.home() / "corpora" / "image-encoder-corpus"
 DISPLAY_P3_SRC = (
@@ -207,3 +215,199 @@ def test_e2e_doctor_reports_integrated_after_wiring() -> None:
     assert feat["adapter_available"] is True
     assert feat["workflow_integrated"] is True
     assert feat["available"] is True
+    assert "not_runtime_encode_probed" in feat["verification"]
+
+
+# --- C1: ICC structural validation tests ---
+
+
+def test_c1_icc_validation_rejects_malformed_and_truncated() -> None:
+    ok_short, r_short = validate_icc_profile_bytes(b"short")
+    assert not ok_short and "icc_header_too_short" in r_short
+
+    fake = bytearray(132)
+    fake[0:4] = (132).to_bytes(4, "big")
+    fake[16:20] = b"RGB "
+    fake[36:40] = b"XXXX"  # bad magic
+    ok_magic, r_magic = validate_icc_profile_bytes(bytes(fake))
+    assert not ok_magic and "icc_missing_acsp_signature" in r_magic
+
+    fake[36:40] = b"acsp"
+    fake[0:4] = (200).to_bytes(4, "big")  # declared > actual (truncated)
+    ok_trunc, r_trunc = validate_icc_profile_bytes(bytes(fake))
+    assert not ok_trunc and "icc_size_mismatch" in r_trunc
+
+
+def test_c1_e2e_malformed_icc_fails_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _require_tools("ffmpeg", "ffprobe", "exiftool")
+    if not DISPLAY_P3_SRC.is_file():
+        pytest.skip("Display P3 fixture missing.")
+
+    src_dir = tmp_path / "src"
+    _make_source_crop(DISPLAY_P3_SRC, src_dir / "bad_icc.jpg", copy_icc=True)
+    monkeypatch.setattr(
+        "image_encoder.application.encode.extract_icc_bytes",
+        lambda _p, **_kw: (b"not-a-valid-icc-profile", True),
+    )
+    exec_res, dst_dir, _ = _run_batch(tmp_path, src_dir)
+    assert exec_res.summary["failed"] == 1
+    assert exec_res.data["items"][0]["error"].startswith("invalid_source_icc:")
+    assert not (dst_dir / "bad_icc.avif").exists()
+
+
+# --- C2: Strict 3-state color classification tests ---
+
+
+def test_c2_classify_source_color_matrix() -> None:
+    assert _classify_source_color_for_routing(None) == "unknown"
+    assert _classify_source_color_for_routing(SourceColorInfo()) == "unknown"
+    assert (
+        _classify_source_color_for_routing(
+            SourceColorInfo(pix_fmt="yuvj420p", color_space=None, color_primaries=None, color_transfer=None)
+        )
+        == "unknown"
+    )
+    assert (
+        _classify_source_color_for_routing(
+            SourceColorInfo(pix_fmt="yuvj420p", color_space="bt470bg", color_range="pc")
+        )
+        == "sdr"
+    )
+    assert (
+        _classify_source_color_for_routing(
+            SourceColorInfo(pix_fmt="yuv420p10le", color_space="bt2020nc", color_transfer="smpte2084")
+        )
+        == "hdr"
+    )
+    assert (
+        _classify_source_color_for_routing(
+            SourceColorInfo(pix_fmt="yuvj420p", color_space="bt709", color_transfer="mystery_trc")
+        )
+        == "unknown"
+    )
+
+
+def test_c2_e2e_probe_failure_fails_closed_for_icc_source(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _require_tools("ffmpeg", "ffprobe", "exiftool")
+    if not DISPLAY_P3_SRC.is_file():
+        pytest.skip("Display P3 fixture missing.")
+
+    src_dir = tmp_path / "src"
+    _make_source_crop(DISPLAY_P3_SRC, src_dir / "unknown_color.jpg", copy_icc=True)
+    monkeypatch.setattr(
+        "image_encoder.application.encode._probe_source_color_for_routing",
+        lambda _p: None,
+    )
+    exec_res, dst_dir, _ = _run_batch(tmp_path, src_dir)
+    assert exec_res.summary["failed"] == 1
+    assert exec_res.data["items"][0]["error"] == "unknown_color_interpretation_for_avifenc_route"
+    assert not (dst_dir / "unknown_color.avif").exists()
+
+
+# --- C3: Crash-recovery provenance tests ---
+
+
+@pytest.mark.parametrize("with_provenance", [True, False])
+def test_c3_crash_recovery_preserves_provenance_and_compat(
+    tmp_path: Path, with_provenance: bool
+) -> None:
+    _require_tools("ffmpeg", "ffprobe", "exiftool")
+    src_dir = tmp_path / "src"
+    src_dir.mkdir(parents=True, exist_ok=True)
+    src = src_dir / "img.png"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "color=c=red:s=32x32:r=1",
+            "-frames:v",
+            "1",
+            str(src),
+        ],
+        check=True,
+        shell=False,
+    )
+    dst_dir = tmp_path / "dest"
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    work_dir = tmp_path / "work"
+    plan_path = tmp_path / "plan.json"
+    cat_path = tmp_path / "catalog.sqlite"
+    jdir = tmp_path / "journal"
+
+    plan_res = plan_encode(
+        source_root=src_dir,
+        dest_root=dst_dir,
+        plan_path=plan_path,
+        profile_id="sdr_default",
+    )
+    assert plan_res.ok
+    plan_id = plan_res.data["plan_id"]
+    item = plan_res.data["items"][0]
+    promoted = dst_dir / item["target_rel_path"]
+    promoted.write_bytes(b"simulated-promoted-avif-bytes")
+    promoted_sha = compute_full_sha256(promoted)
+
+    intent_payload: dict[str, object] = {
+        "plan_id": plan_id,
+        "item_key": item["item_key"],
+        "outcome": "optimized",
+        "expected_final_sha256": promoted_sha,
+        "candidate_source_path": str(promoted),
+        "final_dest_path": str(promoted),
+        "dest_temp_path": None,
+        "source_volume_id": "v1",
+        "dest_volume_id": "v1",
+        "promotion_mode": "same_volume",
+    }
+    if with_provenance:
+        intent_payload["provenance"] = {
+            "encoder_id": "avifenc",
+            "encoder_version": "1.2.1",
+            "source_icc_sha256": "aaa",
+            "output_icc_sha256": "aaa",
+            "effective_quality_parameter": 60,
+            "quality_parameter_name": "qcolor_provisional",
+        }
+
+    journal = EncodeJournal(jdir, plan_id)
+    journal.append(
+        event_id=generate_uuidv7(),
+        item_key=item["item_key"],
+        event_type="promotion_intent",
+        state="promoting",
+        outcome="optimized",
+        created_at="2026-12-23T00:00:00+00:00",
+        payload=intent_payload,
+    )
+
+    res = execute_encode(
+        plan_path=plan_path,
+        source_root=src_dir,
+        work_root=work_dir,
+        dest_root=dst_dir,
+        catalog_path=cat_path,
+        journal_dir=jdir,
+        is_resume=True,
+    )
+    assert res.ok
+    assert res.summary["optimized"] == 1
+
+    with CatalogDatabase(cat_path) as db:
+        derivs = LedgerRepository(db).list_derivations_for_asset(item["asset_id"])
+        assert len(derivs) == 1
+        if with_provenance:
+            assert derivs[0].tool == "avifenc"
+            assert derivs[0].tool_version == "1.2.1"
+            assert '"output_icc_sha256": "aaa"' in derivs[0].recipe_json
+            assert '"quality_parameter_name": "qcolor_provisional"' in derivs[0].recipe_json
+        else:
+            assert derivs[0].tool == "ffmpeg"

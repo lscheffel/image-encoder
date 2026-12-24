@@ -99,7 +99,7 @@ def run_doctor(*, catalog_path: Path | None = None) -> CommandResult:
             "workflow_integrated": True,
             "requires": ["avifenc", "exiftool"],
             "missing": [t for t in ("avifenc", "exiftool") if tools.get(t) is None],
-            "verification": "executable_presence_and_encode_workflow_integrated",
+            "verification": "executable_presence_and_code_integrated_not_runtime_encode_probed",
         },
         "dedup_perceptual_phash": {
             "available": optional_phash is not None,

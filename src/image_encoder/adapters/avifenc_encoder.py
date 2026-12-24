@@ -6,6 +6,7 @@ import hashlib
 import os
 import re
 import shutil
+import struct
 import subprocess
 import tempfile
 from pathlib import Path
@@ -45,6 +46,38 @@ def _resolve_yuv_flag(pix_fmt: str) -> str:
     if "422" in pf:
         return "422"
     return "420"
+
+
+_SUPPORTED_ICC_DATA_SPACES: frozenset[bytes] = frozenset({b"RGB ", b"GRAY"})
+
+
+def validate_icc_profile_bytes(data: bytes) -> tuple[bool, str]:
+    """Validate minimal ICC.1 container structure without external dependencies.
+
+    Checks header length, declared size match (catches truncation/trailing garbage),
+    ``acsp`` signature, supported data color space (RGB/GRAY), and tag table bounds.
+    """
+    if len(data) < 128:
+        return False, f"icc_header_too_short:{len(data)}"
+    declared_size = struct.unpack(">I", data[0:4])[0]
+    if declared_size != len(data):
+        return False, f"icc_size_mismatch:declared={declared_size},actual={len(data)}"
+    if data[36:40] != b"acsp":
+        return False, "icc_missing_acsp_signature"
+    data_space = data[16:20]
+    if data_space not in _SUPPORTED_ICC_DATA_SPACES:
+        return False, f"icc_unsupported_color_space:{data_space.decode('ascii', 'replace').strip()}"
+    if len(data) >= 132:
+        tag_count = struct.unpack(">I", data[128:132])[0]
+        table_end = 132 + tag_count * 12
+        if table_end > len(data):
+            return False, f"icc_truncated_tag_table:count={tag_count}"
+        for idx in range(tag_count):
+            base = 132 + idx * 12
+            offset, size = struct.unpack(">II", data[base + 4 : base + 12])
+            if offset + size > len(data):
+                return False, f"icc_tag_out_of_bounds:index={idx}"
+    return True, "ok"
 
 
 def extract_icc_bytes(

@@ -7,12 +7,14 @@ import os
 from dataclasses import asdict, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from image_encoder.adapters.avifenc_encoder import (
     AvifencEncoderAdapter,
     _crf_to_qcolor,
     compute_icc_sha256,
+    extract_icc_bytes,
+    validate_icc_profile_bytes,
 )
 from image_encoder.adapters.exiftool_applier import ExifToolMetadataApplier
 from image_encoder.adapters.ffmpeg_encoder import FfmpegEncoderAdapter, SourceColorInfo
@@ -324,21 +326,58 @@ def plan_encode(
     )
 
 
-def _probe_source_color_for_routing(source_path: Path) -> SourceColorInfo:
-    """Probe source stream color tags via FfmpegEncoderAdapter for safe ICC routing."""
-    info = FfmpegEncoderAdapter()._probe_source_color(source_path)  # noqa: SLF001
-    return info if info is not None else SourceColorInfo()
+_KNOWN_SDR_MATRICES: frozenset[str] = frozenset(
+    {"bt709", "bt470bg", "bt470m", "smpte170m", "fcc", "smpte240m"}
+)
+_KNOWN_SDR_PRIMARIES: frozenset[str] = frozenset(
+    {"bt709", "bt470bg", "bt470m", "smpte170m", "smpte240m"}
+)
+_KNOWN_SDR_TRANSFERS: frozenset[str] = frozenset(
+    {"bt709", "bt470bg", "bt470m", "smpte170m", "smpte240m", "iec61966-2-1", "gamma22", "gamma28"}
+)
+_RGB_LIKE_ROUTING_FMTS: frozenset[str] = frozenset(
+    {"rgb24", "bgr24", "rgba", "bgra", "argb", "abgr", "rgb48le", "rgb48be", "pal8", "gray", "gray8"}
+)
+_MISSING_COLOR_TOKENS: frozenset[str] = frozenset({"", "unknown", "unspecified", "none"})
 
 
-def _is_hdr_color_info(info: SourceColorInfo) -> bool:
-    cs = (info.color_space or "").strip().lower()
-    cp = (info.color_primaries or "").strip().lower()
-    ct = (info.color_transfer or "").strip().lower()
-    return (
-        cs in HDR_COLOR_SPACES
-        or cp in HDR_TRANSFER_OR_PRIMARIES
-        or ct in HDR_TRANSFER_OR_PRIMARIES
-    )
+def _probe_source_color_for_routing(source_path: Path) -> SourceColorInfo | None:
+    """Probe source stream color tags via FfmpegEncoderAdapter; return ``None`` on failure."""
+    return FfmpegEncoderAdapter()._probe_source_color(source_path)  # noqa: SLF001
+
+
+def _norm_routing_token(val: str | None) -> str | None:
+    if val is None:
+        return None
+    tok = val.strip().lower()
+    return None if tok in _MISSING_COLOR_TOKENS else tok
+
+
+def _classify_source_color_for_routing(
+    info: SourceColorInfo | None,
+) -> Literal["sdr", "hdr", "unknown"]:
+    """Classify source color interpretation strictly into ``sdr``, ``hdr``, or ``unknown``."""
+    if info is None:
+        return "unknown"
+    cs = _norm_routing_token(info.color_space)
+    cp = _norm_routing_token(info.color_primaries)
+    ct = _norm_routing_token(info.color_transfer)
+    pf = (info.pix_fmt or "").strip().lower()
+
+    if cs in HDR_COLOR_SPACES or cp in HDR_TRANSFER_OR_PRIMARIES or ct in HDR_TRANSFER_OR_PRIMARIES:
+        return "hdr"
+
+    # Reject present primaries/transfer that are not known SDR tokens.
+    if cp is not None and cp not in _KNOWN_SDR_PRIMARIES:
+        return "unknown"
+    if ct is not None and ct not in _KNOWN_SDR_TRANSFERS:
+        return "unknown"
+
+    if cs in _KNOWN_SDR_MATRICES:
+        return "sdr"
+    if cs in ("gbr", "rgb") or (cs is None and pf in _RGB_LIKE_ROUTING_FMTS):
+        return "sdr"
+    return "unknown"
 
 
 def _record_ledger_outcome(
@@ -560,6 +599,10 @@ def execute_encode(
                     if dest_path.is_file():
                         actual_sha = compute_full_sha256(dest_path)
                         if actual_sha == expected_sha:
+                            raw_prov = intent.get("provenance")
+                            recovered_prov: dict[str, Any] = (
+                                dict(raw_prov) if isinstance(raw_prov, dict) else {}
+                            )
                             journal.append(
                                 event_id=generate_uuidv7(),
                                 item_key=item.item_key,
@@ -580,6 +623,7 @@ def execute_encode(
                                 outcome=str(intent["outcome"]),
                                 plan=plan,
                                 gate_evaluation_id=None,
+                                provenance_extra=recovered_prov or None,
                             )
                             journal.append(
                                 event_id=generate_uuidv7(),
@@ -588,6 +632,7 @@ def execute_encode(
                                 state="completed",
                                 outcome=intent["outcome"],
                                 created_at=_utc_now(),
+                                payload={"reconciled": True, "final_sha256": actual_sha, **recovered_prov},
                             )
                             counts[str(intent["outcome"])] += 1
                             continue
@@ -713,12 +758,14 @@ def execute_encode(
                     )
                     continue
 
-                # Selective SDR ICC routing:
+                # Selective SDR ICC routing (C1 + C2):
                 # - FFmpeg remains default for NO_ICC sources.
-                # - HDR/GainMap sources never route to avifenc.
-                # - ICC-bearing SDR sources with preserve_icc=True route to avifenc
-                #   without silent fallback to FFmpeg.
-                src_color = _probe_source_color_for_routing(src_path)
+                # - HDR or unknown/incomplete color interpretation NEVER routes to avifenc.
+                # - ICC bytes are structurally validated before avifenc routing.
+                # - NO silent fallback to FFmpeg when ICC preservation is required.
+                src_color_opt = _probe_source_color_for_routing(src_path)
+                color_cls = _classify_source_color_for_routing(src_color_opt)
+                src_color = src_color_opt if src_color_opt is not None else SourceColorInfo()
                 src_icc_sha: str | None = None
                 use_avifenc = False
                 if (
@@ -726,25 +773,7 @@ def execute_encode(
                     and profile.output_format == "avif"
                     and plan.encode_profile_id != "hdr_strict"
                 ):
-                    if _is_hdr_color_info(src_color):
-                        journal.append(
-                            event_id=generate_uuidv7(),
-                            item_key=item.item_key,
-                            event_type="failed",
-                            state="failed",
-                            created_at=_utc_now(),
-                            payload={"error": "hdr_source_not_supported_for_avifenc_route"},
-                        )
-                        counts["failed"] += 1
-                        item_reports.append(
-                            {
-                                "item_key": item.item_key,
-                                "state": "failed",
-                                "error": "hdr_source_not_supported_for_avifenc_route",
-                            }
-                        )
-                        continue
-                    src_icc_sha, icc_ok = compute_icc_sha256(src_path, timeout_seconds=15.0)
+                    src_icc_bytes, icc_ok = extract_icc_bytes(src_path, timeout_seconds=15.0)
                     if not icc_ok:
                         journal.append(
                             event_id=generate_uuidv7(),
@@ -759,7 +788,62 @@ def execute_encode(
                             {"item_key": item.item_key, "state": "failed", "error": "source_icc_unreadable"}
                         )
                         continue
-                    if src_icc_sha is not None:
+                    if src_icc_bytes is not None:
+                        icc_valid, icc_reason = validate_icc_profile_bytes(src_icc_bytes)
+                        if not icc_valid:
+                            err_tok = f"invalid_source_icc:{icc_reason}"
+                            journal.append(
+                                event_id=generate_uuidv7(),
+                                item_key=item.item_key,
+                                event_type="failed",
+                                state="failed",
+                                created_at=_utc_now(),
+                                payload={"error": err_tok},
+                            )
+                            counts["failed"] += 1
+                            item_reports.append(
+                                {"item_key": item.item_key, "state": "failed", "error": err_tok}
+                            )
+                            continue
+                        if color_cls == "hdr":
+                            journal.append(
+                                event_id=generate_uuidv7(),
+                                item_key=item.item_key,
+                                event_type="failed",
+                                state="failed",
+                                created_at=_utc_now(),
+                                payload={"error": "hdr_source_not_supported_for_avifenc_route"},
+                            )
+                            counts["failed"] += 1
+                            item_reports.append(
+                                {
+                                    "item_key": item.item_key,
+                                    "state": "failed",
+                                    "error": "hdr_source_not_supported_for_avifenc_route",
+                                }
+                            )
+                            continue
+                        if color_cls != "sdr":
+                            journal.append(
+                                event_id=generate_uuidv7(),
+                                item_key=item.item_key,
+                                event_type="failed",
+                                state="failed",
+                                created_at=_utc_now(),
+                                payload={"error": "unknown_color_interpretation_for_avifenc_route"},
+                            )
+                            counts["failed"] += 1
+                            item_reports.append(
+                                {
+                                    "item_key": item.item_key,
+                                    "state": "failed",
+                                    "error": "unknown_color_interpretation_for_avifenc_route",
+                                }
+                            )
+                            continue
+                        import hashlib as _hashlib
+
+                        src_icc_sha = _hashlib.sha256(src_icc_bytes).hexdigest()
                         use_avifenc = True
 
                 # Full encode pipeline: encode -> staging -> metadata -> inspect -> gate -> decide -> promote.
@@ -1062,7 +1146,7 @@ def execute_encode(
                     state="promoting",
                     outcome=decision.outcome,
                     created_at=_utc_now(),
-                    payload=asdict(intent_obj),
+                    payload={**asdict(intent_obj), "provenance": provenance_extra},
                 )
 
                 if promo_mode == "copy_original":
