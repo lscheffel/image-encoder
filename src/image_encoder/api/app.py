@@ -6,7 +6,9 @@ All FastAPI/Starlette imports are deferred inside ``create_app`` so importing
 
 import asyncio
 import json
+import re
 import time
+import urllib.parse
 from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -68,6 +70,25 @@ class ApiConfig:
     max_events_per_job: int = 500
     sse_poll_interval_seconds: float = 0.25
     shutdown_timeout_seconds: float = 10.0
+    static_dir: Path | None = None
+
+
+_STATIC_DRIVE_RE = re.compile(r"^[A-Za-z]:")
+
+
+def resolve_static_dir(static_dir: Path | None) -> Path | None:
+    """Validate an explicit production frontend dist directory (fail-closed if missing)."""
+    if static_dir is None:
+        return None
+    resolved = static_dir.expanduser().resolve(strict=False)
+    if not resolved.is_dir():
+        raise ValueError(f"Frontend build directory does not exist: {resolved}")
+    index_file = resolved / "index.html"
+    if not index_file.is_file():
+        raise ValueError(
+            f"Frontend build directory is missing index.html (run 'cd frontend && npm run build'): {resolved}"
+        )
+    return resolved
 
 
 def _exit_code_to_http_status(code: ExitCode) -> int:
@@ -117,7 +138,7 @@ def create_app(
     require_web_dependencies()
 
     from fastapi import FastAPI, Query, Request
-    from fastapi.responses import JSONResponse, StreamingResponse
+    from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
     from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
     from starlette.responses import Response
 
@@ -126,6 +147,7 @@ def create_app(
         config.bound_port,
         dev_allowed_origins=config.dev_allowed_origins,
     )
+    static_root = resolve_static_dir(config.static_dir)
     path_guard = PathGuard(
         config.allowed_roots,
         catalog_path=config.catalog_path,
@@ -920,5 +942,84 @@ def create_app(
         finally:
             if lease is not None:
                 lease.release()
+
+    # --- Same-origin production frontend serving (GUI-7) ---
+
+    if static_root is not None:
+        index_html = static_root / "index.html"
+
+        @app.get("/{full_path:path}")
+        def serve_frontend(full_path: str) -> Response:
+            # Never mask missing or malformed /api routes with SPA index.html.
+            if full_path == "api" or full_path.startswith("api/"):
+                return JSONResponse(
+                    status_code=404,
+                    content=_envelope_error(404, "not_found", f"Unknown API route: /{full_path}"),
+                )
+
+            decoded = urllib.parse.unquote(full_path)
+            if (
+                "\x00" in decoded
+                or "\\" in decoded
+                or decoded.startswith("/")
+                or _STATIC_DRIVE_RE.match(decoded)
+            ):
+                return JSONResponse(
+                    status_code=400,
+                    content=_envelope_error(400, "invalid_path", "Invalid static asset path."),
+                )
+
+            parts = [p for p in decoded.split("/") if p]
+            if any(p == ".." for p in parts):
+                return JSONResponse(
+                    status_code=403,
+                    content=_envelope_error(403, "path_traversal_rejected", "Path traversal is forbidden."),
+                )
+
+            if not parts or decoded == "index.html":
+                return FileResponse(
+                    index_html,
+                    headers={
+                        "Cache-Control": "no-cache",
+                        "X-Content-Type-Options": "nosniff",
+                    },
+                )
+
+            rel = "/".join(parts)
+            candidate = (static_root / rel).resolve(strict=False)
+            if not candidate.is_relative_to(static_root):
+                return JSONResponse(
+                    status_code=403,
+                    content=_envelope_error(403, "path_traversal_rejected", "Asset escapes static root."),
+                )
+
+            if candidate.is_file():
+                cache_control = (
+                    "public, max-age=31536000, immutable"
+                    if rel.startswith("assets/")
+                    else "no-cache"
+                )
+                return FileResponse(
+                    candidate,
+                    headers={
+                        "Cache-Control": cache_control,
+                        "X-Content-Type-Options": "nosniff",
+                    },
+                )
+
+            # SPA fallback strictly for extensionless frontend client routes.
+            if "." not in parts[-1]:
+                return FileResponse(
+                    index_html,
+                    headers={
+                        "Cache-Control": "no-cache",
+                        "X-Content-Type-Options": "nosniff",
+                    },
+                )
+
+            return JSONResponse(
+                status_code=404,
+                content=_envelope_error(404, "asset_not_found", f"Static asset not found: /{rel}"),
+            )
 
     return app

@@ -322,6 +322,13 @@ def build_parser() -> _StructuredArgumentParser:
         default=[],
         help="Opt-in exact loopback dev origin for same-origin Vite proxy (e.g. http://127.0.0.1:5173).",
     )
+    p_srv.add_argument(
+        "--static-dir",
+        dest="static_dir",
+        type=Path,
+        default=None,
+        help="Optional path to compiled frontend dist directory (serves SPA same-origin).",
+    )
     _add_common_flags(p_srv)
 
     return parser
@@ -353,6 +360,7 @@ def _dispatch(args: argparse.Namespace) -> CommandResult:
                 host=str(args.host),
                 port=int(args.port),
                 dev_allowed_origins=list(args.dev_origins or []),
+                static_dir=args.static_dir,
             )
         except WebDependencyError as exc:
             return error_result(

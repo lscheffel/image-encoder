@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import pytest
 from fastapi.testclient import TestClient
+
 from image_encoder.api.app import ApiConfig, create_app
 from image_encoder.api.jobs import JobRegistry, JobRegistryShuttingDownError
 from image_encoder.api.path_guard import (

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from image_encoder.api import require_web_dependencies
-from image_encoder.api.app import ApiConfig, create_app
+from image_encoder.api.app import ApiConfig, create_app, resolve_static_dir
 from image_encoder.api.security import validate_bind_host
 
 
@@ -24,12 +24,14 @@ def serve_loopback(
     absolute_ttl_seconds: float = 86400.0,
     idle_ttl_seconds: float = 14400.0,
     shutdown_timeout_seconds: float = 10.0,
+    static_dir: Path | None = None,
 ) -> int:
     """Bind strictly to loopback, run Uvicorn, and perform promotion-safe graceful shutdown."""
     require_web_dependencies()
     bound_host = validate_bind_host(host)
     if port < 0 or port > 65535:
         raise ValueError(f"Invalid port: {port}")
+    resolved_static = resolve_static_dir(static_dir)
 
     import uvicorn
 
@@ -49,6 +51,7 @@ def serve_loopback(
             absolute_ttl_seconds=absolute_ttl_seconds,
             idle_ttl_seconds=idle_ttl_seconds,
             shutdown_timeout_seconds=shutdown_timeout_seconds,
+            static_dir=resolved_static,
         )
         app = create_app(config)
         uv_config = uvicorn.Config(

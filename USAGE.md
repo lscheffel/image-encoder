@@ -312,8 +312,8 @@ uv run --locked --extra dev python scripts/calibrate_sdr.py --out-dir docs/repor
 
 ### Topologia de segurança em desenvolvimento vs produção
 - **Desenvolvimento (`make dev`):** navegador acessa `http://127.0.0.1:5173`; requisições `/api` passam pelo proxy Vite (`changeOrigin: true`, validação de `Host`/`Origin` na borda do proxy, remoção de `X-Forwarded-*`/`Forwarded`). O backend aceita a origem do Vite **apenas** via flag opt-in `--dev-origin` (restrita a `http://127.0.0.1:<port>` ou `http://localhost:<port>`, sem CORS wildcard).
-- **Produção (`image-encoder serve`):** **sem** `--dev-origin`, usando exclusivamente a origem do próprio servidor loopback (`127.0.0.1:<bound_port>`).
-- **Encerramento:** `Ctrl+C` (`SIGINT`/`SIGTERM`) encerra ambos os processos e seus grupos sem deixar órfãos; falha inesperada em um processo encerra imediatamente o outro.
+- **Produção standalone (`image-encoder serve --static-dir frontend/dist`):** compile o frontend (`cd frontend && npm run build`) e passe `--static-dir frontend/dist` ao `image-encoder serve --catalog <path> [--root <path>] --port 0`. O próprio servidor loopback serve HTML/JS/CSS e rotas internas SPA sob a **mesma origem**, sem `--dev-origin`, sem CDN e sem mascarar rotas `/api/*` inexistentes (que retornam JSON `404`). Se `--static-dir` estiver ausente ou sem `index.html`, o comando falha fechado com erro operacional explícito.
+- **Encerramento:** `Ctrl+C` (`SIGINT`/`SIGTERM`) encerra ambos os processos e seus grupos sem deixar órfãos; falha inesperada em um processo encerra imediatamente o outro. No servidor standalone, `shutdown` aguarda operações com `promotion_active`.
 
 ### Solução de problemas
 - **`CATALOG`/`ROOT` ausente:** informe ambos explicitamente na linha de comando.
