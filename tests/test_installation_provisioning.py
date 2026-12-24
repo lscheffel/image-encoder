@@ -78,10 +78,11 @@ def test_doctor_reports_full_vs_reduced_without_failing_on_optional_deps(
         assert skey in full_res.summary
     assert full_res.summary["external_tools_available"] == 5
     assert full_res.summary["active_external_available"] == 3
-    assert full_res.summary["reserved_external_available"] == 2
+    assert full_res.summary["reserved_external_available"] == 1
     assert full_res.summary["perceptual_backend_available"] is True
     assert full_res.data["feature_availability"]["dedup_perceptual_phash"]["available"] is True
-    assert full_res.data["dependency_classification"]["external_reserved"]["avifenc"]["used_by_src"] is False
+    assert full_res.data["dependency_classification"]["external_reserved"]["jpegtran"]["used_by_src"] is False
+    assert full_res.data["dependency_classification"]["external_optional"]["avifenc"]["available"] is True
     assert full_res.warnings == []
 
     # 2. Reduced environment: missing active tools and only imagehash missing

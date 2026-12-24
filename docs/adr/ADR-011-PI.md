@@ -1,13 +1,13 @@
 ---
 adr_ref: ADR-011
-title: "PI — Plano Preparatório de Implementação (Skill implementation)"
+title: "PI — Plano de Implementação (Skill implementation)"
 status: ACCEPTED
 implementation_authorized: true
 depends_on: [ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-009]
 decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-008, DEC-009, DEC-010, DEC-011, DEC-012]
 ---
 
-# ADR-011 Implementation Plan (Preparatório — Não Executado)
+# ADR-011 Implementation Plan (Plano de Implementação — Em Andamento)
 
 > **Uso da skill `implementation` v2.3.0:** plano vivo de execução da `ADR-011` (`ACCEPTED`). Contratos puros de `GUI-2` / `GUI-2.1` já foram implementados em `src/image_encoder/application/` (`contracts.py`, `catalog.py`, `quality_gate.py`, `encode.py`); a camada HTTP/API (`GUI-1`) e o frontend (`GUI-3`..`GUI-7`) permanecem pendentes.
 

@@ -450,3 +450,134 @@ def test_cancellation_after_promotion_intent_does_not_interrupt_promotion(
     terminals = [e for e in events if e.state in ("completed", "failed", "cancelled")]
     assert len(terminals) == 1
     assert terminals[0].state == "completed"
+
+
+def _prepare_copy_original_item(tmp_path: Path) -> dict[str, Any]:
+    src = tmp_path / "src"
+    dst = tmp_path / "dst"
+    work = tmp_path / "work"
+    jdir = tmp_path / "journal"
+    cat = tmp_path / "catalog.sqlite"
+    plan = tmp_path / "plan.json"
+    src.mkdir()
+    # Extension in PROTECTED_COPY_EXTS natively triggers intended_action='copy_original'.
+    payload = b"protected-copy-original-content-gui22"
+    raw = src / "protected.avif"
+    raw.write_bytes(payload)
+    pres = plan_encode(
+        source_root=src,
+        dest_root=dst,
+        plan_path=plan,
+        profile_id="sdr_default",
+        uncalibrated_perceptual_opt_in=True,
+        metadata_policy=MetadataPolicy(),
+    )
+    assert pres.ok
+    assert pres.data["items"][0]["intended_action"] == "copy_original"
+    return {
+        "src": src,
+        "dst": dst,
+        "work": work,
+        "jdir": jdir,
+        "cat": cat,
+        "plan": plan,
+        "expected_sha": pres.data["items"][0]["source_blob_sha256"],
+    }
+
+
+def test_copy_original_cancellation_before_promotion_intent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = _prepare_copy_original_item(tmp_path)
+    tok = SimpleCancellationToken()
+    events: list[ProgressEvent] = []
+    real_sha = encode_mod.compute_full_sha256
+
+    def _cancel_after_pre_hash(path: Path) -> str:
+        digest = real_sha(path)
+        if path.name == "protected.avif":
+            tok.cancel("cancelled_before_copy_original_intent")
+        return digest
+
+    monkeypatch.setattr(encode_mod, "compute_full_sha256", _cancel_after_pre_hash)
+
+    res = execute_encode(
+        plan_path=paths["plan"],
+        source_root=paths["src"],
+        work_root=paths["work"],
+        dest_root=paths["dst"],
+        catalog_path=paths["cat"],
+        journal_dir=paths["jdir"],
+        progress_callback=events.append,
+        cancellation_token=tok,
+        operation_id="op-copy-orig-pre",
+    )
+    assert res.ok is False
+    assert res.exit_code == ExitCode.INTERRUPTED
+    assert res.summary["cancellation_applied"] is True
+    assert res.summary["reason"] == "cancelled_before_copy_original_intent"
+
+    jevs = _read_journal_events(paths["jdir"])
+    etypes = [e["event_type"] for e in jevs]
+    assert "promotion_intent" not in etypes
+    cancelled_evs = [e for e in jevs if e["event_type"] == "cancelled"]
+    assert len(cancelled_evs) == 1
+    assert cancelled_evs[0]["payload"]["stage"] == "copy_original_pre_promotion_intent"
+
+    dest_files = [p for p in paths["dst"].rglob("*") if p.is_file() and not p.name.endswith(".lock")]
+    assert dest_files == []
+    assert list(paths["dst"].rglob("*.partial")) == []
+    assert list(paths["work"].rglob("*.partial")) == []
+
+    terminals = [e for e in events if e.state in ("completed", "failed", "cancelled")]
+    assert len(terminals) == 1
+    assert terminals[0].state == "cancelled"
+
+
+def test_copy_original_cancellation_after_promotion_intent_does_not_interrupt(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = _prepare_copy_original_item(tmp_path)
+    tok = SimpleCancellationToken()
+    events: list[ProgressEvent] = []
+    real_append = EncodeJournal.append
+    real_sha = encode_mod.compute_full_sha256
+
+    def _cancel_after_durable_intent(self: EncodeJournal, *args: Any, **kwargs: Any) -> Any:
+        result = real_append(self, *args, **kwargs)
+        if kwargs.get("event_type") == "promotion_intent":
+            tok.cancel("cancelled_after_copy_original_intent")
+        return result
+
+    monkeypatch.setattr(encode_mod.EncodeJournal, "append", _cancel_after_durable_intent)
+
+    res = execute_encode(
+        plan_path=paths["plan"],
+        source_root=paths["src"],
+        work_root=paths["work"],
+        dest_root=paths["dst"],
+        catalog_path=paths["cat"],
+        journal_dir=paths["jdir"],
+        progress_callback=events.append,
+        cancellation_token=tok,
+        operation_id="op-copy-orig-post",
+    )
+    assert res.ok is True
+    assert res.exit_code != ExitCode.INTERRUPTED
+    assert res.exit_code == ExitCode.OK
+    assert res.summary["copied_original"] == 1
+
+    dest_file = paths["dst"] / "protected.avif"
+    assert dest_file.is_file()
+    assert real_sha(dest_file) == paths["expected_sha"]
+    assert list(paths["dst"].rglob("*.partial")) == []
+
+    jevs = _read_journal_events(paths["jdir"])
+    etypes = [e["event_type"] for e in jevs]
+    assert "promotion_intent" in etypes
+    assert "completed" in etypes
+    assert "cancelled" not in etypes
+
+    terminals = [e for e in events if e.state in ("completed", "failed", "cancelled")]
+    assert len(terminals) == 1
+    assert terminals[0].state == "completed"

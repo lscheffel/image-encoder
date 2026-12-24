@@ -736,6 +736,23 @@ def execute_encode(
                     return post_sha, _dest.stat().st_size
 
                 if item.intended_action == "copy_original":
+                    # Final safe cooperative cancellation boundary immediately before promotion_intent.
+                    if cancellation_token is not None and cancellation_token.is_cancelled():
+                        cancelled_requested = True
+                        cancel_reason = cancellation_token.reason()
+                        journal.append(
+                            event_id=generate_uuidv7(),
+                            item_key=item.item_key,
+                            event_type="cancelled",
+                            state="cancelled",
+                            created_at=_utc_now(),
+                            payload={
+                                "stage": "copy_original_pre_promotion_intent",
+                                "reason": cancel_reason,
+                            },
+                        )
+                        break
+
                     intent_obj = PromotionIntent(
                         plan_id=plan.plan_id,
                         item_key=item.item_key,
