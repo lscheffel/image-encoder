@@ -1,11 +1,13 @@
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
 import { useEffect, useMemo, useState } from "react";
+import { LoopbackApiClient } from "./api/client";
 import type { ThemeId, WorkspaceId } from "./api/contracts";
 import { CommandPalette, type PaletteAction } from "./components/CommandPalette";
 import { AppShell, WORKSPACE_ITEMS } from "./components/shell/AppShell";
 import { ContextSummaryPanel, WorkspaceView } from "./components/workspaces/WorkspaceView";
 
-export function App() {
+export function App({ apiClient }: { apiClient?: LoopbackApiClient }) {
+  const client = useMemo(() => apiClient ?? new LoopbackApiClient(), [apiClient]);
   const [activeWorkspace, setActiveWorkspace] = useState<WorkspaceId>("acervo");
   const [theme, setTheme] = useState<ThemeId>("darkroom");
   const [contextOpen, setContextOpen] = useState(true);
@@ -89,7 +91,7 @@ export function App() {
         onOpenPalette={() => setPaletteOpen(true)}
         contextPanel={<ContextSummaryPanel workspace={activeWorkspace} />}
       >
-        <WorkspaceView workspace={activeWorkspace} />
+        <WorkspaceView workspace={activeWorkspace} apiClient={client} />
       </AppShell>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} actions={actions} />
     </TooltipPrimitive.Provider>

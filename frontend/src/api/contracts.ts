@@ -96,3 +96,73 @@ export const CURRENT_GOVERNANCE_SNAPSHOT: GovernanceSnapshot = {
   min_savings_pct: null,
   hdr_strict_operational: false,
 };
+
+export type RootSource = "cli" | "gui";
+
+export interface RootEntry {
+  root_id: string;
+  path: string;
+  label: string;
+  source: RootSource;
+  accessible: boolean;
+  removable: boolean;
+  active_leases: number;
+  resolved_from_symlink: boolean;
+  redundant_under: string | null;
+}
+
+export interface RootsListResponse {
+  roots: RootEntry[];
+}
+
+export interface AddRootResponse {
+  root: RootEntry;
+  already_registered: boolean;
+}
+
+export interface PickRootResponse {
+  status: "selected" | "cancelled";
+  picker_mode: string;
+  root?: RootEntry;
+  already_registered?: boolean;
+}
+
+export interface RemoveRootResponse {
+  removed: boolean;
+  root_id: string;
+}
+
+export interface CatalogStatusData {
+  catalog_path?: string;
+  exists?: boolean;
+  schema_version?: string | number | null;
+  counts?: Record<string, number>;
+  [key: string]: unknown;
+}
+
+export interface DoctorToolEntry {
+  available?: boolean;
+  version?: string | null;
+  path?: string | null;
+  [key: string]: unknown;
+}
+
+export interface DoctorData {
+  python?: Record<string, unknown>;
+  sqlite?: Record<string, unknown>;
+  tools?: Record<string, DoctorToolEntry>;
+  feature_availability?: Record<string, Record<string, unknown>>;
+  catalog?: Record<string, unknown>;
+  [key: string]: unknown;
+}
+
+export interface InspectionProfile {
+  profile_id: string;
+  version?: string;
+  assurance_scope?: string;
+  parameters_calibrated?: boolean;
+  min_savings_pct?: number | null;
+  operational?: boolean;
+  description?: string;
+  [key: string]: unknown;
+}

@@ -1,6 +1,8 @@
+import type { LoopbackApiClient } from "../../api/client";
 import type { WorkspaceId } from "../../api/contracts";
-import { CURRENT_GOVERNANCE_SNAPSHOT } from "../../api/contracts";
 import { Panel, StatusBadge } from "../ui/primitives";
+import { AcervoWorkspace } from "./AcervoWorkspace";
+import { SystemWorkspace } from "./SystemWorkspace";
 
 interface WorkspaceMeta {
   heading: string;
@@ -14,28 +16,7 @@ interface WorkspaceMeta {
   }>;
 }
 
-const WORKSPACE_CONTENT: Record<WorkspaceId, WorkspaceMeta> = {
-  acervo: {
-    heading: "Acervo",
-    tagline: "Inventário read-only, ativos paginados e linhagem de derivações (DAG).",
-    milestone: "Integração de dados programada para GUI-4",
-    cards: [
-      {
-        title: "Catálogo Local",
-        subtitle: "GET /api/v1/catalog/status & /assets",
-        badge: { tone: "info", label: "GUI-4" },
-        details:
-          "Paginação keyset read-only (per_page_read_snapshot) sobre SQLite WAL. Nenhuma consulta de dados foi conectada neste marco GUI-3.",
-      },
-      {
-        title: "Derivações & Originais",
-        subtitle: "GET /api/v1/catalog/derivations",
-        badge: { tone: "operational", label: "imutável" },
-        details:
-          "Originais (SHA-256) nunca são sobrescritos. Edições e otimizações geram novos blobs ligados por arestas de derivação.",
-      },
-    ],
-  },
+const WORKSPACE_CONTENT: Record<Exclude<WorkspaceId, "acervo" | "sistema">, WorkspaceMeta> = {
   operacoes: {
     heading: "Operações",
     tagline: "Orquestração de lotes com progresso SSE e cancelamento cooperativo.",
@@ -78,30 +59,21 @@ const WORKSPACE_CONTENT: Record<WorkspaceId, WorkspaceMeta> = {
       },
     ],
   },
-  sistema: {
-    heading: "Sistema",
-    tagline: "Diagnóstico local (doctor), perfis declarativos e invariantes de governança.",
-    milestone: "Leitura ao vivo programada para GUI-4",
-    cards: [
-      {
-        title: "Escopo de Garantia",
-        subtitle: `assurance_scope = "${CURRENT_GOVERNANCE_SNAPSHOT.assurance_scope}"`,
-        badge: { tone: "uncalibrated", label: "não calibrado" },
-        details:
-          "parameters_calibrated = false e min_savings_pct = null. Nenhuma promoção automática de limiares ou controles de calibração estão ativos.",
-      },
-      {
-        title: "Perfil hdr_strict",
-        subtitle: "HEIC 10-bit PQ/HLG / Display P3",
-        badge: { tone: "non_operational", label: "non_operational" },
-        details:
-          "Bloqueado fail-closed até validação empírica com corpus real (TD-002 / ADR-009 DEC-011 abertos).",
-      },
-    ],
-  },
 };
 
-export function WorkspaceView({ workspace }: { workspace: WorkspaceId }) {
+export function WorkspaceView({
+  workspace,
+  apiClient,
+}: {
+  workspace: WorkspaceId;
+  apiClient: LoopbackApiClient;
+}) {
+  if (workspace === "acervo") {
+    return <AcervoWorkspace apiClient={apiClient} />;
+  }
+  if (workspace === "sistema") {
+    return <SystemWorkspace apiClient={apiClient} />;
+  }
   const meta = WORKSPACE_CONTENT[workspace];
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">

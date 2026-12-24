@@ -7,24 +7,40 @@
  */
 
 import type {
+  AddRootResponse,
   BootstrapExchangeResponse,
   BootstrapInfoResponse,
+  CatalogStatusData,
+  CommandResult,
+  DoctorData,
+  InspectionProfile,
+  PickRootResponse,
+  RemoveRootResponse,
+  RootsListResponse,
 } from "./contracts";
 
 export class ApiClientError extends Error {
   readonly status: number;
   readonly code: string;
+  readonly data?: Record<string, unknown>;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    data?: Record<string, unknown>
+  ) {
     super(message);
     this.name = "ApiClientError";
     this.status = status;
     this.code = code;
+    this.data = data;
   }
 }
 
 export class LoopbackApiClient {
   private sessionToken: string | null = null;
+  private bootstrapPromise: Promise<BootstrapExchangeResponse> | null = null;
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
 
@@ -39,6 +55,7 @@ export class LoopbackApiClient {
 
   clearSession(): void {
     this.sessionToken = null;
+    this.bootstrapPromise = null;
   }
 
   /**
@@ -79,6 +96,16 @@ export class LoopbackApiClient {
     return exchanged;
   }
 
+  async ensureSession(): Promise<void> {
+    if (this.sessionToken !== null) return;
+    if (this.bootstrapPromise === null) {
+      this.bootstrapPromise = this.bootstrapSession().finally(() => {
+        this.bootstrapPromise = null;
+      });
+    }
+    await this.bootstrapPromise;
+  }
+
   /**
    * Build headers for protected requests without ever placing credentials in query strings.
    */
@@ -93,16 +120,77 @@ export class LoopbackApiClient {
     return headers;
   }
 
+  private async requestJson<T>(
+    path: string,
+    options?: { method?: "GET" | "POST" | "DELETE"; body?: unknown }
+  ): Promise<T> {
+    const method = options?.method ?? "GET";
+    const mutating = method !== "GET";
+    await this.ensureSession();
+
+    const resp = await this.fetchImpl(`${this.baseUrl}${path}`, {
+      method,
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: this.buildHeaders({ mutating }),
+      body: mutating && options?.body !== undefined ? JSON.stringify(options.body) : undefined,
+    });
+    if (!resp.ok) {
+      throw await this.parseError(resp);
+    }
+    return (await resp.json()) as T;
+  }
+
+  listRoots(): Promise<RootsListResponse> {
+    return this.requestJson<RootsListResponse>("/api/v1/roots");
+  }
+
+  addRoot(path: string, label?: string): Promise<AddRootResponse> {
+    return this.requestJson<AddRootResponse>("/api/v1/roots", {
+      method: "POST",
+      body: label ? { path, label } : { path },
+    });
+  }
+
+  pickRoot(): Promise<PickRootResponse> {
+    return this.requestJson<PickRootResponse>("/api/v1/roots/pick", {
+      method: "POST",
+      body: {},
+    });
+  }
+
+  removeRoot(rootId: string): Promise<RemoveRootResponse> {
+    return this.requestJson<RemoveRootResponse>(`/api/v1/roots/${encodeURIComponent(rootId)}`, {
+      method: "DELETE",
+    });
+  }
+
+  getCatalogStatus(): Promise<CommandResult<CatalogStatusData>> {
+    return this.requestJson<CommandResult<CatalogStatusData>>("/api/v1/catalog/status");
+  }
+
+  getDoctor(): Promise<CommandResult<DoctorData>> {
+    return this.requestJson<CommandResult<DoctorData>>("/api/v1/system/doctor");
+  }
+
+  getProfiles(): Promise<CommandResult<{ profiles?: InspectionProfile[] }>> {
+    return this.requestJson<CommandResult<{ profiles?: InspectionProfile[] }>>(
+      "/api/v1/inspection/profiles"
+    );
+  }
+
   private async parseError(response: Response): Promise<ApiClientError> {
     try {
       const body = (await response.json()) as {
+        data?: Record<string, unknown>;
         errors?: Array<{ code?: string; message?: string }>;
       };
       const first = body.errors?.[0];
       return new ApiClientError(
         response.status,
         first?.code ?? "http_error",
-        first?.message ?? response.statusText
+        first?.message ?? response.statusText,
+        body.data
       );
     } catch {
       return new ApiClientError(response.status, "http_error", response.statusText);
