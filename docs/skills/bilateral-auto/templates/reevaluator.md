@@ -1,8 +1,8 @@
 ---
 bilateral:
   protocol: BILATERAL
-  version: "2.4.0"
-  schema: "2.0"
+  version: "2.5.0"
+  schema: "2.1"
   artifact: adjudication
   mode: AUTO
   role: REEVALUATOR
@@ -20,17 +20,17 @@ bilateral:
   rejected: []
   unresolved: []
 ---
-# REEVALUATOR — Adjudication
-## Object and state
-Reconstruct objective, scope, state, evidence, and limitations.
+# REEVALUATOR — Evidence Adjudication
+## Object and evidence
+Reconstruct objective, scope, actual state, acceptance criteria, evidence provenance, and limitations. Separate observations from prior claims.
+## Position-by-position adjudication
+For each issue: competing claims, evidence for/against, consequence, confidence, and disposition (accepted/partially-accepted/rejected/unresolved). Authorship is irrelevant.
 ## Decision
-`retain` | `revise` | `replace` | `reject` | `defer`; explain basis and confidence.
-## Divergence assessment
-For each disagreement: competing claims, evidence, consequence, disposition (accepted/partially-accepted/rejected/unresolved). Authorship is irrelevant.
-## Adjudicated position
-Present a self-contained result. Separate preserved prior decisions, changed decisions, unapproved proposals, recommendations, and open matters.
-## Residual risks and validation
-List risks, mitigation, required evidence/tests, and acceptance criteria.
-## Next step
-Recommend another round, consolidation, evidence gathering, operator decision, or closure. Do not presume authorization.
-**Close:** deliver and wait. CONSOLIDATOR is optional.
+Choose `retain`, `revise`, `replace`, `reject`, or `defer`. State whether this is recommendation or explicit operator decision; never imply the latter without authorization.
+## Adjudicated state
+Separate preserved prior decisions, changed positions, unapproved proposals, recommendations, and open items. Trace material claims to evidence.
+## Risk and validation
+Identify residual risks, required tests/evidence, acceptance criteria, and stop conditions. Avoid speculative perfection loops.
+## Next action
+Recommend consolidation, bounded review, implementation, operator decision, or closure. Specify required authorization.
+**Close:** provide adjudication and yield.
