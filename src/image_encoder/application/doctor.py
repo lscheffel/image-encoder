@@ -94,12 +94,12 @@ def run_doctor(*, catalog_path: Path | None = None) -> CommandResult:
             "verification": "executable_presence_only",
         },
         "avif_icc_preservation": {
-            "available": False,
+            "available": tools.get("avifenc") is not None and tools.get("exiftool") is not None,
             "adapter_available": tools.get("avifenc") is not None and tools.get("exiftool") is not None,
-            "workflow_integrated": False,
+            "workflow_integrated": True,
             "requires": ["avifenc", "exiftool"],
             "missing": [t for t in ("avifenc", "exiftool") if tools.get(t) is None],
-            "verification": "adapter_presence_only_not_wired_into_encode_workflow",
+            "verification": "executable_presence_and_encode_workflow_integrated",
         },
         "dedup_perceptual_phash": {
             "available": optional_phash is not None,
