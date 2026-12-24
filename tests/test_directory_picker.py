@@ -22,10 +22,16 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from image_encoder.adapters.directory_picker import (
+    CREATE_NO_WINDOW,
+    CREATE_SUSPENDED,
+    CREATE_UNICODE_ENVIRONMENT,
+    STARTF_USESTDHANDLES,
     DirectoryPicker,
     PickerError,
     SuspendedWindowsProcess,
     _convert_wsl_path,
+    _RealWin32JobApi,
+    build_windows_environment_block,
     configure_kernel32_signatures,
     terminate_posix_process_group,
     terminate_windows_process_tree,
@@ -166,6 +172,114 @@ def test_configure_kernel32_signatures_uses_pointer_sized_handles() -> None:
     # Handle-returning APIs MUST use pointer-sized wintypes.HANDLE (c_void_p), never c_int.
     for handle_ret in ("CreateJobObjectW", "OpenProcess", "CreateFileW"):
         assert getattr(fake_k32, handle_ret).restype is ctypes.c_void_p
+
+
+# --- GUI4-WIN-004 & GUI4-WIN-005: Sorted env block + valid STARTF_USESTDHANDLES ---
+
+
+def test_build_windows_environment_block_sorted_case_insensitive_double_nul() -> None:
+    block = build_windows_environment_block(
+        {"zebra": "1", "Alpha": "2", "PATH": "C:\\bin", "alpha_2": "3", "HOME": "C:\\u"}
+    )
+    assert block.endswith("\x00\x00")
+    entries = block[:-2].split("\x00")
+    assert entries == ["Alpha=2", "alpha_2=3", "HOME=C:\\u", "PATH=C:\\bin", "zebra=1"]
+    assert build_windows_environment_block({}) == "\x00\x00"
+
+
+@pytest.mark.parametrize("create_proc_ok", [True, False])
+def test_real_win32_create_suspended_env_order_std_handles_and_cleanup(
+    tmp_path: Path, create_proc_ok: bool
+) -> None:
+    api = object.__new__(_RealWin32JobApi)
+    closed_handles: list[int] = []
+    captured: dict[str, object] = {}
+    h_in_val = 0x100000001
+    h_out_val = 0x100000002
+    h_calls: list[str] = []
+
+    def _create_file_w(
+        lp_name: str,
+        _access: int,
+        _share: int,
+        _sa: object,
+        _disp: int,
+        _attrs: int,
+        _tpl: object,
+    ) -> int:
+        h_calls.append(lp_name)
+        return h_in_val if lp_name == "NUL" else h_out_val
+
+    def _create_process_w(
+        _app: object,
+        _cmd: object,
+        _pa: object,
+        _ta: object,
+        b_inherit: bool,
+        dw_flags: int,
+        lp_env: object,
+        _cwd: object,
+        lp_si: object,
+        lp_pi: object,
+    ) -> bool:
+        captured["inherit"] = b_inherit
+        captured["flags"] = dw_flags
+        # Decode exact Unicode env block (excluding create_unicode_buffer's extra NUL).
+        raw_env = "".join(lp_env[:-1])  # type: ignore[index]
+        captured["env_prefix"] = raw_env
+        # Read STARTUPINFO fields directly from the ctypes pointer
+        si_ptr = ctypes.cast(lp_si, ctypes.POINTER(ctypes.c_byte))
+        captured["si_obj"] = lp_si._obj  # type: ignore[attr-defined]
+        assert si_ptr
+        if create_proc_ok:
+            pi_obj = lp_pi._obj  # type: ignore[attr-defined]
+            pi_obj.dwProcessId = 4242
+            pi_obj.hProcess = _H_PROC_64
+            pi_obj.hThread = _H_THREAD_64
+        return create_proc_ok
+
+    def _close_handle(h: int) -> bool:
+        closed_handles.append(int(h))
+        return True
+
+    api._kernel32 = SimpleNamespace(
+        CreateFileW=_create_file_w,
+        CreateProcessW=_create_process_w,
+        CloseHandle=_close_handle,
+    )
+    out_file = tmp_path / "picker.out"
+
+    with patch("ctypes.get_last_error", create=True, return_value=5):
+        if create_proc_ok:
+            proc = api.create_suspended_process(
+                ["powershell.exe"],
+                env={"zeta": "z", "Alpha": "a", "PATH": "p"},
+                stdout_path=out_file,
+            )
+            assert proc.pid == 4242
+            assert proc.process_handle == _H_PROC_64
+            assert proc.thread_handle == _H_THREAD_64
+        else:
+            with pytest.raises(OSError, match="CreateProcessW failed"):
+                api.create_suspended_process(
+                    ["powershell.exe"],
+                    env={"zeta": "z", "Alpha": "a", "PATH": "p"},
+                    stdout_path=out_file,
+                )
+
+    assert h_calls == ["NUL", str(out_file)]
+    assert captured["inherit"] is True
+    assert captured["flags"] == (CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT)
+    assert captured["env_prefix"] == "Alpha=a\x00PATH=p\x00zeta=z\x00\x00"
+
+    si_obj = captured["si_obj"]
+    assert si_obj.dwFlags == STARTF_USESTDHANDLES  # type: ignore[attr-defined]
+    assert int(si_obj.hStdInput) == h_in_val  # type: ignore[attr-defined]
+    assert int(si_obj.hStdOutput) == h_out_val  # type: ignore[attr-defined]
+    assert int(si_obj.hStdError) == h_out_val  # type: ignore[attr-defined]
+
+    # Parent handles MUST be closed exactly once in both success and failure paths.
+    assert closed_handles == [h_out_val, h_in_val]
 
 
 # --- GUI4-WIN-003: Suspended spawn -> Job assignment -> Resume ordering ---

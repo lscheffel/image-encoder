@@ -23,7 +23,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -42,11 +42,21 @@ CREATE_UNICODE_ENVIRONMENT = 0x00000400
 STARTF_USESTDHANDLES = 0x00000100
 WAIT_OBJECT_0 = 0x00000000
 WAIT_TIMEOUT = 0x00000102
+GENERIC_READ = 0x80000000
 GENERIC_WRITE = 0x40000000
 FILE_SHARE_READ = 0x00000001
 FILE_SHARE_WRITE = 0x00000002
 CREATE_ALWAYS = 2
+OPEN_EXISTING = 3
 FILE_ATTRIBUTE_NORMAL = 0x00000080
+
+
+def build_windows_environment_block(env: Mapping[str, str]) -> str:
+    """Build a Win32 Unicode environment block sorted case-insensitively with double-NUL end."""
+    if not env:
+        return "\x00\x00"
+    ordered = sorted(env.items(), key=lambda item: item[0].casefold())
+    return "".join(f"{key}={value}\x00" for key, value in ordered) + "\x00"
 
 
 class PickerError(RuntimeError):
@@ -336,38 +346,61 @@ class _RealWin32JobApi:
         si.cb = ctypes.sizeof(si)
         pi = _ProcessInformation()
 
+        stdin_handle: int | None = None
         stdout_handle: int | None = None
         inherit_handles = False
-        if stdout_path is not None:
-            sa = _SecurityAttributes()
-            sa.nLength = ctypes.sizeof(sa)
-            sa.lpSecurityDescriptor = None
-            sa.bInheritHandle = True
-            h_file = k32.CreateFileW(
-                str(stdout_path),
-                GENERIC_WRITE,
-                FILE_SHARE_READ | FILE_SHARE_WRITE,
-                ctypes.byref(sa),
-                CREATE_ALWAYS,
-                FILE_ATTRIBUTE_NORMAL,
-                None,
-            )
-            invalid = ctypes.c_void_p(-1).value
-            if not h_file or int(h_file) == invalid:
-                raise OSError(ctypes.get_last_error(), "CreateFileW failed for stdout capture")  # type: ignore[attr-defined]
-            stdout_handle = int(h_file)
-            si.dwFlags = STARTF_USESTDHANDLES
-            si.hStdOutput = stdout_handle
-            inherit_handles = True
-
-        cmd_line = ctypes.create_unicode_buffer(subprocess.list2cmdline(list(cmd)))
-        env_block: Any = None
-        creation_flags = CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT
-        if env is not None:
-            raw_env = "".join(f"{k}={v}\x00" for k, v in env.items()) + "\x00"
-            env_block = ctypes.create_unicode_buffer(raw_env)
-
         try:
+            if stdout_path is not None:
+                sa = _SecurityAttributes()
+                sa.nLength = ctypes.sizeof(sa)
+                sa.lpSecurityDescriptor = None
+                sa.bInheritHandle = True
+                invalid = ctypes.c_void_p(-1).value
+
+                h_in = k32.CreateFileW(
+                    "NUL",
+                    GENERIC_READ,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE,
+                    ctypes.byref(sa),
+                    OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL,
+                    None,
+                )
+                if not h_in or int(h_in) == invalid:
+                    raise OSError(
+                        ctypes.get_last_error(),  # type: ignore[attr-defined]
+                        "CreateFileW failed for stdin NUL handle",
+                    )
+                stdin_handle = int(h_in)
+
+                h_out = k32.CreateFileW(
+                    str(stdout_path),
+                    GENERIC_WRITE,
+                    FILE_SHARE_READ | FILE_SHARE_WRITE,
+                    ctypes.byref(sa),
+                    CREATE_ALWAYS,
+                    FILE_ATTRIBUTE_NORMAL,
+                    None,
+                )
+                if not h_out or int(h_out) == invalid:
+                    raise OSError(
+                        ctypes.get_last_error(),  # type: ignore[attr-defined]
+                        "CreateFileW failed for stdout capture",
+                    )
+                stdout_handle = int(h_out)
+
+                si.dwFlags = STARTF_USESTDHANDLES
+                si.hStdInput = stdin_handle
+                si.hStdOutput = stdout_handle
+                si.hStdError = stdout_handle
+                inherit_handles = True
+
+            cmd_line = ctypes.create_unicode_buffer(subprocess.list2cmdline(list(cmd)))
+            env_block: Any = None
+            creation_flags = CREATE_SUSPENDED | CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT
+            if env is not None:
+                env_block = ctypes.create_unicode_buffer(build_windows_environment_block(env))
+
             ok = k32.CreateProcessW(
                 None,
                 cmd_line,
@@ -385,6 +418,8 @@ class _RealWin32JobApi:
         finally:
             if stdout_handle is not None:
                 k32.CloseHandle(stdout_handle)
+            if stdin_handle is not None:
+                k32.CloseHandle(stdin_handle)
 
         return SuspendedWindowsProcess(
             pid=int(pi.dwProcessId),
