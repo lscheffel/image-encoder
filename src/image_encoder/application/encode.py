@@ -23,7 +23,15 @@ from image_encoder.adapters.ffmpeg_perceptual import (
     HDR_TRANSFER_OR_PRIMARIES,
     FfmpegPerceptualMetricProvider,
 )
-from image_encoder.application.contracts import CommandResult, ExitCode, error_result
+from image_encoder.application.contracts import (
+    CancellationToken,
+    CommandResult,
+    ExitCode,
+    ProgressCallback,
+    ProgressEvent,
+    error_result,
+    safe_emit_progress,
+)
 from image_encoder.application.quality_gate import evaluate as qg_evaluate
 from image_encoder.core.archiver import UnsupportedAtomicPromoteError
 from image_encoder.core.encoder.contracts import (
@@ -498,6 +506,9 @@ def execute_encode(
     perceptual_provider: FfmpegPerceptualMetricProvider | None = None,
     timeout_seconds: float = 120.0,
     is_resume: bool = False,
+    progress_callback: ProgressCallback | None = None,
+    cancellation_token: CancellationToken | None = None,
+    operation_id: str | None = None,
 ) -> CommandResult:
     """Execute or resume a validated ``encode-plan.json`` (ADR-010 Milestones 3–4)."""
     cmd_name = "encode.resume" if is_resume else "encode.run"
@@ -568,7 +579,41 @@ def execute_encode(
             }
             item_reports: list[dict[str, Any]] = []
 
-            for item in plan.items:
+            total_items = len(plan.items)
+            cancelled_requested = False
+            cancel_reason: str | None = None
+            safe_emit_progress(
+                progress_callback,
+                ProgressEvent(
+                    command=cmd_name,
+                    message=f"Starting encode batch ({total_items} item(s))",
+                    operation_id=operation_id,
+                    stage="encode",
+                    state="started",
+                    current=0,
+                    total=total_items,
+                    determinate=total_items > 0,
+                ),
+            )
+
+            for idx, item in enumerate(plan.items, start=1):
+                if cancellation_token is not None and cancellation_token.is_cancelled():
+                    cancelled_requested = True
+                    cancel_reason = cancellation_token.reason()
+                    break
+                safe_emit_progress(
+                    progress_callback,
+                    ProgressEvent(
+                        command=cmd_name,
+                        message=f"Processing {item.source_rel_path}",
+                        operation_id=operation_id,
+                        stage="encode",
+                        state="running",
+                        current=idx,
+                        total=total_items,
+                        determinate=total_items > 0,
+                    ),
+                )
                 prior = replay.items.get(item.item_key)
                 dest_path = dest_root / item.target_rel_path
                 src_path = source_root / item.source_rel_path
@@ -1218,6 +1263,86 @@ def execute_encode(
                 )
 
         has_failures = counts["failed"] > 0 or counts["source_changed"] > 0
+        promoted_any = counts["optimized"] > 0 or counts["copied_original"] > 0
+        if cancelled_requested and not promoted_any:
+            safe_emit_progress(
+                progress_callback,
+                ProgressEvent(
+                    command=cmd_name,
+                    message="Encode batch cancelled before promotion.",
+                    operation_id=operation_id,
+                    stage="encode",
+                    state="cancelled",
+                    current=len(item_reports),
+                    total=total_items,
+                    determinate=total_items > 0,
+                ),
+            )
+            return CommandResult(
+                command=cmd_name,
+                ok=False,
+                exit_code=ExitCode.INTERRUPTED,
+                summary={
+                    "plan_id": plan.plan_id,
+                    "plan_fingerprint_sha256": plan.plan_fingerprint_sha256,
+                    "assurance_scope": "structural_only",
+                    "uncalibrated_perceptual_opt_in": plan.uncalibrated_perceptual_opt_in,
+                    "cancelled": True,
+                    "cancellation_requested": True,
+                    "cancellation_applied": True,
+                    "cancellation_deferred": False,
+                    "reason": cancel_reason,
+                    **counts,
+                },
+                data={"items": item_reports},
+            )
+
+        if cancelled_requested and promoted_any:
+            remaining = total_items - (len(item_reports) + counts["skipped_completed"])
+            safe_emit_progress(
+                progress_callback,
+                ProgressEvent(
+                    command=cmd_name,
+                    message="Cancellation deferred; completed promotion(s) preserved.",
+                    operation_id=operation_id,
+                    stage="encode",
+                    state="completed",
+                    current=len(item_reports) + counts["skipped_completed"],
+                    total=total_items,
+                    determinate=total_items > 0,
+                ),
+            )
+            return CommandResult(
+                command=cmd_name,
+                ok=True,
+                exit_code=ExitCode.PARTIAL_OR_CONFLICT if (has_failures or remaining > 0) else ExitCode.OK,
+                summary={
+                    "plan_id": plan.plan_id,
+                    "plan_fingerprint_sha256": plan.plan_fingerprint_sha256,
+                    "assurance_scope": "structural_only",
+                    "uncalibrated_perceptual_opt_in": plan.uncalibrated_perceptual_opt_in,
+                    "cancellation_requested": True,
+                    "cancellation_deferred": True,
+                    "cancellation_applied": False,
+                    "reason": cancel_reason,
+                    **counts,
+                },
+                data={"items": item_reports},
+            )
+
+        safe_emit_progress(
+            progress_callback,
+            ProgressEvent(
+                command=cmd_name,
+                message="Encode batch completed.",
+                operation_id=operation_id,
+                stage="encode",
+                state="completed",
+                current=total_items,
+                total=total_items,
+                determinate=total_items > 0,
+            ),
+        )
         return CommandResult(
             command=cmd_name,
             ok=True,
@@ -1232,6 +1357,17 @@ def execute_encode(
             data={"items": item_reports},
         )
     except EncodeLockError as exc:
+        safe_emit_progress(
+            progress_callback,
+            ProgressEvent(
+                command=cmd_name,
+                message=str(exc),
+                operation_id=operation_id,
+                stage="encode",
+                state="failed",
+                determinate=False,
+            ),
+        )
         return error_result(
             cmd_name,
             exit_code=ExitCode.PARTIAL_OR_CONFLICT,
@@ -1239,6 +1375,17 @@ def execute_encode(
             message=str(exc),
         )
     except (EncodeError, OSError) as exc:
+        safe_emit_progress(
+            progress_callback,
+            ProgressEvent(
+                command=cmd_name,
+                message=str(exc),
+                operation_id=operation_id,
+                stage="encode",
+                state="failed",
+                determinate=False,
+            ),
+        )
         return error_result(
             cmd_name,
             exit_code=ExitCode.INTEGRITY_ERROR,

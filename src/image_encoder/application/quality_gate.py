@@ -10,12 +10,25 @@ Exposes:
 
 from __future__ import annotations
 
+import json
+from dataclasses import asdict
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from image_encoder.adapters.ffmpeg_perceptual import FfmpegPerceptualMetricProvider
-from image_encoder.application.contracts import CommandResult, ExitCode, error_result
+from image_encoder.application.contracts import (
+    DEFAULT_PAGE_LIMIT,
+    CommandResult,
+    ExitCode,
+    InvalidCursorError,
+    PageEnvelope,
+    compute_query_fingerprint,
+    decode_keyset_cursor,
+    encode_keyset_cursor,
+    error_result,
+    normalize_page_limit,
+)
 from image_encoder.core.identity import generate_uuidv7
 from image_encoder.core.quality_gate.aggregation import map_verdict_to_asset_gate_status
 from image_encoder.core.quality_gate.contracts import (
@@ -430,3 +443,121 @@ def _attach_perceptual_diagnostics(
         "exiftool_version": diag.exiftool_version,
         "exiftool_sha256": diag.exiftool_sha256,
     }
+
+
+def list_review_queue(
+    *,
+    catalog_path: Path,
+    profile_id: str | None = None,
+    reason: str | None = None,
+    limit: int = DEFAULT_PAGE_LIMIT,
+    cursor: str | None = None,
+) -> CommandResult:
+    """Read-only keyset-paginated listing of ``review_required`` gate evaluations (GUI-2)."""
+    cmd = "gate.review_queue"
+    try:
+        page_limit = normalize_page_limit(limit)
+    except ValueError as exc:
+        return error_result(cmd, exit_code=ExitCode.INVALID_USAGE, code="invalid_limit", message=str(exc))
+
+    filters: dict[str, Any] = {
+        "profile_id": profile_id,
+        "reason": reason,
+        "integrity_verdict": "review_required",
+        "order": "evaluated_at_desc,evaluation_id_desc",
+    }
+    qfp = compute_query_fingerprint(cmd, filters)
+    anchor: tuple[str, str] | None = None
+    if cursor is not None:
+        try:
+            anchor = decode_keyset_cursor(cursor, expected_query_fingerprint=qfp)
+        except InvalidCursorError as exc:
+            return error_result(
+                cmd,
+                exit_code=ExitCode.INVALID_USAGE,
+                code="invalid_cursor",
+                message=str(exc),
+            )
+
+    if not catalog_path.is_file():
+        return error_result(
+            cmd,
+            exit_code=ExitCode.ENVIRONMENT_ERROR,
+            code="catalog_not_found",
+            message=f"Catalog file does not exist: {catalog_path}",
+        )
+
+    where: list[str] = ["integrity_verdict = 'review_required'"]
+    params: list[Any] = []
+    if profile_id is not None:
+        where.append("profile_id = ?")
+        params.append(profile_id)
+    if reason is not None:
+        where.append("reason_codes_json LIKE ?")
+        params.append(f'%"{reason}"%')
+
+    count_sql = "SELECT COUNT(*) FROM gate_evaluations WHERE " + " AND ".join(where)
+    count_params = list(params)
+
+    if anchor is not None:
+        where.append("(evaluated_at < ? OR (evaluated_at = ? AND evaluation_id < ?))")
+        params.extend([anchor[0], anchor[0], anchor[1]])
+
+    sql = (
+        "SELECT evaluation_id, asset_id, derivation_id, profile_id, profile_version, "
+        "integrity_verdict, efficiency_verdict, original_validity, reason_codes_json, "
+        "warnings_json, evaluated_at FROM gate_evaluations WHERE "
+        + " AND ".join(where)
+        + " ORDER BY evaluated_at DESC, evaluation_id DESC LIMIT ?"
+    )
+    params.append(page_limit + 1)
+
+    snapshot_ts = _utc_now().replace("+00:00", "Z")
+    with CatalogDatabase(catalog_path) as db:
+        conn = db.connection
+        total_estimate = int(conn.execute(count_sql, count_params).fetchone()[0])
+        rows = conn.execute(sql, params).fetchall()
+
+    has_more = len(rows) > page_limit
+    page_rows = rows[:page_limit]
+    items = [
+        {
+            "evaluation_id": str(r[0]),
+            "asset_id": str(r[1]),
+            "derivation_id": str(r[2]) if r[2] is not None else None,
+            "profile_id": str(r[3]),
+            "profile_version": str(r[4]),
+            "integrity_verdict": str(r[5]),
+            "efficiency_verdict": str(r[6]),
+            "original_validity": str(r[7]),
+            "reason_codes": json.loads(str(r[8])),
+            "warnings": json.loads(str(r[9])),
+            "evaluated_at": str(r[10]),
+            "assurance_scope": "structural_only",
+            "parameters_calibrated": False,
+        }
+        for r in page_rows
+    ]
+    next_cursor = (
+        encode_keyset_cursor(
+            query_fingerprint_sha256=qfp,
+            sort_key=items[-1]["evaluated_at"],
+            item_id=items[-1]["evaluation_id"],
+        )
+        if has_more and items
+        else None
+    )
+    page = PageEnvelope(
+        items=items,
+        next_cursor=next_cursor,
+        total_estimate=total_estimate,
+        snapshot_ts=snapshot_ts,
+        query_fingerprint_sha256=qfp,
+    )
+    return CommandResult(
+        command=cmd,
+        ok=True,
+        exit_code=ExitCode.OK,
+        summary={"returned": len(items), "total_estimate": total_estimate, "has_more": has_more},
+        data=asdict(page),
+    )

@@ -2,10 +2,23 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from image_encoder.application.contracts import CommandResult, ExitCode, error_result
+from image_encoder.application.contracts import (
+    DEFAULT_PAGE_LIMIT,
+    CommandResult,
+    ExitCode,
+    InvalidCursorError,
+    PageEnvelope,
+    compute_query_fingerprint,
+    decode_keyset_cursor,
+    encode_keyset_cursor,
+    error_result,
+    normalize_page_limit,
+)
 from image_encoder.core.reconcile import reconcile_root
 from image_encoder.core.volume import (
     VOLUME_MARKER_FILENAME,
@@ -196,4 +209,257 @@ def reconcile_catalog_root(
                 for e in report.events
             ],
         },
+    )
+
+
+def _utc_now_iso() -> str:
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
+
+
+def list_assets(
+    *,
+    catalog_path: Path,
+    query: str | None = None,
+    kind: str | None = None,
+    ingest_status: str | None = None,
+    dedup_status: str | None = None,
+    encode_status: str | None = None,
+    gate_status: str | None = None,
+    retention_status: str | None = None,
+    limit: int = DEFAULT_PAGE_LIMIT,
+    cursor: str | None = None,
+) -> CommandResult:
+    """Read-only keyset-paginated listing of catalog assets (``per_page_read_snapshot``)."""
+    cmd = "catalog.assets"
+    try:
+        page_limit = normalize_page_limit(limit)
+    except ValueError as exc:
+        return error_result(cmd, exit_code=ExitCode.INVALID_USAGE, code="invalid_limit", message=str(exc))
+
+    filters: dict[str, Any] = {
+        "query": query,
+        "kind": kind,
+        "ingest_status": ingest_status,
+        "dedup_status": dedup_status,
+        "encode_status": encode_status,
+        "gate_status": gate_status,
+        "retention_status": retention_status,
+        "order": "created_at_desc,asset_id_desc",
+    }
+    qfp = compute_query_fingerprint(cmd, filters)
+    anchor: tuple[str, str] | None = None
+    if cursor is not None:
+        try:
+            anchor = decode_keyset_cursor(cursor, expected_query_fingerprint=qfp)
+        except InvalidCursorError as exc:
+            return error_result(
+                cmd,
+                exit_code=ExitCode.INVALID_USAGE,
+                code="invalid_cursor",
+                message=str(exc),
+            )
+
+    if not catalog_path.is_file():
+        return error_result(
+            cmd,
+            exit_code=ExitCode.ENVIRONMENT_ERROR,
+            code="catalog_not_found",
+            message=f"Catalog file does not exist: {catalog_path}",
+        )
+
+    where: list[str] = []
+    params: list[Any] = []
+    if query:
+        where.append("asset_id LIKE ?")
+        params.append(f"%{query}%")
+    for col, val in (
+        ("kind", kind),
+        ("ingest_status", ingest_status),
+        ("dedup_status", dedup_status),
+        ("encode_status", encode_status),
+        ("gate_status", gate_status),
+        ("retention_status", retention_status),
+    ):
+        if val is not None:
+            where.append(f"{col} = ?")
+            params.append(val)
+
+    count_sql = "SELECT COUNT(*) FROM assets"
+    count_params = list(params)
+    if where:
+        count_sql += " WHERE " + " AND ".join(where)
+
+    if anchor is not None:
+        where.append("(created_at < ? OR (created_at = ? AND asset_id < ?))")
+        params.extend([anchor[0], anchor[0], anchor[1]])
+
+    sql = (
+        "SELECT asset_id, kind, ingest_status, dedup_status, edit_status, encode_status, "
+        "gate_status, retention_status, created_at, updated_at FROM assets"
+    )
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY created_at DESC, asset_id DESC LIMIT ?"
+    params.append(page_limit + 1)
+
+    snapshot_ts = _utc_now_iso()
+    with CatalogDatabase(catalog_path) as db:
+        conn = db.connection
+        total_estimate = int(conn.execute(count_sql, count_params).fetchone()[0])
+        rows = conn.execute(sql, params).fetchall()
+
+    has_more = len(rows) > page_limit
+    page_rows = rows[:page_limit]
+    items = [
+        {
+            "asset_id": str(r[0]),
+            "kind": str(r[1]),
+            "ingest_status": str(r[2]),
+            "dedup_status": str(r[3]),
+            "edit_status": str(r[4]),
+            "encode_status": str(r[5]),
+            "gate_status": str(r[6]),
+            "retention_status": str(r[7]),
+            "created_at": str(r[8]),
+            "updated_at": str(r[9]),
+        }
+        for r in page_rows
+    ]
+    next_cursor = (
+        encode_keyset_cursor(
+            query_fingerprint_sha256=qfp,
+            sort_key=items[-1]["created_at"],
+            item_id=items[-1]["asset_id"],
+        )
+        if has_more and items
+        else None
+    )
+    page = PageEnvelope(
+        items=items,
+        next_cursor=next_cursor,
+        total_estimate=total_estimate,
+        snapshot_ts=snapshot_ts,
+        query_fingerprint_sha256=qfp,
+    )
+    return CommandResult(
+        command=cmd,
+        ok=True,
+        exit_code=ExitCode.OK,
+        summary={"returned": len(items), "total_estimate": total_estimate, "has_more": has_more},
+        data=asdict(page),
+    )
+
+
+def list_derivations(
+    *,
+    catalog_path: Path,
+    asset_id: str | None = None,
+    kind: str | None = None,
+    tool: str | None = None,
+    limit: int = DEFAULT_PAGE_LIMIT,
+    cursor: str | None = None,
+) -> CommandResult:
+    """Read-only keyset-paginated listing of DAG derivations (``per_page_read_snapshot``)."""
+    cmd = "catalog.derivations"
+    try:
+        page_limit = normalize_page_limit(limit)
+    except ValueError as exc:
+        return error_result(cmd, exit_code=ExitCode.INVALID_USAGE, code="invalid_limit", message=str(exc))
+
+    filters: dict[str, Any] = {
+        "asset_id": asset_id,
+        "kind": kind,
+        "tool": tool,
+        "order": "created_at_desc,derivation_id_desc",
+    }
+    qfp = compute_query_fingerprint(cmd, filters)
+    anchor: tuple[str, str] | None = None
+    if cursor is not None:
+        try:
+            anchor = decode_keyset_cursor(cursor, expected_query_fingerprint=qfp)
+        except InvalidCursorError as exc:
+            return error_result(
+                cmd,
+                exit_code=ExitCode.INVALID_USAGE,
+                code="invalid_cursor",
+                message=str(exc),
+            )
+
+    if not catalog_path.is_file():
+        return error_result(
+            cmd,
+            exit_code=ExitCode.ENVIRONMENT_ERROR,
+            code="catalog_not_found",
+            message=f"Catalog file does not exist: {catalog_path}",
+        )
+
+    where: list[str] = []
+    params: list[Any] = []
+    for col, val in (("asset_id", asset_id), ("kind", kind), ("tool", tool)):
+        if val is not None:
+            where.append(f"{col} = ?")
+            params.append(val)
+
+    count_sql = "SELECT COUNT(*) FROM derivations"
+    count_params = list(params)
+    if where:
+        count_sql += " WHERE " + " AND ".join(where)
+
+    if anchor is not None:
+        where.append("(created_at < ? OR (created_at = ? AND derivation_id < ?))")
+        params.extend([anchor[0], anchor[0], anchor[1]])
+
+    sql = (
+        "SELECT derivation_id, asset_id, parent_blob_sha256, child_blob_sha256, kind, "
+        "tool, tool_version, fallback_reason, created_at FROM derivations"
+    )
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY created_at DESC, derivation_id DESC LIMIT ?"
+    params.append(page_limit + 1)
+
+    snapshot_ts = _utc_now_iso()
+    with CatalogDatabase(catalog_path) as db:
+        conn = db.connection
+        total_estimate = int(conn.execute(count_sql, count_params).fetchone()[0])
+        rows = conn.execute(sql, params).fetchall()
+
+    has_more = len(rows) > page_limit
+    page_rows = rows[:page_limit]
+    items = [
+        {
+            "derivation_id": str(r[0]),
+            "asset_id": str(r[1]),
+            "parent_blob_sha256": str(r[2]),
+            "child_blob_sha256": str(r[3]),
+            "kind": str(r[4]),
+            "tool": str(r[5]),
+            "tool_version": str(r[6]) if r[6] is not None else None,
+            "fallback_reason": str(r[7]) if r[7] is not None else None,
+            "created_at": str(r[8]),
+        }
+        for r in page_rows
+    ]
+    next_cursor = (
+        encode_keyset_cursor(
+            query_fingerprint_sha256=qfp,
+            sort_key=str(items[-1]["created_at"]),
+            item_id=str(items[-1]["derivation_id"]),
+        )
+        if has_more and items
+        else None
+    )
+    page = PageEnvelope(
+        items=items,
+        next_cursor=next_cursor,
+        total_estimate=total_estimate,
+        snapshot_ts=snapshot_ts,
+        query_fingerprint_sha256=qfp,
+    )
+    return CommandResult(
+        command=cmd,
+        ok=True,
+        exit_code=ExitCode.OK,
+        summary={"returned": len(items), "total_estimate": total_estimate, "has_more": has_more},
+        data=asdict(page),
     )
