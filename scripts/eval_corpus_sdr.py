@@ -318,6 +318,31 @@ def _prepare_isolated_artifact_dir(artifact_dir: Path) -> None:
         artifact_dir.mkdir(parents=True, exist_ok=False)
 
 
+def _validate_run_report_path(report_path: Path, artifact_dir: Path) -> None:
+    """Reject report_path resolving to or inside the reserved artifact_dir namespace (R2)."""
+    art_resolved = artifact_dir.resolve(strict=False)
+    rep_resolved = report_path.resolve(strict=False)
+    if rep_resolved == art_resolved or rep_resolved.is_relative_to(art_resolved):
+        raise ValueError(
+            f"Report path {rep_resolved} collides with reserved execution artifact namespace "
+            f"{art_resolved}. Place the report outside artifact_dir."
+        )
+
+
+def _validate_recovery_report_paths(source_report_path: Path, output_report_path: Path) -> None:
+    """Reject source and output report paths resolving to the same location (R1)."""
+    src_resolved = source_report_path.resolve(strict=False)
+    out_resolved = output_report_path.resolve(strict=False)
+    same = src_resolved == out_resolved
+    if not same and source_report_path.exists() and output_report_path.exists():
+        same = os.path.samefile(source_report_path, output_report_path)
+    if same:
+        raise ValueError(
+            f"Refusing recovery overwrite: source_report_path and output_report_path "
+            f"resolve to the same location ({src_resolved})."
+        )
+
+
 def run_harness(
     *,
     corpus_root: Path,
@@ -331,6 +356,7 @@ def run_harness(
     overwrite: bool = False,
 ) -> dict[str, Any]:
     """Run the integrated corpus-aware SDR harness in an isolated execution directory."""
+    _validate_run_report_path(report_path, artifact_dir)
     if report_path.exists() and not overwrite:
         raise FileExistsError(
             f"Refusing to overwrite existing report: {report_path} (use --overwrite to replace)."
@@ -528,6 +554,7 @@ def recover_metrics_only(
     overwrite: bool = False,
 ) -> dict[str, Any]:
     """Re-evaluate perceptual metrics on persisted artifacts WITHOUT re-encoding (C3)."""
+    _validate_recovery_report_paths(source_report_path, output_report_path)
     if output_report_path.exists() and not overwrite:
         raise FileExistsError(
             f"Refusing to overwrite existing report: {output_report_path} (use --overwrite to replace)."

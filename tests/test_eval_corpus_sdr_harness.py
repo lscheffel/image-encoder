@@ -361,3 +361,75 @@ def test_c2_c3_end_to_end_isolation_and_recovery_integrity(tmp_path: Path) -> No
             output_report_path=tmp_path / "out_tampered_src.json",
         )
     src_path.write_bytes(src_backup)
+
+
+# --- R1 & R2 (M1-A.3a-R2): Report path collision guards ---
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_r1_recovery_same_source_and_output_rejected(tmp_path: Path, overwrite: bool) -> None:
+    src_rep = tmp_path / "report.json"
+    src_rep.write_text('{"items": []}\n', encoding="utf-8")
+    orig_sha = _sha256(src_rep)
+
+    with pytest.raises(ValueError, match="same location"):
+        harness.recover_metrics_only(
+            source_report_path=src_rep,
+            output_report_path=src_rep,
+            overwrite=overwrite,
+        )
+    assert _sha256(src_rep) == orig_sha
+
+    # Symlink parent pointing to the same report must also be rejected.
+    link_dir = tmp_path / "alias_dir"
+    os.symlink(tmp_path, link_dir)
+    with pytest.raises(ValueError, match="same location"):
+        harness.recover_metrics_only(
+            source_report_path=src_rep,
+            output_report_path=link_dir / "report.json",
+            overwrite=overwrite,
+        )
+    assert _sha256(src_rep) == orig_sha
+
+
+@pytest.mark.parametrize(
+    "rel_report",
+    [
+        "catalog.sqlite",
+        "encode-plan.json",
+        "journal/run.json",
+        "inputs/report.json",
+        "work/report.json",
+        "encoded/report.json",
+    ],
+)
+def test_r2_run_report_inside_artifact_dir_rejected(tmp_path: Path, rel_report: str) -> None:
+    _require_tools("ffmpeg")
+    corpus = _make_mini_corpus(tmp_path, origin_class="SYNTHETIC_CONFORMANCE")
+    art_dir = tmp_path / "artifacts"
+    art_dir.mkdir()
+    sentinel = art_dir / "catalog.sqlite"
+    sentinel.write_bytes(b"existing-sentinel")
+    sentinel_sha = _sha256(sentinel)
+
+    with pytest.raises(ValueError, match="collides with reserved execution artifact namespace"):
+        harness.run_harness(
+            corpus_root=corpus,
+            artifact_dir=art_dir,
+            report_path=art_dir / rel_report,
+            origin_class="SYNTHETIC_CONFORMANCE",
+        )
+    assert _sha256(sentinel) == sentinel_sha
+
+    # Symlink parent pointing into artifact_dir must also be rejected.
+    alias = tmp_path / "art_alias"
+    os.symlink(art_dir, alias)
+    with pytest.raises(ValueError, match="collides with reserved execution artifact namespace"):
+        harness.run_harness(
+            corpus_root=corpus,
+            artifact_dir=art_dir,
+            report_path=alias / rel_report,
+            origin_class="SYNTHETIC_CONFORMANCE",
+        )
+    assert _sha256(sentinel) == sentinel_sha
+
