@@ -95,7 +95,10 @@ def test_avifenc_detect_and_doctor_surface() -> None:
     doc = run_doctor()
     assert doc.data is not None
     assert "avif_icc_preservation" in doc.data["feature_availability"]
-    assert doc.data["feature_availability"]["avif_icc_preservation"]["available"] is True
+    feat = doc.data["feature_availability"]["avif_icc_preservation"]
+    assert feat["adapter_available"] is True
+    assert feat["workflow_integrated"] is False
+    assert feat["available"] is False
 
 
 def test_avifenc_missing_binary_fails_closed(tmp_path: Path) -> None:
