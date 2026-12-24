@@ -16,6 +16,7 @@ from image_encoder.api import WebDependencyError, require_web_dependencies
 from image_encoder.api.app import ApiConfig, create_app
 from image_encoder.api.path_guard import PathGuard, PathGuardError
 from image_encoder.api.security import (
+    BOOTSTRAP_INFO_PATH,
     BOOTSTRAP_PATH,
     SESSION_COOKIE_NAME,
     SESSION_TOKEN_HEADER,
@@ -301,6 +302,50 @@ def test_missing_web_dependencies_error(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(builtins, "__import__", _block_fastapi)
     with pytest.raises(WebDependencyError, match=r"\[web\]"):
         require_web_dependencies()
+
+
+# --- W1 (GUI-1.1): Same-origin bootstrap-info delivery ---
+
+
+def test_bootstrap_info_same_origin_delivery_and_cross_origin_block(tmp_path: Path) -> None:
+    client, _app, _clk, _root = _make_client(tmp_path)
+
+    # Cross-site Sec-Fetch-Site rejected
+    r_cross = client.get(BOOTSTRAP_INFO_PATH, headers={"Sec-Fetch-Site": "cross-site"})
+    assert r_cross.status_code == 403
+    assert "no-store" in r_cross.headers.get("cache-control", "")
+
+    # Missing browser fetch context rejected
+    r_bare = client.get(BOOTSTRAP_INFO_PATH)
+    assert r_bare.status_code == 403
+    assert r_bare.json()["errors"][0]["code"] == "browser_context_required"
+
+    # Foreign Origin rejected
+    r_orig = client.get(BOOTSTRAP_INFO_PATH, headers={"Origin": "http://evil.test"})
+    assert r_orig.status_code == 403
+
+    # Valid same-origin browser context obtains nonce with no-store headers
+    r_info = client.get(BOOTSTRAP_INFO_PATH, headers={"Sec-Fetch-Site": "same-origin"})
+    assert r_info.status_code == 200
+    assert "no-store" in r_info.headers.get("cache-control", "")
+    assert r_info.headers.get("pragma") == "no-cache"
+    nonce = r_info.json()["nonce"]
+    assert isinstance(nonce, str) and len(nonce) >= 20
+
+    # Exchange nonce -> establishes HttpOnly cookie + separate X-Session-Token
+    r_ex = client.post(
+        BOOTSTRAP_PATH,
+        json={"nonce": nonce},
+        headers={"Origin": "http://127.0.0.1:8765"},
+    )
+    assert r_ex.status_code == 200
+    assert "no-store" in r_ex.headers.get("cache-control", "")
+    assert r_ex.json()["session_token"] != nonce
+
+    # After exchange, bootstrap-info no longer exposes the nonce
+    r_after = client.get(BOOTSTRAP_INFO_PATH, headers={"Sec-Fetch-Site": "same-origin"})
+    assert r_after.status_code == 403
+    assert r_after.json()["errors"][0]["code"] == "nonce_already_used"
 
 
 # --- W3: PathGuard ---

@@ -18,6 +18,11 @@ FORBIDDEN_QUERY_PARAMS: frozenset[str] = frozenset(
     {"session_token", "x-session-token", "nonce", "bootstrap_nonce", "token", "sid", "ie_session_id"}
 )
 BOOTSTRAP_PATH = "/api/v1/session/bootstrap"
+BOOTSTRAP_INFO_PATH = "/api/v1/session/bootstrap-info"
+NO_STORE_HEADERS: dict[str, str] = {
+    "Cache-Control": "no-store, no-cache, must-revalidate",
+    "Pragma": "no-cache",
+}
 
 
 def _sha256_hex(value: str) -> str:
@@ -103,6 +108,19 @@ class SessionManager:
     def get_bootstrap_nonce_for_launch(self) -> str:
         """Return the single-use startup nonce for controlled local launch (never log it)."""
         return self._bootstrap_nonce_raw
+
+    def peek_bootstrap_nonce(self) -> str:
+        """Return the active single-use nonce for same-origin browser bootstrap delivery."""
+        with self._lock:
+            if self._invalid_attempts >= self._max_invalid_attempts:
+                raise SessionError(
+                    429,
+                    "bootstrap_locked",
+                    "Maximum invalid bootstrap attempts exceeded for this server startup.",
+                )
+            if self._nonce_used or not self._bootstrap_nonce_raw:
+                raise SessionError(403, "nonce_already_used", "Bootstrap nonce has already been used.")
+            return self._bootstrap_nonce_raw
 
     def _is_expired(self, rec: SessionRecord, now: float) -> bool:
         return now >= rec.expires_at or (now - rec.last_seen_at) >= self._idle_ttl

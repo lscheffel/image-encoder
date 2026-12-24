@@ -29,6 +29,7 @@ from image_encoder.application.contracts import (
     ExitCode,
     ProgressCallback,
     ProgressEvent,
+    PromotionGuard,
     error_result,
     safe_emit_progress,
 )
@@ -508,6 +509,7 @@ def execute_encode(
     is_resume: bool = False,
     progress_callback: ProgressCallback | None = None,
     cancellation_token: CancellationToken | None = None,
+    promotion_guard: PromotionGuard | None = None,
     operation_id: str | None = None,
 ) -> CommandResult:
     """Execute or resume a validated ``encode-plan.json`` (ADR-010 Milestones 3–4)."""
@@ -641,56 +643,66 @@ def execute_encode(
                 if prior and prior.promotion_intent and not prior.promotion_confirmed:
                     intent = prior.promotion_intent
                     expected_sha = str(intent["expected_final_sha256"])
-                    if dest_path.is_file():
-                        actual_sha = compute_full_sha256(dest_path)
-                        if actual_sha == expected_sha:
-                            raw_prov = intent.get("provenance")
-                            recovered_prov: dict[str, Any] = (
-                                dict(raw_prov) if isinstance(raw_prov, dict) else {}
-                            )
+                    if promotion_guard is not None:
+                        promotion_guard.enter_promotion_recovery()
+                    try:
+                        if dest_path.is_file():
+                            actual_sha = compute_full_sha256(dest_path)
+                            if actual_sha == expected_sha:
+                                raw_prov = intent.get("provenance")
+                                recovered_prov: dict[str, Any] = (
+                                    dict(raw_prov) if isinstance(raw_prov, dict) else {}
+                                )
+                                journal.append(
+                                    event_id=generate_uuidv7(),
+                                    item_key=item.item_key,
+                                    event_type="promotion_confirmed",
+                                    state="promoting",
+                                    outcome=intent["outcome"],
+                                    created_at=_utc_now(),
+                                    payload={"reconciled": True, "final_sha256": actual_sha},
+                                )
+                                _record_ledger_outcome(
+                                    catalog_path=catalog_path,
+                                    item=item,
+                                    final_path=dest_path,
+                                    dest_root=dest_root,
+                                    final_sha=actual_sha,
+                                    final_size=dest_path.stat().st_size,
+                                    dest_volume_id=dst_vol.volume_id,
+                                    outcome=str(intent["outcome"]),
+                                    plan=plan,
+                                    gate_evaluation_id=None,
+                                    provenance_extra=recovered_prov or None,
+                                )
+                                journal.append(
+                                    event_id=generate_uuidv7(),
+                                    item_key=item.item_key,
+                                    event_type="completed",
+                                    state="completed",
+                                    outcome=intent["outcome"],
+                                    created_at=_utc_now(),
+                                    payload={
+                                        "reconciled": True,
+                                        "final_sha256": actual_sha,
+                                        **recovered_prov,
+                                    },
+                                )
+                                counts[str(intent["outcome"])] += 1
+                                continue
                             journal.append(
                                 event_id=generate_uuidv7(),
                                 item_key=item.item_key,
-                                event_type="promotion_confirmed",
-                                state="promoting",
-                                outcome=intent["outcome"],
+                                event_type="failed",
+                                state="failed",
                                 created_at=_utc_now(),
-                                payload={"reconciled": True, "final_sha256": actual_sha},
+                                payload={"error": "destination_conflict"},
                             )
-                            _record_ledger_outcome(
-                                catalog_path=catalog_path,
-                                item=item,
-                                final_path=dest_path,
-                                dest_root=dest_root,
-                                final_sha=actual_sha,
-                                final_size=dest_path.stat().st_size,
-                                dest_volume_id=dst_vol.volume_id,
-                                outcome=str(intent["outcome"]),
-                                plan=plan,
-                                gate_evaluation_id=None,
-                                provenance_extra=recovered_prov or None,
-                            )
-                            journal.append(
-                                event_id=generate_uuidv7(),
-                                item_key=item.item_key,
-                                event_type="completed",
-                                state="completed",
-                                outcome=intent["outcome"],
-                                created_at=_utc_now(),
-                                payload={"reconciled": True, "final_sha256": actual_sha, **recovered_prov},
-                            )
-                            counts[str(intent["outcome"])] += 1
+                            counts["failed"] += 1
                             continue
-                        journal.append(
-                            event_id=generate_uuidv7(),
-                            item_key=item.item_key,
-                            event_type="failed",
-                            state="failed",
-                            created_at=_utc_now(),
-                            payload={"error": "destination_conflict"},
-                        )
-                        counts["failed"] += 1
-                        continue
+                    finally:
+                        if promotion_guard is not None:
+                            promotion_guard.exit_promotion()
 
                 # Verify source integrity before reading/converting.
                 if not src_path.is_file():
@@ -736,10 +748,17 @@ def execute_encode(
                     return post_sha, _dest.stat().st_size
 
                 if item.intended_action == "copy_original":
-                    # Final safe cooperative cancellation boundary immediately before promotion_intent.
-                    if cancellation_token is not None and cancellation_token.is_cancelled():
+                    # Final atomic cooperative cancellation boundary before durable promotion_intent.
+                    can_promote_copy = (
+                        promotion_guard.try_enter_promotion()
+                        if promotion_guard is not None
+                        else not (cancellation_token is not None and cancellation_token.is_cancelled())
+                    )
+                    if not can_promote_copy:
                         cancelled_requested = True
-                        cancel_reason = cancellation_token.reason()
+                        cancel_reason = (
+                            cancellation_token.reason() if cancellation_token is not None else None
+                        )
                         journal.append(
                             event_id=generate_uuidv7(),
                             item_key=item.item_key,
@@ -753,71 +772,75 @@ def execute_encode(
                         )
                         break
 
-                    intent_obj = PromotionIntent(
-                        plan_id=plan.plan_id,
-                        item_key=item.item_key,
-                        outcome="copied_original",
-                        expected_final_sha256=pre_sha,
-                        candidate_source_path=str(src_path),
-                        final_dest_path=str(dest_path),
-                        dest_temp_path=None,
-                        source_volume_id=src_vol.volume_id,
-                        dest_volume_id=dst_vol.volume_id,
-                        promotion_mode="copy_original",
-                    )
-                    journal.append(
-                        event_id=generate_uuidv7(),
-                        item_key=item.item_key,
-                        event_type="promotion_intent",
-                        state="promoting",
-                        outcome="copied_original",
-                        created_at=_utc_now(),
-                        payload=asdict(intent_obj),
-                    )
-                    fsha, fsize = _materialize_copy()
-                    journal.append(
-                        event_id=generate_uuidv7(),
-                        item_key=item.item_key,
-                        event_type="promotion_confirmed",
-                        state="promoting",
-                        outcome="copied_original",
-                        created_at=_utc_now(),
-                        payload={"final_sha256": fsha},
-                    )
-                    _record_ledger_outcome(
-                        catalog_path=catalog_path,
-                        item=item,
-                        final_path=dest_path,
-                        dest_root=dest_root,
-                        final_sha=fsha,
-                        final_size=fsize,
-                        dest_volume_id=dst_vol.volume_id,
-                        outcome="copied_original",
-                        plan=plan,
-                        gate_evaluation_id=None,
-                    )
-                    journal.append(
-                        event_id=generate_uuidv7(),
-                        item_key=item.item_key,
-                        event_type="completed",
-                        state="completed",
-                        outcome="copied_original",
-                        created_at=_utc_now(),
-                        payload={
-                            "assurance_scope": "structural_only",
-                            "uncalibrated_perceptual_opt_in": plan.uncalibrated_perceptual_opt_in,
-                        },
-                    )
-                    counts["copied_original"] += 1
-                    item_reports.append(
-                        {
-                            "item_key": item.item_key,
-                            "state": "completed",
-                            "outcome": "copied_original",
-                            "assurance_scope": "structural_only",
-                            "final_sha256": fsha,
-                        }
-                    )
+                    try:
+                        intent_obj = PromotionIntent(
+                            plan_id=plan.plan_id,
+                            item_key=item.item_key,
+                            outcome="copied_original",
+                            expected_final_sha256=pre_sha,
+                            candidate_source_path=str(src_path),
+                            final_dest_path=str(dest_path),
+                            dest_temp_path=None,
+                            source_volume_id=src_vol.volume_id,
+                            dest_volume_id=dst_vol.volume_id,
+                            promotion_mode="copy_original",
+                        )
+                        journal.append(
+                            event_id=generate_uuidv7(),
+                            item_key=item.item_key,
+                            event_type="promotion_intent",
+                            state="promoting",
+                            outcome="copied_original",
+                            created_at=_utc_now(),
+                            payload=asdict(intent_obj),
+                        )
+                        fsha, fsize = _materialize_copy()
+                        journal.append(
+                            event_id=generate_uuidv7(),
+                            item_key=item.item_key,
+                            event_type="promotion_confirmed",
+                            state="promoting",
+                            outcome="copied_original",
+                            created_at=_utc_now(),
+                            payload={"final_sha256": fsha},
+                        )
+                        _record_ledger_outcome(
+                            catalog_path=catalog_path,
+                            item=item,
+                            final_path=dest_path,
+                            dest_root=dest_root,
+                            final_sha=fsha,
+                            final_size=fsize,
+                            dest_volume_id=dst_vol.volume_id,
+                            outcome="copied_original",
+                            plan=plan,
+                            gate_evaluation_id=None,
+                        )
+                        journal.append(
+                            event_id=generate_uuidv7(),
+                            item_key=item.item_key,
+                            event_type="completed",
+                            state="completed",
+                            outcome="copied_original",
+                            created_at=_utc_now(),
+                            payload={
+                                "assurance_scope": "structural_only",
+                                "uncalibrated_perceptual_opt_in": plan.uncalibrated_perceptual_opt_in,
+                            },
+                        )
+                        counts["copied_original"] += 1
+                        item_reports.append(
+                            {
+                                "item_key": item.item_key,
+                                "state": "completed",
+                                "outcome": "copied_original",
+                                "assurance_scope": "structural_only",
+                                "final_sha256": fsha,
+                            }
+                        )
+                    finally:
+                        if promotion_guard is not None:
+                            promotion_guard.exit_promotion()
                     continue
 
                 # Selective SDR ICC routing (C1 + C2):
@@ -1195,11 +1218,18 @@ def execute_encode(
                     )
                     continue
 
-                # Final safe cooperative cancellation boundary immediately before durable promotion_intent.
-                if cancellation_token is not None and cancellation_token.is_cancelled():
+                # Final atomic cooperative cancellation boundary before durable promotion_intent.
+                can_promote = (
+                    promotion_guard.try_enter_promotion()
+                    if promotion_guard is not None
+                    else not (cancellation_token is not None and cancellation_token.is_cancelled())
+                )
+                if not can_promote:
                     staged_partial.unlink(missing_ok=True)
                     cancelled_requested = True
-                    cancel_reason = cancellation_token.reason()
+                    cancel_reason = (
+                        cancellation_token.reason() if cancellation_token is not None else None
+                    )
                     journal.append(
                         event_id=generate_uuidv7(),
                         item_key=item.item_key,
@@ -1210,104 +1240,110 @@ def execute_encode(
                     )
                     break
 
-                if decision.outcome == "copied_original":
-                    staged_partial.unlink(missing_ok=True)
-                    dest_path = dest_root / item.source_rel_path
-                    promo_mode: PromotionMode = "copy_original"
-                    expected_final_sha = pre_sha
-                else:
-                    promo_mode = "same_volume" if same_volume else "cross_volume"
-                    expected_final_sha = cand_sha
+                try:
+                    if decision.outcome == "copied_original":
+                        staged_partial.unlink(missing_ok=True)
+                        dest_path = dest_root / item.source_rel_path
+                        promo_mode: PromotionMode = "copy_original"
+                        expected_final_sha = pre_sha
+                    else:
+                        promo_mode = "same_volume" if same_volume else "cross_volume"
+                        expected_final_sha = cand_sha
 
-                intent_obj = PromotionIntent(
-                    plan_id=plan.plan_id,
-                    item_key=item.item_key,
-                    outcome=decision.outcome,
-                    expected_final_sha256=expected_final_sha,
-                    candidate_source_path=str(src_path if promo_mode == "copy_original" else staged_partial),
-                    final_dest_path=str(dest_path),
-                    dest_temp_path=None,
-                    source_volume_id=work_vol.volume_id,
-                    dest_volume_id=dst_vol.volume_id,
-                    promotion_mode=promo_mode,
-                )
-                journal.append(
-                    event_id=generate_uuidv7(),
-                    item_key=item.item_key,
-                    event_type="promotion_intent",
-                    state="promoting",
-                    outcome=decision.outcome,
-                    created_at=_utc_now(),
-                    payload={**asdict(intent_obj), "provenance": provenance_extra},
-                )
+                    intent_obj = PromotionIntent(
+                        plan_id=plan.plan_id,
+                        item_key=item.item_key,
+                        outcome=decision.outcome,
+                        expected_final_sha256=expected_final_sha,
+                        candidate_source_path=str(
+                            src_path if promo_mode == "copy_original" else staged_partial
+                        ),
+                        final_dest_path=str(dest_path),
+                        dest_temp_path=None,
+                        source_volume_id=work_vol.volume_id,
+                        dest_volume_id=dst_vol.volume_id,
+                        promotion_mode=promo_mode,
+                    )
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="promotion_intent",
+                        state="promoting",
+                        outcome=decision.outcome,
+                        created_at=_utc_now(),
+                        payload={**asdict(intent_obj), "provenance": provenance_extra},
+                    )
 
-                if promo_mode == "copy_original":
-                    fsha, fsize = _materialize_copy(_dest=dest_path)
-                elif promo_mode == "same_volume":
-                    _promote_atomic_no_overwrite(staged_partial, dest_path)
-                    fsha = cand_sha
-                    fsize = dest_path.stat().st_size
-                else:
-                    tmp_out = dest_path.with_name(f"{dest_path.name}.{generate_uuidv7()}.partial")
-                    copy_defensively(staged_partial, tmp_out, allow_existing_same_hash=True)
-                    if compute_full_sha256(tmp_out) != cand_sha:
-                        tmp_out.unlink(missing_ok=True)
-                        raise EncodeIntegrityError("Cross-volume transfer SHA-256 mismatch.")
-                    _promote_atomic_no_overwrite(tmp_out, dest_path)
-                    staged_partial.unlink(missing_ok=True)
-                    fsha = cand_sha
-                    fsize = dest_path.stat().st_size
+                    if promo_mode == "copy_original":
+                        fsha, fsize = _materialize_copy(_dest=dest_path)
+                    elif promo_mode == "same_volume":
+                        _promote_atomic_no_overwrite(staged_partial, dest_path)
+                        fsha = cand_sha
+                        fsize = dest_path.stat().st_size
+                    else:
+                        tmp_out = dest_path.with_name(f"{dest_path.name}.{generate_uuidv7()}.partial")
+                        copy_defensively(staged_partial, tmp_out, allow_existing_same_hash=True)
+                        if compute_full_sha256(tmp_out) != cand_sha:
+                            tmp_out.unlink(missing_ok=True)
+                            raise EncodeIntegrityError("Cross-volume transfer SHA-256 mismatch.")
+                        _promote_atomic_no_overwrite(tmp_out, dest_path)
+                        staged_partial.unlink(missing_ok=True)
+                        fsha = cand_sha
+                        fsize = dest_path.stat().st_size
 
-                journal.append(
-                    event_id=generate_uuidv7(),
-                    item_key=item.item_key,
-                    event_type="promotion_confirmed",
-                    state="promoting",
-                    outcome=decision.outcome,
-                    created_at=_utc_now(),
-                    payload={"final_sha256": fsha},
-                )
-                _record_ledger_outcome(
-                    catalog_path=catalog_path,
-                    item=item,
-                    final_path=dest_path,
-                    dest_root=dest_root,
-                    final_sha=fsha,
-                    final_size=fsize,
-                    dest_volume_id=dst_vol.volume_id,
-                    outcome=decision.outcome,
-                    plan=plan,
-                    gate_evaluation_id=gate_eval_id,
-                    provenance_extra=provenance_extra,
-                )
-                journal.append(
-                    event_id=generate_uuidv7(),
-                    item_key=item.item_key,
-                    event_type="completed",
-                    state="completed",
-                    outcome=decision.outcome,
-                    created_at=_utc_now(),
-                    payload={
-                        "assurance_scope": decision.assurance_scope,
-                        "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
-                        "savings_pct": decision.savings_pct,
-                        "final_sha256": fsha,
-                        **provenance_extra,
-                    },
-                )
-                counts[decision.outcome] += 1
-                item_reports.append(
-                    {
-                        "item_key": item.item_key,
-                        "state": "completed",
-                        "outcome": decision.outcome,
-                        "assurance_scope": decision.assurance_scope,
-                        "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
-                        "savings_pct": decision.savings_pct,
-                        "final_sha256": fsha,
-                        **provenance_extra,
-                    }
-                )
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="promotion_confirmed",
+                        state="promoting",
+                        outcome=decision.outcome,
+                        created_at=_utc_now(),
+                        payload={"final_sha256": fsha},
+                    )
+                    _record_ledger_outcome(
+                        catalog_path=catalog_path,
+                        item=item,
+                        final_path=dest_path,
+                        dest_root=dest_root,
+                        final_sha=fsha,
+                        final_size=fsize,
+                        dest_volume_id=dst_vol.volume_id,
+                        outcome=decision.outcome,
+                        plan=plan,
+                        gate_evaluation_id=gate_eval_id,
+                        provenance_extra=provenance_extra,
+                    )
+                    journal.append(
+                        event_id=generate_uuidv7(),
+                        item_key=item.item_key,
+                        event_type="completed",
+                        state="completed",
+                        outcome=decision.outcome,
+                        created_at=_utc_now(),
+                        payload={
+                            "assurance_scope": decision.assurance_scope,
+                            "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
+                            "savings_pct": decision.savings_pct,
+                            "final_sha256": fsha,
+                            **provenance_extra,
+                        },
+                    )
+                    counts[decision.outcome] += 1
+                    item_reports.append(
+                        {
+                            "item_key": item.item_key,
+                            "state": "completed",
+                            "outcome": decision.outcome,
+                            "assurance_scope": decision.assurance_scope,
+                            "uncalibrated_perceptual_opt_in": decision.uncalibrated_perceptual_opt_in,
+                            "savings_pct": decision.savings_pct,
+                            "final_sha256": fsha,
+                            **provenance_extra,
+                        }
+                    )
+                finally:
+                    if promotion_guard is not None:
+                        promotion_guard.exit_promotion()
 
         has_failures = counts["failed"] > 0 or counts["source_changed"] > 0
         promoted_any = counts["optimized"] > 0 or counts["copied_original"] > 0

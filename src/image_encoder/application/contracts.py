@@ -79,6 +79,16 @@ class CancellationToken(Protocol):
     def reason(self) -> str | None: ...
 
 
+class PromotionGuard(Protocol):
+    """Atomic coordination boundary between cooperative cancellation and durable promotion."""
+
+    def try_enter_promotion(self) -> bool: ...
+
+    def enter_promotion_recovery(self) -> None: ...
+
+    def exit_promotion(self) -> None: ...
+
+
 class SimpleCancellationToken:
     """Thread-safe cooperative cancellation token (zero external dependencies)."""
 

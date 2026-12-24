@@ -120,7 +120,8 @@ def test_job_registry_bounded_buffer_single_terminal_and_cancellation() -> None:
     assert terminals[0].event.state == "completed"
 
     # Terminal job cancel returns terminal state cleanly.
-    post_cancel = reg.cancel(j.operation_id)
+    post_outcome, post_cancel = reg.cancel(j.operation_id)
+    assert post_outcome == "terminal"
     assert post_cancel["state"] == "completed"
 
     # Unknown job cancel raises KeyError.
@@ -136,37 +137,40 @@ def test_shutdown_cancels_non_promotion_and_waits_for_active_promotion() -> None
     empty_reg = JobRegistry()
     assert empty_reg.wait_for_shutdown(timeout_seconds=1.0)["clean"] is True
 
-    # 2. Active non-promotion job gets cancelled cleanly
+    # 2. Active cancellable non-promotion job ("encode") gets cancelled cleanly
     reg_non = JobRegistry()
     started_non = threading.Event()
 
-    def _cancellable(op_id: str, _emit: Any, tok: Any, _promo: threading.Event) -> CommandResult:
+    def _cancellable(op_id: str, _emit: Any, tok: Any, _guard: Any) -> CommandResult:
         started_non.set()
         while not tok.is_cancelled():
             time.sleep(0.01)
         return CommandResult(
-            command="scan",
+            command="encode",
             ok=False,
             exit_code=ExitCode.INTERRUPTED,
             summary={"cancellation_applied": True},
         )
 
-    j_non = reg_non.submit("scan", _cancellable)
+    j_non = reg_non.submit("encode", _cancellable)
     assert started_non.wait(timeout=2.0)
     res_non = reg_non.wait_for_shutdown(timeout_seconds=2.0)
     assert res_non["clean"] is True
     assert j_non.state == "cancelled"
 
-    # 3. Active promotion job MUST finish before shutdown returns
+    # 3. Active promotion job MUST finish before shutdown returns (atomic guard)
     reg_promo = JobRegistry()
     promo_entered = threading.Event()
     promo_release = threading.Event()
 
-    def _promo_job(_op_id: str, _emit: Any, _tok: Any, promo: threading.Event) -> CommandResult:
-        promo.set()
-        promo_entered.set()
-        promo_release.wait(timeout=5.0)
-        return CommandResult(command="encode", ok=True, exit_code=ExitCode.OK)
+    def _promo_job(_op_id: str, _emit: Any, _tok: Any, guard: Any) -> CommandResult:
+        assert guard.try_enter_promotion() is True
+        try:
+            promo_entered.set()
+            promo_release.wait(timeout=5.0)
+            return CommandResult(command="encode", ok=True, exit_code=ExitCode.OK)
+        finally:
+            guard.exit_promotion()
 
     j_promo = reg_promo.submit("encode", _promo_job)
     assert promo_entered.wait(timeout=2.0)
@@ -181,6 +185,130 @@ def test_shutdown_cancels_non_promotion_and_waits_for_active_promotion() -> None
     releaser.join(timeout=2.0)
     assert res_promo["clean"] is True
     assert j_promo.state == "completed"
+
+
+def test_real_execute_encode_promotion_guard_blocks_shutdown_and_cancel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Integration test using the REAL execute_encode boundary (no fake runner)."""
+    import image_encoder.application.encode as encode_mod
+    from image_encoder.application.encode import execute_encode, plan_encode
+    from image_encoder.core.encoder.contracts import MetadataPolicy
+    from image_encoder.core.encoder.journal import EncodeJournal
+
+    src = tmp_path / "src"
+    dst = tmp_path / "dst"
+    work = tmp_path / "work"
+    jdir = tmp_path / "journal"
+    cat = tmp_path / "catalog.sqlite"
+    plan = tmp_path / "plan.json"
+    src.mkdir()
+    (src / "protected.avif").write_bytes(b"real-execute-encode-gui11-payload")
+    pres = plan_encode(
+        source_root=src,
+        dest_root=dst,
+        plan_path=plan,
+        profile_id="sdr_default",
+        uncalibrated_perceptual_opt_in=True,
+        metadata_policy=MetadataPolicy(),
+    )
+    assert pres.ok
+
+    intent_written = threading.Event()
+    allow_finish = threading.Event()
+    real_append = EncodeJournal.append
+
+    def _pause_after_real_intent(self: EncodeJournal, *args: Any, **kwargs: Any) -> Any:
+        out = real_append(self, *args, **kwargs)
+        if kwargs.get("event_type") == "promotion_intent":
+            intent_written.set()
+            allow_finish.wait(timeout=5.0)
+        return out
+
+    monkeypatch.setattr(encode_mod.EncodeJournal, "append", _pause_after_real_intent)
+
+    reg = JobRegistry()
+
+    def _real_encode_runner(op_id: str, emit: Any, tok: Any, guard: Any) -> CommandResult:
+        return execute_encode(
+            plan_path=plan,
+            source_root=src,
+            work_root=work,
+            dest_root=dst,
+            catalog_path=cat,
+            journal_dir=jdir,
+            progress_callback=emit,
+            cancellation_token=tok,
+            promotion_guard=guard,
+            operation_id=op_id,
+        )
+
+    job = reg.submit("encode", _real_encode_runner)
+    assert intent_written.wait(timeout=3.0)
+
+    # Cancel during active durable promotion MUST return 'promotion_active' (not accepted!).
+    outcome, status = reg.cancel(job.operation_id, reason="mid_promotion")
+    assert outcome == "promotion_active"
+    assert status["promotion_active"] is True
+    assert status["cancellation_requested"] is False
+
+    def _release() -> None:
+        time.sleep(0.05)
+        allow_finish.set()
+
+    t = threading.Thread(target=_release)
+    t.start()
+    shut = reg.wait_for_shutdown(timeout_seconds=0.02)
+    t.join(timeout=2.0)
+
+    assert shut["clean"] is True
+    assert job.state == "completed"
+    assert job.promotion_active.is_set() is False
+    assert (dst / "protected.avif").is_file()
+
+
+def test_non_cancellable_operation_returns_explicit_409(tmp_path: Path) -> None:
+    root = tmp_path / "media"
+    root.mkdir()
+    cat = tmp_path / "catalog.sqlite"
+    started = threading.Event()
+    release = threading.Event()
+
+    def _blocking_dedup(op_id: str, _emit: Any, _tok: Any, _guard: Any) -> CommandResult:
+        started.set()
+        release.wait(timeout=3.0)
+        return CommandResult(command="dedup", ok=True, exit_code=ExitCode.OK)
+
+    app = create_app(
+        ApiConfig(catalog_path=cat, allowed_roots=(root,), bound_host="127.0.0.1", bound_port=8765),
+        operation_runner_override={"dedup": _blocking_dedup},
+    )
+    client = TestClient(app, base_url="http://127.0.0.1:8765")
+    token = _boot(client, app)
+
+    r_start = client.post(
+        "/api/v1/operations/dedup",
+        json={},
+        headers={"Origin": "http://127.0.0.1:8765", SESSION_TOKEN_HEADER: token},
+    )
+    assert r_start.status_code == 202
+    body = r_start.json()
+    assert body["cancellable"] is False
+    assert body["progress_granularity"] == "terminal_only"
+    op_id = body["operation_id"]
+    assert started.wait(timeout=2.0)
+
+    r_cancel = client.post(
+        f"/api/v1/operations/{op_id}/cancel",
+        headers={"Origin": "http://127.0.0.1:8765", SESSION_TOKEN_HEADER: token},
+    )
+    assert r_cancel.status_code == 409
+    assert r_cancel.json()["errors"][0]["code"] == "cancellation_not_supported"
+
+    release.set()
+    job = app.state.jobs.get(op_id)
+    assert job is not None and job.done_event.wait(timeout=3.0)
+    assert job.state == "completed"
 
 
 def test_cli_serve_rejects_non_loopback_host(tmp_path: Path, capsys: Any) -> None:

@@ -9,7 +9,7 @@ decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-0
 
 # ADR-011 Implementation Plan (Plano de Implementação — Em Andamento)
 
-> **Uso da skill `implementation` v2.3.0:** plano vivo de execução da `ADR-011` (`ACCEPTED`). `GUI-2` / `GUI-2.1` / `GUI-2.2` (contratos puros em `application/`) e **`GUI-1`** (`src/image_encoder/api/`, `[web]` opcional e `image-encoder serve`) estão implementados; o frontend (`GUI-3`..`GUI-7`) permanece pendente.
+> **Uso da skill `implementation` v2.3.0:** plano vivo de execução da `ADR-011` (`ACCEPTED`). `GUI-2` / `GUI-2.1` / `GUI-2.2` (contratos puros em `application/`) estão aprovadas; `GUI-1` / **`GUI-1.1`** (`bootstrap-info` same-origin, `PromotionGuard` atômico integrado ao `execute_encode`, capacidades reais de cancelamento/progresso) aguardam adjudicação independente antes de iniciar `GUI-3`..`GUI-7`.
 
 ## 1. Execution Contract (Pré-requisitos para Início Futuro)
 

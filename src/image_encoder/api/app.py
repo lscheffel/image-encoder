@@ -6,7 +6,6 @@ All FastAPI/Starlette imports are deferred inside ``create_app`` so importing
 
 import asyncio
 import json
-import threading
 import time
 from collections.abc import AsyncIterator, Callable, Sequence
 from dataclasses import dataclass
@@ -21,9 +20,11 @@ from image_encoder.api.jobs import (
 )
 from image_encoder.api.path_guard import PathGuard, PathGuardError
 from image_encoder.api.security import (
+    BOOTSTRAP_INFO_PATH,
     BOOTSTRAP_PATH,
     FORBIDDEN_QUERY_PARAMS,
     MUTATING_METHODS,
+    NO_STORE_HEADERS,
     SESSION_COOKIE_NAME,
     SESSION_TOKEN_HEADER,
     SessionError,
@@ -204,8 +205,10 @@ def create_app(
                         content=_envelope_error(403, "invalid_origin", "Origin header rejected."),
                     )
 
-            # 6. Bootstrap endpoint is allowed after Host + Origin validation.
-            if path == BOOTSTRAP_PATH and method == "POST":
+            # 6. Bootstrap endpoints are allowed after Host (+ browser context) validation.
+            if (path == BOOTSTRAP_PATH and method == "POST") or (
+                path == BOOTSTRAP_INFO_PATH and method == "GET"
+            ):
                 return await call_next(request)
 
             # 7. Session cookie authentication for all other /api/v1/ routes.
@@ -237,6 +240,48 @@ def create_app(
 
     # --- Session bootstrap ---
 
+    @app.get(BOOTSTRAP_INFO_PATH)
+    async def bootstrap_info(request: Request) -> JSONResponse:
+        sec_fetch_site = (request.headers.get("sec-fetch-site") or "").strip().lower()
+        origin = (request.headers.get("origin") or "").strip()
+        if sec_fetch_site and sec_fetch_site != "same-origin":
+            return JSONResponse(
+                status_code=403,
+                headers=NO_STORE_HEADERS,
+                content=_envelope_error(
+                    403, "cross_origin_rejected", "Bootstrap info requires same-origin fetch context."
+                ),
+            )
+        if origin and origin not in allowed_origins:
+            return JSONResponse(
+                status_code=403,
+                headers=NO_STORE_HEADERS,
+                content=_envelope_error(403, "invalid_origin", "Origin header rejected."),
+            )
+        if sec_fetch_site != "same-origin" and origin not in allowed_origins:
+            return JSONResponse(
+                status_code=403,
+                headers=NO_STORE_HEADERS,
+                content=_envelope_error(
+                    403,
+                    "browser_context_required",
+                    "Bootstrap info requires a same-origin browser fetch context.",
+                ),
+            )
+        try:
+            nonce = sessions.peek_bootstrap_nonce()
+        except SessionError as exc:
+            return JSONResponse(
+                status_code=exc.status_code,
+                headers=NO_STORE_HEADERS,
+                content=_envelope_error(exc.status_code, exc.code, exc.message),
+            )
+        return JSONResponse(
+            status_code=200,
+            headers=NO_STORE_HEADERS,
+            content={"nonce": nonce},
+        )
+
     @app.post(BOOTSTRAP_PATH)
     async def bootstrap_session(request: Request) -> JSONResponse:
         try:
@@ -244,11 +289,13 @@ def create_app(
         except Exception:
             return JSONResponse(
                 status_code=400,
+                headers=NO_STORE_HEADERS,
                 content=_envelope_error(400, "invalid_json", "Invalid JSON request body."),
             )
         if not isinstance(body, dict):
             return JSONResponse(
                 status_code=400,
+                headers=NO_STORE_HEADERS,
                 content=_envelope_error(400, "invalid_payload", "Request body must be a JSON object."),
             )
         provided_nonce = body.get("nonce")
@@ -259,11 +306,13 @@ def create_app(
         except SessionError as exc:
             return JSONResponse(
                 status_code=exc.status_code,
+                headers=NO_STORE_HEADERS,
                 content=_envelope_error(exc.status_code, exc.code, exc.message),
             )
 
         resp = JSONResponse(
             status_code=200,
+            headers=NO_STORE_HEADERS,
             content={
                 "session_token": creds.session_token,
                 "expires_in_seconds": creds.expires_in_seconds,
@@ -398,7 +447,7 @@ def create_app(
                 _op_id: str,
                 _emit: Any,
                 _tok: Any,
-                _promo: threading.Event,
+                _promo: Any,
             ) -> CommandResult:
                 return scan_root(
                     catalog_path=cat,
@@ -419,7 +468,7 @@ def create_app(
                 _op_id: str,
                 _emit: Any,
                 _tok: Any,
-                _promo: threading.Event,
+                _promo: Any,
             ) -> CommandResult:
                 return run_ingest(
                     catalog_path=cat,
@@ -438,7 +487,7 @@ def create_app(
                 _op_id: str,
                 _emit: Any,
                 _tok: Any,
-                _promo: threading.Event,
+                _promo: Any,
             ) -> CommandResult:
                 return run_dedup_exact(catalog_path=cat, dry_run=dry_run)
 
@@ -456,7 +505,7 @@ def create_app(
                 op_id: str,
                 emit: Any,
                 tok: Any,
-                _promo: threading.Event,
+                promo_guard: Any,
             ) -> CommandResult:
                 return execute_encode(
                     plan_path=plan_path,
@@ -469,6 +518,7 @@ def create_app(
                     is_resume=is_resume,
                     progress_callback=emit,
                     cancellation_token=tok,
+                    promotion_guard=promo_guard,
                     operation_id=op_id,
                 )
 
@@ -484,7 +534,7 @@ def create_app(
                 _op_id: str,
                 _emit: Any,
                 _tok: Any,
-                _promo: threading.Event,
+                _promo: Any,
             ) -> CommandResult:
                 if dry_run:
                     return plan_archive_shards(catalog_path=cat)
@@ -531,7 +581,13 @@ def create_app(
             )
         return JSONResponse(
             status_code=202,
-            content={"operation_id": job.operation_id, "kind": job.kind, "state": job.state},
+            content={
+                "operation_id": job.operation_id,
+                "kind": job.kind,
+                "state": job.state,
+                "cancellable": job.cancellable,
+                "progress_granularity": job.progress_granularity,
+            },
         )
 
     @app.get("/api/v1/operations/{op_id}")
@@ -554,13 +610,45 @@ def create_app(
         except Exception:
             reason = None
         try:
-            state = jobs.cancel(op_id, reason=reason)
+            outcome, state = jobs.cancel(op_id, reason=reason)
         except KeyError:
             return JSONResponse(
                 status_code=404,
                 content=_envelope_error(404, "operation_not_found", f"Unknown operation_id: {op_id}"),
             )
-        return JSONResponse(status_code=200, content=state)
+        if outcome == "unsupported":
+            return JSONResponse(
+                status_code=409,
+                content={
+                    **_envelope_error(
+                        409,
+                        "cancellation_not_supported",
+                        f"Operation kind {state['kind']!r} does not support cooperative cancellation.",
+                    ),
+                    "data": state,
+                },
+            )
+        if outcome == "promotion_active":
+            return JSONResponse(
+                status_code=409,
+                content={
+                    **_envelope_error(
+                        409,
+                        "cancellation_deferred_promotion_active",
+                        "Durable promotion is active; cancellation cannot interrupt it.",
+                    ),
+                    "data": state,
+                },
+            )
+        if outcome == "terminal":
+            return JSONResponse(
+                status_code=200,
+                content={**state, "cancellation_accepted": False, "already_terminal": True},
+            )
+        return JSONResponse(
+            status_code=200,
+            content={**state, "cancellation_accepted": True},
+        )
 
     @app.get("/api/v1/operations/{op_id}/events")
     async def stream_operation_events(op_id: str, request: Request) -> Response:

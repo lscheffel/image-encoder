@@ -36,7 +36,8 @@ flowchart LR
 
 | Método / Rota | Serviço `application/` | Contrato / Observação |
 | :--- | :--- | :--- |
-| `POST /api/v1/session/bootstrap` | — (auth) | Troca `bootstrap_nonce` efêmero por cookie `HttpOnly` + `X-Session-Token` |
+| `POST /api/v1/session/bootstrap-info` (`GET`) | — (auth) | Entrega `bootstrap_nonce` de uso único apenas para contexto same-origin (`Sec-Fetch-Site: same-origin` ou `Origin` exato; `Cache-Control: no-store`) |
+| `POST /api/v1/session/bootstrap` | — (auth) | Troca `bootstrap_nonce` efêmero por cookie `HttpOnly` + `X-Session-Token` (`Cache-Control: no-store`) |
 | `GET /api/v1/system/doctor` | `doctor.run_doctor` | Disponibilidade, ferramentas, perfis (`operational`, `parameters_calibrated`), `assurance_scope` |
 | `GET /api/v1/catalog/status` | `catalog.catalog_status` | Resumo agregado (read-only) |
 | `GET /api/v1/catalog/assets` | `catalog.list_assets` | Paginação keyset (`cursor`, `limit<=200`) |
@@ -61,7 +62,13 @@ sequenceDiagram
     participant API as FastAPI Loopback (127.0.0.1:port)
 
     CLI->>API: bind 127.0.0.1:0 (porta efêmera) + gera bootstrap_nonce (CSPRNG)
-    CLI->>BR: exibe/abre http://127.0.0.1:<port>/?nonce=<bootstrap_nonce>
+    CLI->>BR: exibe http://127.0.0.1:<port>/ (SEM nonce/token na URL ou stdout)
+    BR->>API: GET /api/v1/session/bootstrap-info (Host exato + Sec-Fetch-Site: same-origin)
+    alt Host inválido ou contexto cross-origin
+        API-->>BR: 403 Forbidden (Cache-Control: no-store)
+    else Contexto same-origin válido e nonce ativo
+        API-->>BR: 200 OK {nonce} (Cache-Control: no-store)
+    end
     BR->>API: POST /api/v1/session/bootstrap {nonce} (Host + Origin exatos)
     alt Host fora da allowlist (DNS rebinding)
         API-->>BR: 400 / 403 Forbidden
@@ -71,8 +78,8 @@ sequenceDiagram
         API-->>BR: 403 Forbidden
     else Host/Origin/nonce válidos (hmac.compare_digest)
         API->>API: invalida nonce + cria SessionRecord(session_id_hash, csrf_token_hash)
-        API-->>BR: 200 OK · Set-Cookie: ie_session_id=<sid> (HttpOnly; SameSite=Strict; Path=/) + JSON {session_token}
-        BR->>BR: guarda session_token APENAS em memória JS (nunca lê cookie; limpa ?nonce via replaceState)
+        API-->>BR: 200 OK · Set-Cookie: ie_session_id=<sid> (HttpOnly; SameSite=Strict; Path=/) + JSON {session_token} (Cache-Control: no-store)
+        BR->>BR: guarda session_token APENAS em memória JS (nunca lê cookie nem persiste em storage)
     end
     BR->>API: POST /api/v1/operations/encode + Cookie: ie_session_id + Header: X-Session-Token
     alt Host inválido ou Origin divergente
@@ -91,7 +98,8 @@ sequenceDiagram
 1. **Bind exclusivo e descoberta de porta:** `127.0.0.1:0` (porta efêmera por padrão) ou porta loopback explícita; rejeitar `0.0.0.0` e `::`. A GUI Web é servida pela **mesma origem** (`http://127.0.0.1:<bound_port>/`), eliminando descoberta cross-origin ou CORS amplo.
 2. **Proteção contra DNS Rebinding (`Host`):** allowlist exata (`127.0.0.1:<bound_port>` e `localhost:<bound_port>`) em **todas** as requisições HTTP/SSE; `Host` não permitido → **`400`/`403`**.
 3. **Validação de `Origin` e SSE:** correspondência exata com `http://127.0.0.1:<bound_port>` ou `http://localhost:<bound_port>` em toda mutação e SSE; `Origin` ausente (em mutações de browser) ou divergente → **`403 Forbidden`**. Como `EventSource` nativo não envia headers customizados, `GET /api/v1/operations/{op_id}/events` autentica exclusivamente via cookie `ie_session_id` (`HttpOnly; SameSite=Strict`) + validação de `Host`/`Origin` (**proibido** enviar `session_token` em query string).
-4. **Bootstrap de uso único e limite de tentativas (`bootstrap_nonce`):** gerado com `secrets.token_urlsafe(32)`, comparado via `hmac.compare_digest` e invalidado na primeira troca bem-sucedida. Limite explícito de **`5` tentativas inválidas** por inicialização do servidor (após o limite, `POST /api/v1/session/bootstrap` retorna `429 Too Many Requests` / `403` até reinício explícito do processo `image-encoder serve`).
+4. **Entrega e bootstrap de uso único (`GET /api/v1/session/bootstrap-info` + `POST /api/v1/session/bootstrap`):** o nonce é gerado com `secrets.token_urlsafe(32)`, nunca é exibido em stdout/stderr/logs/URLs, é entregue apenas via contexto same-origin (`Sec-Fetch-Site: same-origin` ou `Origin` exato, com `Cache-Control: no-store, no-cache, must-revalidate` e `Pragma: no-cache`), comparado via `hmac.compare_digest` e invalidado na primeira troca bem-sucedida. Limite explícito de **`5` tentativas inválidas** por inicialização do servidor (após o limite, `429 bootstrap_locked` até reinício explícito do processo `image-encoder serve`).
+   - **Capacidades explícitas por operação (`GUI-1.1`):** `encode` declara `cancellable=true, progress_granularity="per_item"` (com `PromotionGuard` atômico integrado ao `execute_encode` e recuperação de `promotion_intent`). `scan`, `ingest`, `dedup` e `archive` declaram `cancellable=false, progress_granularity="terminal_only"` — requisições de cancelamento retornam `409 cancellation_not_supported` em vez de simular aceitação.
 5. **Cookie `HttpOnly`, `X-Session-Token` e TTL de sessão (`A-002` / `R-001` / `C4`):** `ie_session_id` (cookie `HttpOnly; SameSite=Strict; Path=/`) e `session_token` (enviado no corpo JSON do bootstrap e devolvido no header `X-Session-Token`) são **dois valores CSPRNG distintos** (`secrets.token_urlsafe(32)` cada, nunca iguais), armazenados no servidor como hashes SHA-256 em `SessionRecord(session_id_hash, csrf_token_hash, created_at, last_seen_at, expires_at)` em memória. TTL padrão: **24 horas absoluto** e **4 horas de inatividade** (configuráveis), invalidando a sessão expirada com `401 Unauthorized`.
    - **Expiração em streams SSE já abertos (requisito obrigatório de `GUI-1`):** conexões SSE (`GET /api/v1/operations/{op_id}/events`) devem revalidar periodicamente a validade da sessão (`expires_at` absoluto e TTL ocioso) durante toda a vida útil da conexão, encerrando o stream imediatamente quando a sessão expirar. Continua estritamente proibido enviar `session_token` em query string; autenticação permanece baseada exclusivamente no cookie `HttpOnly; SameSite=Strict` + validação exata de `Host`/`Origin`.
    - Em **toda** requisição autenticada/mutável (`POST`/`PUT`/`PATCH`/`DELETE`), o servidor: (a) extrai o cookie `ie_session_id`, calcula `received_sid_hash = sha256(ie_session_id.encode("utf-8")).hexdigest()` e localiza `SessionRecord` pelo `session_id_hash`, (b) verifica validade/expiração (`401 Unauthorized` se ausente ou expirada) e (c) em mutações, extrai `X-Session-Token`, calcula `received_csrf_hash = sha256(token.encode("utf-8")).hexdigest()` e compara via `hmac.compare_digest(received_csrf_hash, record.csrf_token_hash)` (`403 Forbidden` se ausente ou divergente).

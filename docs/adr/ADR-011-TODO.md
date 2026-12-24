@@ -26,8 +26,11 @@ decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-0
 - [x] Criar `PathGuard` validando raízes permitidas (`--root`), `validate_safe_rel_path`, symlinks e nomes reservados Windows.
 - [x] Criar `JobRegistry` em memória com fila de `ProgressEvent` (SSE autenticado por cookie + `Host`/`Origin`, **encerrando streams abertos quando o TTL absoluto ou ocioso expirar**) e `CancellationToken`.
 
-## Fase 3 — Rotas MVP e Entrypoint CLI (`GUI-1` — concluída)
+## Fase 3 — Rotas MVP e Entrypoint CLI (`GUI-1` / `GUI-1.1` — pendente adjudicação)
 - [x] Expor rotas `system/doctor`, `catalog/{status,assets,derivations}`, `inspection/{review-queue,profiles}`, `operations/{kind,events,cancel}` e `handoff`.
+- [x] Implementar entrega same-origin `GET /api/v1/session/bootstrap-info` (`Sec-Fetch-Site: same-origin`, `Cache-Control: no-store`, zero nonce em URL/stdout/logs).
+- [x] Integrar `PromotionGuard` atômico entre `JobRegistry`, `execute_encode` (incluindo recuperação de `promotion_intent`) e shutdown gracioso.
+- [x] Expor capacidades reais (`cancellable`, `progress_granularity`) e rejeitar cancelamento em operações não canceláveis (`409 cancellation_not_supported`).
 - [x] Adicionar subcomando `image-encoder serve` com shutdown gracioso (aguarda `promotion_intent`, zero servidores órfãos).
 - [x] Garantir preservação integral de `warnings`, `errors`, `assurance_scope="structural_only"` e `parameters_calibrated`.
 
