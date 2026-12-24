@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 SESSION_COOKIE_NAME = "ie_session_id"
 SESSION_TOKEN_HEADER = "X-Session-Token"
 MUTATING_METHODS: frozenset[str] = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 ALLOWED_BIND_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "localhost"})
+_DEV_ORIGIN_RE = re.compile(r"^http://(127\.0\.0\.1|localhost):([1-9][0-9]{0,4})$")
 FORBIDDEN_QUERY_PARAMS: frozenset[str] = frozenset(
     {"session_token", "x-session-token", "nonce", "bootstrap_nonce", "token", "sid", "ie_session_id"}
 )
@@ -210,13 +212,33 @@ class SessionManager:
             self._sessions.pop(sid_hash, None)
 
 
+def validate_dev_origin(origin: str) -> str:
+    """Validate an explicit opt-in loopback-only development Origin (no wildcards/LAN/paths)."""
+    cleaned = origin.strip()
+    m = _DEV_ORIGIN_RE.match(cleaned)
+    if m is None:
+        raise ValueError(
+            f"Refusing invalid dev origin {origin!r}. Expected exact http://127.0.0.1:<port> "
+            "or http://localhost:<port>."
+        )
+    port = int(m.group(2))
+    if port < 1 or port > 65535:
+        raise ValueError(f"Invalid port in dev origin {origin!r}.")
+    return cleaned
+
+
 def build_allowed_hosts_and_origins(
-    bound_host: str, bound_port: int
+    bound_host: str,
+    bound_port: int,
+    *,
+    dev_allowed_origins: Sequence[str] = (),
 ) -> tuple[frozenset[str], frozenset[str]]:
     """Build exact Host and Origin allowlists for a loopback-bound server."""
     validate_bind_host(bound_host)
     if bound_port <= 0 or bound_port > 65535:
         raise ValueError(f"Invalid bound port: {bound_port}")
     hosts = frozenset({f"127.0.0.1:{bound_port}", f"localhost:{bound_port}"})
-    origins = frozenset({f"http://127.0.0.1:{bound_port}", f"http://localhost:{bound_port}"})
-    return hosts, origins
+    origins_set = {f"http://127.0.0.1:{bound_port}", f"http://localhost:{bound_port}"}
+    for raw_origin in dev_allowed_origins:
+        origins_set.add(validate_dev_origin(raw_origin))
+    return hosts, frozenset(origins_set)

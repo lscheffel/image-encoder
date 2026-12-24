@@ -59,6 +59,7 @@ class ApiConfig:
     allowed_roots: tuple[Path, ...]
     bound_host: str = "127.0.0.1"
     bound_port: int = 8000
+    dev_allowed_origins: tuple[str, ...] = ()
     absolute_ttl_seconds: float = 86400.0
     idle_ttl_seconds: float = 14400.0
     max_invalid_bootstrap_attempts: int = 5
@@ -113,7 +114,9 @@ def create_app(
     from starlette.responses import Response
 
     allowed_hosts, allowed_origins = build_allowed_hosts_and_origins(
-        config.bound_host, config.bound_port
+        config.bound_host,
+        config.bound_port,
+        dev_allowed_origins=config.dev_allowed_origins,
     )
     path_guard = PathGuard(config.allowed_roots, catalog_path=config.catalog_path)
     sessions = SessionManager(

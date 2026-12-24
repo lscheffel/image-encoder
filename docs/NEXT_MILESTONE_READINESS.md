@@ -2,7 +2,7 @@
 
 > **Data:** `2026-12-24`
 > **Base `main`:** `9f3179e` (branch ativa: `feat/gui-mvp` criada de `feat/m1-corpus-acquisition` @ `611864d`)
-> **Status:** `GUI-1`/`GUI-1.1`/`GUI-2` aprovadas; `GUI-3` implementada e aguardando adjudicação independente antes de autorizar `GUI-4`. Calibração oficial segue não autorizada.
+> **Status:** `GUI-1`/`GUI-1.1`/`GUI-2`/`GUI-3` aprovadas; `GUI-3.1` (`make dev` + proxy same-origin) implementada e aguardando adjudicação independente antes de autorizar `GUI-4`. Calibração oficial segue não autorizada.
 > **Referências atuais:** [`docs/GUI-IMPLEMENTATION-ROADMAP.md`](./GUI-IMPLEMENTATION-ROADMAP.md) · [`docs/GUI-ARCHITECTURE-ADJUDICATION.md`](./GUI-ARCHITECTURE-ADJUDICATION.md) · [`docs/M1-A-3C-CORPUS-DISPOSITION.md`](./M1-A-3C-CORPUS-DISPOSITION.md)
 
 ---
@@ -14,7 +14,7 @@
 | **A. `M1-A` — Calibração SDR em Corpus Real** | Avaliação empírica de `sdr_default` e `screenshot_ui` em árvore limpa (`git_dirty=False`) | `TD-001`, `TD-009` | Fechamento `M1-A.3c` concluído (`21` utilizáveis, `2` excluídos para regressão, `GAP_420_SRGB` residual) | **Não autorizada** |
 | **B. `M1-B` — Validação HDR Real (`hdr_strict`)** | Validação ponta a ponta HEIC 10-bit HDR / Display P3 / GainMap / GPS (incluindo `image-rotation`) | `TD-002`, `ADR-009/DEC-011` | Amostras reais HEIC 10-bit HDR / Display P3 | **Bloqueada (aguarda corpus)** |
 | **C. Preparação GUI Web (`GUI-0` / `GUI-0.1`)** | Adjudicação `ADR-011`, `DEC-012` e roadmap faseado `GUI-1`..`GUI-7` | Desbloqueia implementação da GUI | Nenhum bloqueio de corpus | **Concluída (`ACCEPTED`)** |
-| **D. GUI Web Standalone MVP (`TD-006`)** | `GUI-1`/`GUI-1.1`/`GUI-2` aprovadas; `GUI-3` shell frontend em adjudicação; `GUI-4`..`GUI-7` pendentes | `TD-006` | Adjudicação independente de `GUI-3` | **`IN_PROGRESS` (`GUI-4` próxima)** |
+| **D. GUI Web Standalone MVP (`TD-006`)** | `GUI-1`/`GUI-1.1`/`GUI-2`/`GUI-3` aprovadas; `GUI-3.1` em adjudicação; `GUI-4`..`GUI-7` pendentes | `TD-006` | Adjudicação independente de `GUI-3.1` | **`IN_PROGRESS` (`GUI-4` próxima)** |
 | **E. `M2` — Operational Hardening & CI** | Teste em `G:\` (`TD-005`) e CI automatizado (`TD-011`) | `TD-005`, `TD-011` | Pasta controlada em `G:\` | Secundário (`M2`) |
 
 > **Correção material aplicada:** `TD-004` (emissão de tags explícitas `-colorspace`/`-color_range` em `FfmpegEncoderAdapter`) já está **`RESOLVED`** (`ADR-010` Rev. 5, `tech-debt-registry.json`) e foi removido do escopo e critérios de saída de `M1`.

@@ -282,3 +282,37 @@ uv run --locked --extra dev python scripts/calibrate_sdr.py --out-dir docs/repor
 - **`perceptual_icc:unavailable_exiftool`:** `exiftool` não encontrado no `PATH`; instale-o para habilitar métricas perceptuais com verificação ICC fail-closed.
 - **`missing_color_space_one_side`:** uma das imagens YUV não possui tag `color_space` (ver `TD-004` em `docs/governance/tech-debt-registry.json`).
 - **`review_required` em `encode run`:** comportamento esperado quando `--allow-uncalibrated-perceptual` não foi declarado ou quando uma propriedade obrigatória do Gate ficou `unknown`.
+
+---
+
+## Desenvolvimento Unificado (GUI + API Loopback — `GUI-3.1`)
+
+### Pré-requisitos
+- Python `>=3.12,<3.15` com `.venv` e extra opcional `[web]` (`uv pip install -e ".[web,dev]"`).
+- Node.js / npm e dependências do frontend instaladas (`cd frontend && npm install`).
+- GNU Make (`make help`).
+
+### Comandos
+
+| Comando | Função |
+| :--- | :--- |
+| `make help` | Lista alvos, variáveis e pré-requisitos |
+| `make dev CATALOG=/caminho/catalog.sqlite ROOT=/caminho/fotos` | Inicia backend (`127.0.0.1:8765`) e frontend Vite (`127.0.0.1:5173`) juntos via `scripts/dev_stack.py` |
+| `make dev-backend CATALOG=... ROOT=...` | Inicia somente o backend loopback com `--dev-origin` opt-in para o proxy Vite |
+| `make dev-frontend` | Inicia somente o Vite dev server com proxy `/api` → backend |
+
+### Variáveis configuráveis
+- `CATALOG` (obrigatória para `dev` e `dev-backend`) — nunca inferida ou criada silenciosamente.
+- `ROOT` (obrigatória para `dev` e `dev-backend`) — diretório permitido para `PathGuard`.
+- `BACKEND_PORT` (padrão `8765`) e `FRONTEND_PORT` (padrão `5173`).
+
+### Topologia de segurança em desenvolvimento vs produção
+- **Desenvolvimento (`make dev`):** navegador acessa `http://127.0.0.1:5173`; requisições `/api` passam pelo proxy Vite (`changeOrigin: true`, validação de `Host`/`Origin` na borda do proxy, remoção de `X-Forwarded-*`/`Forwarded`). O backend aceita a origem do Vite **apenas** via flag opt-in `--dev-origin` (restrita a `http://127.0.0.1:<port>` ou `http://localhost:<port>`, sem CORS wildcard).
+- **Produção (`image-encoder serve`):** **sem** `--dev-origin`, usando exclusivamente a origem do próprio servidor loopback (`127.0.0.1:<bound_port>`).
+- **Encerramento:** `Ctrl+C` (`SIGINT`/`SIGTERM`) encerra ambos os processos e seus grupos sem deixar órfãos; falha inesperada em um processo encerra imediatamente o outro.
+
+### Solução de problemas
+- **`CATALOG`/`ROOT` ausente:** informe ambos explicitamente na linha de comando.
+- **`frontend/node_modules` ausente:** execute `cd frontend && npm install`.
+- **Extra `[web]` ausente:** execute `uv pip install -e ".[web]"`.
+- **Porta em uso:** defina `BACKEND_PORT` e/ou `FRONTEND_PORT` alternativos.

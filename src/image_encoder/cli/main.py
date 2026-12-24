@@ -314,6 +314,14 @@ def build_parser() -> _StructuredArgumentParser:
         default=0,
         help="Bind port (default: 0 for OS-assigned ephemeral port).",
     )
+    p_srv.add_argument(
+        "--dev-origin",
+        dest="dev_origins",
+        type=str,
+        action="append",
+        default=[],
+        help="Opt-in exact loopback dev origin for same-origin Vite proxy (e.g. http://127.0.0.1:5173).",
+    )
     _add_common_flags(p_srv)
 
     return parser
@@ -344,6 +352,7 @@ def _dispatch(args: argparse.Namespace) -> CommandResult:
                 allowed_roots=list(args.roots),
                 host=str(args.host),
                 port=int(args.port),
+                dev_allowed_origins=list(args.dev_origins or []),
             )
         except WebDependencyError as exc:
             return error_result(

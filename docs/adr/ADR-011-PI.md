@@ -9,7 +9,7 @@ decisions: [DEC-001, DEC-002, DEC-003, DEC-004, DEC-005, DEC-006, DEC-007, DEC-0
 
 # ADR-011 Implementation Plan (Plano de Implementação — Em Andamento)
 
-> **Uso da skill `implementation` v2.3.0:** plano vivo de execução da `ADR-011` (`ACCEPTED`). `GUI-2` / `GUI-2.1` / `GUI-2.2`, `GUI-1` / `GUI-1.1` estão **aprovadas** (`BILAT-20261224-034`). **`GUI-3`** (shell React 19 + Vite 6 + TS + Tailwind v4 + tokens OKLCH + `CommandPalette` + cliente API tipado) está implementada e aguarda adjudicação independente antes de iniciar `GUI-4`..`GUI-7`. `ADR-011` permanece **não arquivada** até o completion gate de `GUI-7`.
+> **Uso da skill `implementation` v2.3.0:** plano vivo de execução da `ADR-011` (`ACCEPTED`). `GUI-2`, `GUI-1`/`GUI-1.1` e `GUI-3` estão **aprovadas** (`BILAT-20261224-036`). **`GUI-3.1`** (orquestração `make dev` + proxy same-origin Vite com `--dev-origin` opt-in loopback) está implementada e aguarda adjudicação independente antes de iniciar `GUI-4`..`GUI-7`. `ADR-011` permanece **não arquivada** até o completion gate de `GUI-7`.
 
 ## 1. Execution Contract (Pré-requisitos para Início Futuro)
 
