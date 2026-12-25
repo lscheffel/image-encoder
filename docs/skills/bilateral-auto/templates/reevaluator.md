@@ -92,5 +92,6 @@ bilateral_audit:
 
 **Notes:**
 - Seal `INITIAL_BLIND` verdict **before** receiving executor prose justification or self-assessment.
+- Keep findings proportional to risk and scope. Do not turn known, documented limitations into corrective rounds without demonstrated materiality.
 - Any revision after seeing executor rationale requires a new serial with `stage: "POST_DISCLOSURE"` and explicit ledger events (`finding_reclassified` / `finding_status_changed` / `finding_linked`) preserving the original record.
 - Never silently mutate a finding's `claim` or `severity`.

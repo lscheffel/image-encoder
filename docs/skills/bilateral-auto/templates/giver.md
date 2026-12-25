@@ -63,6 +63,7 @@ bilateral_handoff:
 
 **Notes:**
 - Never allocate a new `stream_id` silently to avoid collisions; only the operator allocates `stream_id`.
+- Investigate and solve before delegating whenever context, access, and capability permit (`investigate → solve → delegate`). Delegate only execution or independent verification that needs another environment or perspective.
 - Never infer `OPERATOR_AUTHORIZED` from `AUTO` mode or model judgment.
 - On `CRITICAL` handoffs to `REEVALUATOR`, withhold executor rationale until the initial blind verdict (`INITIAL_BLIND`) is sealed.
 - Legacy `2.5.0`/`2.5.1` envelopes are read under `legacy_read_only: true` without requiring `4.0.1`-only fields.

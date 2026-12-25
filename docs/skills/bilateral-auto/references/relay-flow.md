@@ -4,7 +4,13 @@
 
 ---
 
-## 1. Standard cycle flow
+## 1. Standard cycle flow (`investigate → solve → delegate → execute → audit → consolidate`)
+
+1. **`investigate` & `solve` (`GIVER`):** examine existing decisions and primary evidence and formulate the solution before delegating whenever context, access, and capability permit.
+2. **`delegate` (`GIVER → TAKER`):** delegate only work requiring another environment, tool, local execution, or independent verification.
+3. **`execute` (`TAKER`):** execute the bounded plan without rediscovering or reopening adjudicated decisions unless material contrary evidence appears.
+4. **`audit` (`REEVALUATOR`):** perform an independent, risk-proportional read-only audit of the immutable target (preserving sequential *blind first pass* per §2). One consolidated corrective round is the standard; open another only for a critical/material defect or demonstrable regression.
+5. **`consolidate` (`CONSOLIDATOR`):** close from existing evidence without duplicating prior stages. Close once no known critical/material defect remains in scope.
 
 ```mermaid
 flowchart TD

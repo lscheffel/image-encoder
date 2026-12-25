@@ -66,5 +66,6 @@ bilateral_return:
 
 **Notes:**
 - Report only actions, commands, and outputs actually observed. Include failed attempts and side effects.
+- Do not rediscover or reopen previously adjudicated decisions without material contrary evidence.
 - Path lists in `worktree_state` detect path disappearance/addition/moves, not byte-for-byte content integrity.
 - Use `RECOVERY_REQUIRED` only for failed input envelopes (`TRUNCATED`, `MISSING_END_KEY`, `MALFORMED_YAML`); use `AWAITING_OPERATOR` for stream divergence, lost serial, or ambiguous sequence.

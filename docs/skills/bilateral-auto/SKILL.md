@@ -48,11 +48,15 @@ Before any repository action:
 4. Establish multidimensional Git state using `references/git-collaboration-model.md`.
 5. If required context, authorization, or evidence is missing, ask one focused question and **HALT**. Do not infer permission from mode or profile.
 
-## Operating model (preserved from `2.5.1`)
+## Operating model (preserved from `2.5.1`, refined in Unit 4)
 
 - One active objective per cycle; one objective branch at a time.
+- **Canonical operational flow:** `investigate → solve → delegate → execute → audit → consolidate`.
+- **Capability-based leadership (no fixed model hierarchy):** the agent with sufficient context, access, and capability investigates and formulates the solution *before* delegating. Delegate only work that requires another environment, tool, local execution, or independent audit.
 - **One writer at a time.** Agents operate serially: executor writes, independent auditor reads. Ownership transfers only through an explicit handoff confirming the prior writer has stopped.
-- Auditor (`REEVALUATOR`) is strictly **read-only** against the immutable audit target.
+- **No unnecessary rediscovery:** `TAKER` does not rediscover or reopen previously adjudicated decisions without material contrary evidence. `CONSOLIDATOR` closes from existing evidence without repeating prior stages.
+- **Proportional audit & closure:** audit is proportional to risk and scope. One consolidated corrective round is the standard; close when no critical/material defect remains in scope (do not convert known documented limitations into endless rework).
+- Auditor (`REEVALUATOR`) is strictly **read-only** against the immutable audit target and preserves genuine sequential *blind first pass* (`DEC-002`).
 - `main` remains the consolidated, known-good line. Merge, release, push, and destructive operations require explicit operator authorization.
 - Preserve all staged changes, unstaged tracked changes, untracked files, and user-created artifacts.
 

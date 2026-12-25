@@ -4,12 +4,14 @@
 
 ---
 
-## 1. Roles
+## 1. Roles (capability-based; no fixed model hierarchy)
 
-- **`GIVER`:** packages one bounded, executable handoff with objective, scope, authorization reference, acceptance criteria, required evidence, and stop conditions.
-- **`TAKER`:** verifies repository/WIP state, performs only authorized work, records exact commands/results/failures, and returns an auditable completion record.
-- **`REEVALUATOR`:** independently audits the immutable target (`repo`, `branch`, `base_sha`, `head_sha`, `diff_scope`, `worktree_state`). Strictly read-only against the target.
-- **`CONSOLIDATOR`:** reconciles evidence across findings and rulings, records adjudications, and prepares the next handoff or explicit closure. Cannot manufacture operator authorization.
+Assign roles by **context, access, capability, and independence needed** — not permanently by model name. Follow the canonical flow: `investigate → solve → delegate → execute → audit → consolidate`.
+
+- **`GIVER`:** investigates first, reads existing decisions and primary evidence, and solves the intellectual problem when access permits; delegates only concrete execution requiring another environment/tool or independent verification. Packages one bounded, executable handoff with scope, authorization reference, acceptance criteria, required evidence, and stop conditions.
+- **`TAKER`:** verifies repository/WIP state, performs only authorized work, and returns an auditable completion record with exact commands/results/failures. Does **not** rediscover or reopen already-adjudicated decisions without material contrary evidence.
+- **`REEVALUATOR`:** independently audits the immutable target (`repo`, `branch`, `base_sha`, `head_sha`, `diff_scope`, `worktree_state`). Strictly read-only against the target. Preserves genuine sequential *blind first pass* (`DEC-002`) before receiving executor rationale.
+- **`CONSOLIDATOR`:** closes the cycle from existing results and primary evidence without repeating investigation, execution, or audit. Records adjudications and prepares the next handoff or explicit closure. Cannot manufacture operator authorization.
 
 ---
 
@@ -89,11 +91,13 @@ Identity rules:
 
 ---
 
-## 8. Evidence quality & validation cadence
+## 8. Evidence quality, proportional audit & validation cadence
 
 - Prefer reproducible primary evidence: full 40-hex SHAs, exact paths/lines, executed commands, and actual outputs.
 - Clearly distinguish observed facts, inferences, technical adjudications, and recommendations.
 - Never claim tests, commits, pushes, merges, or remote CI unless actually executed and observed.
+- **Proportional audit & convergence:** keep audits proportional to risk and scope. Do not convert known, documented limitations into new correction rounds without demonstrated materiality. **One consolidated corrective round** is the standard; trigger another only for a newly discovered critical/material defect or demonstrable regression.
+- **Objective closure:** close when no known critical/material defect remains in scope — not abstract perfection or properties outside the tools' verifiable reach.
 - Follow project validation cadence: run full relevant suites at the end of a coherent unit; skip code suites for documentation-only changes unless executable artifacts/examples are affected.
 
 ---

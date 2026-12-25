@@ -23,6 +23,9 @@
   - `DEC-FINAL-004`: generalized the non-retroactive recovery rule in `output-contract.md` to cover all three termination-failure diagnostics.
 - Applied envelope-boundary correction (`BILAT-20261224-066` / `U2-AUD-001`):
   - Clarified in `output-contract.md` §1 (and aligned `SKILL.md`, `protocol-specification.md`, and `relay-flow.md`) that `bilateral_handoff` / `bilateral_return` / `bilateral_audit` / `bilateral_adjudication` is the envelope root mapping, and `end` must be the **final direct key inside that envelope root mapping** — not on the outer YAML mapping. The 6 Unit 2 artifacts (`templates/` and `examples/`) already conform and remained untouched.
+- Applied Unit 4 operational workflow optimization (`BILAT-20261224-093`):
+  - Documented the canonical capability-based flow (`investigate → solve → delegate → execute → audit → consolidate`) across `SKILL.md`, `protocol-specification.md`, `relay-flow.md`, and all four role templates without altering `output-contract.md`, `scripts/`, or `tests/`.
+  - Added explicit rules against rediscovering adjudicated decisions without material contrary evidence, for risk-proportional audits, for one consolidated corrective round as standard, and for objective scope-bounded closure.
 
 ### Preserved
 - One objective, one branch, one writer at a time, read-only auditor, immutable audit target, multidimensional Git state, WIP/collision preservation, explicit authorization gates, and `GIVER`/`TAKER`/`REEVALUATOR`/`CONSOLIDATOR` roles.

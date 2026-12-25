@@ -68,5 +68,6 @@ bilateral_adjudication:
 
 **Notes:**
 - `CLOSED` is **exclusively** emitted by `CONSOLIDATOR` once acceptance criteria are met and every `BLOCKER`/`MATERIAL` finding is dispositioned (`RESOLVED`, `ACCEPTED_RESIDUAL`, or `REJECTED` with evidence).
+- Close from existing evidence without repeating investigation, execution, or audit. One consolidated corrective round is standard; require absence of known critical/material defects in scope, not abstract perfection.
 - `CONSOLIDATOR` cannot promote its own ruling or model judgment into `OPERATOR_AUTHORIZED`.
 - Stream divergence, lost serial, or ambiguous sequence MUST halt with `end.status: AWAITING_OPERATOR`, never `RECOVERY_REQUIRED`.
