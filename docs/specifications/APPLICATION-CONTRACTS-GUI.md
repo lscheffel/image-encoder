@@ -3,7 +3,7 @@
 > **Status:** `PROPOSAL` (especificação técnica — **nenhuma implementação de código nesta rodada**).  
 > **Padrões aplicados:** `technical-documentation` (zero fabricações, tipagem completa, diagramas Mermaid) e preparação para `implementation`.  
 > **Fronteira:** `src/image_encoder/application/` — a GUI Web **nunca** acessa `sqlite3`, `LedgerRepository` ou `core/` diretamente.  
-> **Referências:** [`application/contracts.py`](../src/image_encoder/application/contracts.py) · [`application/catalog.py`](../src/image_encoder/application/catalog.py) · [`application/encode.py`](../src/image_encoder/application/encode.py) · [`core/encoder/contracts.py`](../src/image_encoder/core/encoder/contracts.py) · [`ADR-011`](./adr/ADR-011.md).
+> **Referências:** [`application/contracts.py`](../../src/image_encoder/application/contracts.py) · [`application/catalog.py`](../../src/image_encoder/application/catalog.py) · [`application/encode.py`](../../src/image_encoder/application/encode.py) · [`core/encoder/contracts.py`](../../src/image_encoder/core/encoder/contracts.py) · [`ADR-011`](../adr/ADR-011.md).
 
 ---
 

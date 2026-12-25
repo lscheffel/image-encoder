@@ -1,50 +1,130 @@
-# Mapa Canônico de Documentação e Disposição de Artefatos (`M0`)
+# Mapa Canônico de Documentação (`image-encoder`)
 
-> **Última atualização:** `2026-12-25`
-> **Objetivo:** Estabelecer uma única árvore navegável identificando quais documentos são canônicos, históricos, congelados, evidência gerada ou exceções conhecidas.
-
----
-
-## 1. Arquitetura Canônica de Documentação
-
-| Categoria | Documento(s) | Papel / Autoridade |
-| :--- | :--- | :--- |
-| **Visão geral do projeto** | [`README.md`](../README.md) | Porta de entrada executiva, diagrama Mermaid, requisitos e mapa de diretórios |
-| **Guia operacional** | [`USAGE.md`](../USAGE.md) | Referência prática real da CLI `image-encoder` e troubleshooting |
-| **Histórico de mudanças** | [`CHANGELOG.md`](../CHANGELOG.md) | Keep a Changelog sincronizado com commits reais |
-| **Notas de release** | [`RELEASE-NOTES.md`](../RELEASE-NOTES.md) | Valor entregue, garantias, limitações e `structural_only` |
-| **Memória / Estado atual** | [`STATE.md`](../STATE.md) | Baseline `M0`, matriz de marcos/evidências, matriz de ADRs e resumo de débitos |
-| **Instruções para agentes** | [`AGENTS.md`](../AGENTS.md), [`GEMINI.md`](../GEMINI.md) | SSOT de invariantes de engenharia, comandos e política linguística |
-| **Índice e ADRs** | [`docs/adr/ADR-INDEX.md`](./adr/ADR-INDEX.md), `docs/adr/ADR-*.md` | Autoridade arquitetural e decisões formais |
-| **Evidence Records (ER)** | `docs/adr/ADR-002-ER.md`, `003-ER.md`, `005-ER.md`, `007-ER.md` | Certificados gerados algoritmicamente pelo `adr-archive` |
-| **Registro de débito técnico** | [`docs/governance/tech-debt-registry.json`](./governance/tech-debt-registry.json) | Fonte única estruturada de débitos (`TD-001`..`TD-011`) |
-| **Roadmap reconciliado** | [`docs/PLANO-ACAO-BILATERAL-GARIMPO.md`](./PLANO-ACAO-BILATERAL-GARIMPO.md) | Histórico de fases e direção estratégica |
-| **Prontidão do próximo marco** | [`docs/NEXT_MILESTONE_READINESS.md`](./NEXT_MILESTONE_READINESS.md) | Avaliação comparativa e critérios de entrada/saída para `M1` |
-| **Roadmap consolidado M1 + Corpus + GUI Web** | [`docs/M1-CORPUS-GUI-ROADMAP.md`](./M1-CORPUS-GUI-ROADMAP.md) | Especificação para adjudicação bilateral (corpora, fontes, GUI Web standalone/hosted, contratos mínimos e reavaliação 4D) |
-| **Plano de aquisição do corpus e licenças** | [`docs/CORPUS-ACQUISITION-PLAN.md`](./CORPUS-ACQUISITION-PLAN.md) | Lista mínima de aquisição, segregação por licença (`CC0`/`Permissiva`/`Freeware`/`CC-BY-SA`/excluídos) e manifesto |
-| **Contratos de aplicação (GUI Web)** | [`docs/APPLICATION-CONTRACTS-GUI.md`](./APPLICATION-CONTRACTS-GUI.md) | Especificação técnica de `ProgressEvent`, `CancellationToken` e consultas paginadas read-only |
-| **ADR-011 (API Loopback Standalone)** | [`docs/adr/ADR-011.md`](./adr/ADR-011.md) (`BP`, `TODO`, `PI`) | **`ACCEPTED — NOT ARCHIVED`** (`16/19`, `EM_ANDAMENTO / IN_PROGRESS`; `DEC-012`: `FastAPI + Uvicorn` em `[web]`; `TD-006` `IN_PROGRESS` para Standalone MVP; `GUI-1`..`GUI-7.1` implementadas e adjudicadas; `GUI-7.2`..`GUI-7.5` reconciliação documental encerrada; `ProgressCallback` e `CancellationToken` `OPEN`; sem ER gerado) |
-| **Auditoria de documentação** | [`docs/DOCUMENTATION_AUDIT_REPORT.md`](./DOCUMENTATION_AUDIT_REPORT.md) | Relatório de conformidade `technical-documentation` (Fase 7) |
-| **Protocolo de benchmark** | [`docs/BENCHMARK-PROTOCOL.md`](./BENCHMARK-PROTOCOL.md) | Protocolo pronto para reativação de `ADR-001` |
-| **Evidência de calibração** | [`docs/reports/calibration/sdr-calibration-report.md`](./reports/calibration/sdr-calibration-report.md) (`.json`) | Evidência exploratória sintética (Rev. 3) — **não** ativa limiares |
+> **Última atualização:** `2026-12-25` (reconciliação documental `BILAT-20261225-001-R2`)
+> **Objetivo:** Fornecer uma única árvore navegável e autoritativa separando documentação **viva/canônica** de **cold storage histórico**, com ponteiros explícitos de governança (`ADR-011`, `tech-debt-registry.json`, ERs e scripts legados).
 
 ---
 
-## 2. Disposição Completa de Artefatos Existentes
+## 1. Visão Geral da Árvore Documental
 
-| Artefato / Conjunto | Classificação | Ação em `M0` | Justificativa |
+```text
+/
+├── README.md                                  # Porta de entrada executiva (vivo)
+├── AGENTS.md                                  # SSOT de invariantes para agentes (vivo)
+├── GEMINI.md                                  # Proxy de runtime para agentes (vivo)
+├── CHANGELOG.md                               # Histórico de mudanças — Keep a Changelog (vivo)
+├── USAGE.md                                   # Guia operacional da CLI (vivo)
+├── scripts/
+│   ├── benchmark_oracle.py                    # Ferramental operacional (ADR-001 FROZEN)
+│   ├── calibrate_sdr.py                       # Sweep exploratório SDR
+│   ├── dev_config.py / dev_stack.py           # Orquestração dev GUI
+│   ├── eval_corpus_sdr.py                     # Avaliação de corpus SDR
+│   ├── bootstrap.py / quality_gate.sh         # Bootstrap e quality gate
+│   └── legacy/                                # Scripts PowerShell históricos (não-runtime)
+│       ├── converter-lote-resumivel-v2-2026-12-17.ps1
+│       └── inventario-acervo-2026-12-17.ps1
+└── docs/
+    ├── DOCUMENTATION_MAP.md                   # Este mapa canônico (único arquivo na raiz de docs/)
+    ├── adr/                                   # Autoridade arquitetural (ADRs, índice, ERs, archive/, frozen/)
+    ├── governance/                            # Estado persistente e registro de débito técnico
+    │   ├── STATE.md
+    │   └── tech-debt-registry.json
+    ├── releases/                              # Notas de release versionadas
+    │   └── v0.2.0.md
+    ├── specifications/                        # Contratos técnicos ativos
+    │   └── APPLICATION-CONTRACTS-GUI.md
+    ├── reference/                             # Protocolos e referências técnicas
+    │   └── BENCHMARK-PROTOCOL.md
+    ├── plans/                                 # Roadmaps e planos ativos
+    │   ├── M1-CORPUS-GUI-ROADMAP.md
+    │   └── corpus/
+    │       └── CORPUS-ACQUISITION-PLAN.md
+    ├── reports/                               # Relatórios vivos e evidências atuais
+    │   ├── audits/
+    │   │   └── DOCUMENTATION_AUDIT_REPORT.md
+    │   ├── calibration/                       # Evidência exploratória Rev. 3 (JSON + MD)
+    │   └── corpus/
+    │       ├── M1-A-3C-CORPUS-DISPOSITION.md
+    │       └── M1-A-SDR-EXPLORATORY-FINDINGS.md
+    ├── skills/                                # Skills locais (bilateral-auto — intocado)
+    │   └── bilateral-auto/
+    └── .coldstorage/                          # Arquivo histórico (NÃO é decisão ativa)
+        ├── README.md
+        ├── planning/
+        │   ├── gui-pre-mvp/                   # 4 documentos pré-MVP da GUI
+        │   ├── m1/                            # NEXT_MILESTONE_READINESS.md
+        │   └── bilateral/                     # PLANO-ACAO-BILATERAL-GARIMPO.md
+        ├── reports/
+        │   └── adr-archive/                   # 34 relatórios adr-archive-report-*.md preservados
+        └── legacy/                            # Reservado
+```
+
+---
+
+## 2. Documentação Viva / Canônica
+
+| Documento | Caminho | Autoridade / Papel | Classificação | Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **Visão Geral** | [`README.md`](../README.md) | Porta de entrada, arquitetura, requisitos e mapa do repo | Canônico (raiz) | `LIVE` |
+| **Guia Operacional** | [`USAGE.md`](../USAGE.md) | Referência prática da CLI `image-encoder` e troubleshooting | Canônico (raiz) | `LIVE` |
+| **Changelog** | [`CHANGELOG.md`](../CHANGELOG.md) | Histórico cronológico Keep a Changelog | Canônico (raiz) | `LIVE` |
+| **SSOT de Agentes** | [`AGENTS.md`](../AGENTS.md) | Invariantes de engenharia, comandos e cadência de validação | Canônico (raiz) | `LIVE` |
+| **Proxy Gemini** | [`GEMINI.md`](../GEMINI.md) | Diretrizes de runtime ancoradas em `AGENTS.md` | Canônico (raiz) | `LIVE` |
+| **Estado Atual** | [`docs/governance/STATE.md`](./governance/STATE.md) | Memória persistente, matriz de marcos/ADRs e débito técnico | Governança | `LIVE` |
+| **Débito Técnico** | [`docs/governance/tech-debt-registry.json`](./governance/tech-debt-registry.json) | Fonte única estruturada de débitos (`TD-001`..`TD-011`) | Governança (SSOT) | `LIVE` |
+| **Release Notes v0.2.0** | [`docs/releases/v0.2.0.md`](./releases/v0.2.0.md) | Notas da release `v0.2.0` (Standalone GUI MVP) + histórico `v0.1.0` | Release | `LIVE` |
+| **Índice de ADRs** | [`docs/adr/ADR-INDEX.md`](./adr/ADR-INDEX.md) | Índice oficial e status de todas as ADRs | Arquitetura (SSOT) | `LIVE` |
+| **ADR-011 (Ativa)** | [`docs/adr/ADR-011.md`](./adr/ADR-011.md) (`BP`, `TODO`, `PI`) | API HTTP Loopback para GUI Web Standalone | Arquitetura | **`ACCEPTED — NOT ARCHIVED`** (`16/19`) |
+| **Contratos GUI** | [`docs/specifications/APPLICATION-CONTRACTS-GUI.md`](./specifications/APPLICATION-CONTRACTS-GUI.md) | Especificação de `ProgressEvent`, `CancellationToken` e paginação read-only | Especificação | `LIVE` |
+| **Protocolo de Benchmark** | [`docs/reference/BENCHMARK-PROTOCOL.md`](./reference/BENCHMARK-PROTOCOL.md) | Protocolo pronto para eventual reativação de `ADR-001` | Referência | `LIVE` |
+| **Roadmap M1 + Corpus + GUI** | [`docs/plans/M1-CORPUS-GUI-ROADMAP.md`](./plans/M1-CORPUS-GUI-ROADMAP.md) | Roadmap consolidado para adjudicação `M1` | Planejamento | `LIVE` |
+| **Aquisição de Corpus** | [`docs/plans/corpus/CORPUS-ACQUISITION-PLAN.md`](./plans/corpus/CORPUS-ACQUISITION-PLAN.md) | Matriz de licenças e plano de aquisição do corpus | Planejamento | `LIVE` |
+| **Auditoria de Docs** | [`docs/reports/audits/DOCUMENTATION_AUDIT_REPORT.md`](./reports/audits/DOCUMENTATION_AUDIT_REPORT.md) | Relatório de conformidade `technical-documentation` (Fase 7) | Relatório | `LIVE` |
+| **Disposição Corpus M1-A** | [`docs/reports/corpus/M1-A-3C-CORPUS-DISPOSITION.md`](./reports/corpus/M1-A-3C-CORPUS-DISPOSITION.md) | Disposição técnica do corpus `M1-A-3C` | Evidência viva | `LIVE` |
+| **Achados SDR M1-A** | [`docs/reports/corpus/M1-A-SDR-EXPLORATORY-FINDINGS.md`](./reports/corpus/M1-A-SDR-EXPLORATORY-FINDINGS.md) | Achados exploratórios SDR (não calibram perfis oficiais) | Evidência viva | `LIVE` |
+| **Calibração Exploratória** | [`docs/reports/calibration/sdr-calibration-report.md`](./reports/calibration/sdr-calibration-report.md) (`.json`) | Evidência exploratória sintética Rev. 3 (`TD-001`, `TD-009`) | Evidência gerada | `LIVE` |
+| **Skill Bilateral Auto** | [`docs/skills/bilateral-auto/SKILL.md`](./skills/bilateral-auto/SKILL.md) | Protocolo de colaboração bilateral `2.5.1` | Skill local | `LIVE` (intocado) |
+
+---
+
+## 3. Ponteiros Críticos de Governança
+
+### 3.1 `ADR-011` — Invariante de Não-Arquivamento
+- **`docs/adr/ADR-011.md`** (junto com `ADR-011-BP.md`, `ADR-011-PI.md`, `ADR-011-TODO.md`) permanece **`ACCEPTED — NOT ARCHIVED`** (`16/19`, `EM_ANDAMENTO / IN_PROGRESS`).
+- Os itens de **`ProgressCallback`** e **`CancellationToken`** nos serviços restantes (`ingest`, `dedup`, `archive`, `catalog`) permanecem **`OPEN`**.
+- **Nenhum `ADR-011-ER.md` foi gerado.** Evidence Records (`*-ER.md`) são gerados exclusivamente pelo ADR Janitor (`spx adr archive`).
+
+### 3.2 `docs/governance/tech-debt-registry.json`
+- Fonte única estruturada de débito técnico (`TD-001`..`TD-011`), mantida **intacta** nesta reconciliação.
+
+### 3.3 ADRs Arquivadas, Congeladas e ERs
+- **`docs/adr/frozen/ADR-001.md`:** `FROZEN` (intacta).
+- **`docs/adr/archive/ADR-002*.md` .. `ADR-010.md`:** Decision Sets arquivados pelo ADR Janitor (intactos).
+- **`docs/adr/ADR-002-ER.md` .. `ADR-010-ER.md`:** certificados algorítmicos gerados pelo ADR Janitor (**proibida edição manual**). Eventuais links legados internos `./ADR-00X.md` nesses ERs são exceção conhecida e aceita em `TD-008`.
+
+---
+
+## 4. Cold Storage Histórico (`docs/.coldstorage/`)
+
+> Consulte [`docs/.coldstorage/README.md`](./.coldstorage/README.md) para a política completa. **Arquivos em `.coldstorage/` não são decisões ativas.**
+
+| Localização em Cold Storage | Artefatos | Classificação | Status |
 | :--- | :--- | :--- | :--- |
-| `README.md` | Canônico (estava defasado — template bootstrap) | **Atualizado** | Substituído por visão geral fiel ao código |
-| `AGENTS.md` | Canônico (estava genérico) | **Atualizado** | Enriquecido com invariantes reais, zero-dep e CLI |
-| `GEMINI.md` | Canônico (proxy conciso) | **Mantido** | Já aponta corretamente para `AGENTS.md` |
-| `CHANGELOG.md`, `USAGE.md`, `RELEASE-NOTES.md`, `STATE.md` | Canônicos (ausentes) | **Criados** | Completa os 6 pilares obrigatórios de `technical-documentation` |
-| `docs/adr/frozen/ADR-001.md` | Congelada (`FROZEN`) | **Mantida** (link corrigido) | Gatilhos de descongelamento preservados |
-| `docs/adr/archive/ADR-002*.md`, `003*.md`, `005*.md` | Arquivadas (histórico) | **Mantidas intactas** | Evidência histórica preservada; possuem ERs na raiz |
-| `docs/adr/ADR-007*.md` | Concluída (`20/20`) | **Arquivada via `spx adr archive`** | Gerado `ADR-007-ER.md`; Decision Set movido para `archive/` |
-| `docs/adr/ADR-004-ER.md`, `006-ER.md`, `008-ER.md`, `009-ER.md`, `010-ER.md` | Certificados gerados (`ARCHIVED_OK`) | **Arquivadas via `spx adr archive`** | Decision Sets movidos para `docs/adr/archive/`; ERs na raiz (`ADR-009/DEC-011` segue `PENDING`/`OPEN` em `M1-B`) |
-| `docs/adr/ADR-002-ER.md`, `003-ER.md`, `005-ER.md`, `007-ER.md` | Certificados gerados | **Mantidos intactos** | Invariante proíbe edição manual; links `./ADR-00X.md` (incluindo `ADR-007-ER.md`) registrados em `TD-008` |
-| `docs/reports/adr-archive-report-*.md` (21 arquivos anteriores) | Evidência histórica gerada | **Retidos sem exclusão** | Registram histórico de auditoria do Janitor; não são status atual |
-| `docs/reports/adr-archive-report-20261220_173447.md` | Saída `--dry-run` **não rastreada** | **Removida apenas localmente** | Nunca foi commitada no Git (`git show --name-status 3158942`: `0` deleções) |
-| `docs/reports/calibration/sdr-calibration-report.{json,md}` | Evidência gerada (exploratória) | **Mantidos intactos** | Proveniência da Rev. 3 preservada (`TD-001`, `TD-009`) |
-| `inventario-acervo-2026-12-17.ps1`, `converter-lote-resumivel-v2-2026-12-17.ps1` | Históricos / referência experimental | **Mantidos intactos** | Preservam origem empírica do projeto |
-| `scripts/benchmark_oracle.py`, `scripts/calibrate_sdr.py`, `scripts/quality_gate.sh` | Ferramental operacional | **Mantidos intactos** | Suportam `ADR-001`, calibração e quality gate |
+| `docs/.coldstorage/planning/gui-pre-mvp/` | `GUI-4A-ACERVO-DESIGN.md`, `GUI-ARCHITECTURE-ADJUDICATION.md`, `GUI-IMPLEMENTATION-ROADMAP.md`, `GUI-MVP-SCOPE.md` | Planejamento pré-MVP encerrado | `ARCHIVED_COLD` |
+| `docs/.coldstorage/planning/m1/` | `NEXT_MILESTONE_READINESS.md` | Prontidão histórica para `M1` | `ARCHIVED_COLD` |
+| `docs/.coldstorage/planning/bilateral/` | `PLANO-ACAO-BILATERAL-GARIMPO.md` | Roadmap histórico de fases anteriores | `ARCHIVED_COLD` |
+| `docs/.coldstorage/reports/adr-archive/` | `adr-archive-report-*.md` (**34 arquivos**) | Relatórios históricos gerados pelo ADR Janitor | `ARCHIVED_COLD` |
+| `scripts/legacy/` *(fora de `docs/`)* | `converter-lote-resumivel-v2-2026-12-17.ps1`, `inventario-acervo-2026-12-17.ps1` | Scripts PowerShell experimentais históricos | `LEGACY_REF` |
+
+---
+
+## 5. Critérios de Arquivamento e Regras de Atualização
+
+1. **Raiz enxuta:** manter na raiz do repositório apenas `README.md`, `AGENTS.md`, `GEMINI.md`, `CHANGELOG.md` e `USAGE.md` (além de arquivos de configuração/build/código).
+2. **Raiz de `docs/` enxuta:** manter diretamente em `docs/` apenas `DOCUMENTATION_MAP.md`; todos os demais documentos residem nos subdiretórios temáticos.
+3. **Promoção para Cold Storage:** documentos substituídos, planejamentos de fases encerradas ou logs antigos devem ser movidos com `git mv` para a pasta temática em `docs/.coldstorage/` — **nunca deletados**.
+4. **Links em documentos vivos vs arquivados:**
+   - Todos os documentos **vivos** devem manter links relativos válidos e verificáveis.
+   - Documentos em `docs/.coldstorage/`, `docs/adr/archive/`, `docs/adr/frozen/` e `*-ER.md` preservam links históricos originais quando alterá-los comprometeria a proveniência.
+5. **Governança ADR:** nunca alterar status de ADR nem gerar `*-ER.md` manualmente. Use `spx adr archive`.
+6. **Manutenção deste mapa:** sempre que um documento vivo for criado, movido ou arquivado, atualizar este `docs/DOCUMENTATION_MAP.md` no mesmo commit.
