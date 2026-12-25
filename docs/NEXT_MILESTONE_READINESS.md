@@ -1,8 +1,8 @@
 # Prontidão para o Próximo Marco (`M1` e Preparação GUI Web)
 
-> **Data:** `2026-12-24`
-> **Base `main`:** `9f3179e` (branch ativa: `feat/gui-mvp` criada de `feat/m1-corpus-acquisition` @ `611864d`)
-> **Status:** `GUI-1`..`GUI-6` aprovadas e encerradas; `GUI-7` / `GUI-7.1` implementadas; `GUI-7.2` (reconciliação documental) concluída; **adjudicação independente final de `GUI-7` permanece como gate pendente do Standalone MVP**. `ADR-011` permanece `ACCEPTED — NOT ARCHIVED`. Calibração oficial segue não autorizada.
+> **Data:** `2026-12-25`
+> **Release:** `v0.2.0` (`release/gui-mvp`, base `70122c8913033ff81076969ab0d2cfa6c03d6f21`; exclui 9 commits `docs/skills/bilateral-auto/` preservados em `feat/gui-mvp` @ `199a556`)
+> **Status:** `GUI-1`..`GUI-7.1` implementadas e adjudicadas; `GUI-7.2`..`GUI-7.5` encerradas (reconciliação documental); `GUI-MVP` marco funcional encerrado (`v0.2.0`). **`ADR-011` permanece `ACCEPTED — NOT ARCHIVED` (`16/19`, `ProgressCallback` e `CancellationToken` `OPEN`).** Calibração oficial segue não autorizada.
 > **Referências atuais:** [`docs/GUI-IMPLEMENTATION-ROADMAP.md`](./GUI-IMPLEMENTATION-ROADMAP.md) · [`docs/GUI-ARCHITECTURE-ADJUDICATION.md`](./GUI-ARCHITECTURE-ADJUDICATION.md) · [`docs/M1-A-3C-CORPUS-DISPOSITION.md`](./M1-A-3C-CORPUS-DISPOSITION.md)
 
 ---
@@ -14,7 +14,7 @@
 | **A. `M1-A` — Calibração SDR em Corpus Real** | Avaliação empírica de `sdr_default` e `screenshot_ui` em árvore limpa (`git_dirty=False`) | `TD-001`, `TD-009` | Fechamento `M1-A.3c` concluído (`21` utilizáveis, `2` excluídos para regressão, `GAP_420_SRGB` residual) | **Não autorizada** |
 | **B. `M1-B` — Validação HDR Real (`hdr_strict`)** | Validação ponta a ponta HEIC 10-bit HDR / Display P3 / GainMap / GPS (incluindo `image-rotation`) | `TD-002`, `ADR-009/DEC-011` | Amostras reais HEIC 10-bit HDR / Display P3 | **Bloqueada (aguarda corpus)** |
 | **C. Preparação GUI Web (`GUI-0` / `GUI-0.1`)** | Adjudicação `ADR-011`, `DEC-012` e roadmap faseado `GUI-1`..`GUI-7` | Desbloqueia implementação da GUI | Nenhum bloqueio de corpus | **Concluída (`ACCEPTED`)** |
-| **D. GUI Web Standalone MVP (`TD-006`)** | `GUI-1`..`GUI-6` aprovadas; `GUI-7` / `GUI-7.1` implementadas; `GUI-7.2` docs reconciliadas | `TD-006` | Adjudicação independente final de `GUI-7` | **`IN_PROGRESS` (aguarda adjudicação final)** |
+| **D. GUI Web Standalone MVP (`TD-006`)** | `GUI-1`..`GUI-7.1` implementadas e adjudicadas; `GUI-7.2`..`GUI-7.5` docs reconciliadas (`v0.2.0`) | `TD-006` (marco funcional encerrado; `ADR-011` aberta `16/19`) | `ProgressCallback` e `CancellationToken` em `ingest`/`dedup`/`archive`/`catalog` permanecem `OPEN` | **`IN_PROGRESS` (release `v0.2.0`; `ADR-011` não arquivada)** |
 | **E. `M2` — Operational Hardening & CI** | Teste em `G:\` (`TD-005`) e CI automatizado (`TD-011`) | `TD-005`, `TD-011` | Pasta controlada em `G:\` | Secundário (`M2`) |
 
 > **Correção material aplicada:** `TD-004` (emissão de tags explícitas `-colorspace`/`-color_range` em `FfmpegEncoderAdapter`) já está **`RESOLVED`** (`ADR-010` Rev. 5, `tech-debt-registry.json`) e foi removido do escopo e critérios de saída de `M1`.

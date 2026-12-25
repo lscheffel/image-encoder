@@ -1,7 +1,7 @@
 # GUI — Roadmap Faseado de Implementação (`GUI-1` a `GUI-7`)
 
 - **Base:** [`GUI-ARCHITECTURE-ADJUDICATION.md`](./GUI-ARCHITECTURE-ADJUDICATION.md) · [`GUI-MVP-SCOPE.md`](./GUI-MVP-SCOPE.md) · [`ADR-011`](./adr/ADR-011.md) · [`APPLICATION-CONTRACTS-GUI.md`](./APPLICATION-CONTRACTS-GUI.md)
-- **Status:** `GUI-1`..`GUI-6` aprovadas e encerradas; `GUI-7` / `GUI-7.1` implementadas (serving estático `--static-dir` com allowlist SPA, URL routing/History/`popstate`, testes E2E HTTP reais); `GUI-7.2` (reconciliação documental) concluída; **adjudicação independente final de `GUI-7` pendente** (`ADR-011` permanece `ACCEPTED — NOT ARCHIVED`; arquivamento fora dos critérios de `GUI-7`; validação Win32 via mocks determinísticos em Linux/WSL2; sem Chrome/Playwright E2E).
+- **Status:** `GUI-1`..`GUI-7.1` implementadas e adjudicadas; `GUI-7.2`..`GUI-7.5` encerradas como reconciliação documental; `GUI-MVP` encerrada como marco funcional (`v0.2.0`, `release/gui-mvp`). **`ADR-011` permanece `ACCEPTED — NOT ARCHIVED` (`16/19`, `EM_ANDAMENTO / IN_PROGRESS`; `ProgressCallback` e `CancellationToken` `OPEN`, sem ER gerado).** Validação Win32 via mocks determinísticos em Linux/WSL2; sem Chrome/Playwright E2E.
 
 ---
 
@@ -43,12 +43,12 @@ flowchart TD
 
 ## 3. Estado Atual e Próximo Gate
 
-`GUI-1`..`GUI-6` estão **aprovadas e encerradas** em `feat/gui-mvp` (sem merge em `main`). **`GUI-7` / `GUI-7.1`** estão **implementadas e aguardando adjudicação independente final** (não autoaprovadas).
+`GUI-1`..`GUI-7.1` estão **implementadas e adjudicadas**, `GUI-7.2`..`GUI-7.5` encerraram a reconciliação documental e `GUI-MVP` foi encerrada como marco funcional na release `v0.2.0` (`release/gui-mvp`).
 
-Próximos passos condicionados à adjudicação bilateral:
-1. Aprovação final de `GUI-7` pelo auditor independente.
-2. Decisão separada sobre eventual arquivamento da `ADR-011` (considerando os dois itens abertos da Fase 1 em `docs/adr/ADR-011-TODO.md`).
-3. Autorização explícita de Luciano antes de qualquer merge em `main`.
+`ADR-011` permanece explicitamente **`ACCEPTED — NOT ARCHIVED` (`16/19`, `EM_ANDAMENTO / IN_PROGRESS`)** porque o *Zero-Unchecked Invariant* não foi satisfeito (`ProgressCallback` e `CancellationToken` nos demais serviços seguem `OPEN` em `docs/adr/ADR-011-TODO.md`). Nenhum `ADR-011-ER.md` foi gerado.
+
+Próximo ciclo autorizado após release `v0.2.0`:
+- Branch `feat/gui-ux-dashboard-polish` (somente auditoria visual/UX e proposta para adjudicação bilateral antes de qualquer implementação).
 
 ---
 

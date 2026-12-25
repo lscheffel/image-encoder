@@ -4,7 +4,7 @@ Todas as mudanças notáveis deste projeto são documentadas neste arquivo, segu
 
 ---
 
-## [Unreleased] — Standalone GUI MVP (`feat/gui-mvp`, não mesclada em `main`)
+## [0.2.0] — 2026-12-25 — Standalone GUI MVP (`release/gui-mvp`)
 
 ### Added
 - **GUI Standalone MVP (`ADR-011` / `DEC-012` / `TD-006` `IN_PROGRESS`):**
@@ -14,8 +14,13 @@ Todas as mudanças notáveis deste projeto são documentadas neste arquivo, segu
   - `GUI-4`..`GUI-4.4`: gerenciamento de raízes em memória (`PathGuard` + `RootLease` atômico), seletor nativo cross-platform (`DirectoryPicker` com Job Object / `STARTUPINFOEXW` / `PROC_THREAD_ATTRIBUTE_HANDLE_LIST`, testado via mocks em Linux/WSL2) e workspaces `Acervo` e `Sistema`.
   - `GUI-5`: workspace `Operações` com submissão explícita (`scan`/`ingest`/`dedup`/`encode`/`archive`), SSE same-origin com `Last-Event-ID` replay, cancelamento cooperativo orientado a capacidades e invalidação/recuperação de sessão expirada.
   - `GUI-6`: workspace `Inspeção` com fila `review_required` (warnings/reason codes literais), derivações paginadas sem arestas fabricadas e handoff explícito (separação entre prévia `dry_run` e criação efetiva).
-  - `GUI-7` / `GUI-7.1` *(implementadas; aguardam adjudicação independente final — não aprovadas/lançadas/mescladas)*: serving estático de produção same-origin via `image-encoder serve --static-dir frontend/dist` com allowlist explícita de rotas SPA (`/`, `/acervo`, `/operacoes`, `/inspecao`, `/sistema`), sincronização URL/History/`popstate` no frontend, testes HTTP/subprocesso E2E reais (`tests/test_gui7_standalone_e2e.py`) e reconciliação documental.
-  - `GUI-7.2` *(reconciliação documental concluída — somente docs; `GUI-7` segue aguardando adjudicação independente final)*: alinhados `GUI-IMPLEMENTATION-ROADMAP.md`, `NEXT_MILESTONE_READINESS.md`, `DOCUMENTATION_MAP.md`, `STATE.md` e `CHANGELOG.md`.
+  - `GUI-7` / `GUI-7.1` *(implementadas e adjudicadas)*: serving estático de produção same-origin via `image-encoder serve --static-dir frontend/dist` com allowlist explícita de rotas SPA (`/`, `/acervo`, `/operacoes`, `/inspecao`, `/sistema`), sincronização URL/History/`popstate` no frontend e testes HTTP/subprocesso E2E reais (`tests/test_gui7_standalone_e2e.py`).
+  - `GUI-7.2`..`GUI-7.5` *(reconciliação documental encerrada)*: alinhamento canônico de `GUI-IMPLEMENTATION-ROADMAP.md`, `NEXT_MILESTONE_READINESS.md`, `DOCUMENTATION_MAP.md`, `STATE.md`, `CHANGELOG.md` e `RELEASE-NOTES.md`.
+
+### Governance & Scope Notes
+- **`ADR-011` permanece `ACCEPTED — NOT ARCHIVED` (`16/19`, `EM_ANDAMENTO / IN_PROGRESS`)**: o *Zero-Unchecked Invariant* não foi satisfeito; nenhum `ADR-011-ER.md` foi gerado. Permanecem `OPEN`: (1) `ProgressCallback` em `ingest`/`dedup`/`archive`/`catalog` e `cli/main.py` (`stderr`); (2) `CancellationToken` em `ingest`/`dedup`/`archive`.
+- Os 9 commits de evolução `BILATERAL AUTO 4.0.1` (`docs/skills/bilateral-auto/`, `a5196e1..52d3346`) foram excluídos deste release e preservados em `feat/gui-mvp` junto aos artefatos do dry-run (`199a556`).
+- Sem calibração oficial SDR (`parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope="structural_only"`), sem operacionalização HDR (`hdr_strict.operational=False`), sem E2E em navegador gráfico e sem validação nativa em Windows.
 
 ### Changed
 - **M0 (Consolidação Canônica):** reconciliado front matter de `ADR-004`, `ADR-006`, `ADR-008`, `ADR-009` e `ADR-009-TODO.md`; registro estruturado de débito técnico em `docs/governance/tech-debt-registry.json`; `ADR-007-ER.md` gerado via `spx adr archive ADR-007`.
