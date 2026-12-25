@@ -950,8 +950,10 @@ def _validate_ledger(
     valid_entries: list[OrderedMapping] = []
     active_opened_refs: set[str] = set()
     active_linked_refs: set[str] = set()
+    active_history_finding_refs: set[str] = set()
     seen_entry_ids: set[str] = set()
     finding_status_chain: dict[str, str] = {}
+    finding_severity_chain: dict[str, str] = {}
     prev_seq = 0
     for idx, entry in enumerate(entries):
         loc = f"ledger.entries[{idx}]"
@@ -1012,9 +1014,12 @@ def _validate_ledger(
             else:
                 if ev_type == "finding_opened":
                     active_opened_refs.add(ref_id)
+                    active_history_finding_refs.add(ref_id)
                     finding_status_chain[ref_id] = "OPEN"
                     if entry.get("severity") not in VALID_SEVERITIES:
                         result.add("INVALID_LEDGER", 1, f"{loc}.severity invalid.", location=loc)
+                    else:
+                        finding_severity_chain[ref_id] = entry.get("severity")
                     if not isinstance(entry.get("claim"), str) or not entry.get("claim").strip():
                         result.add("INVALID_LEDGER", 1, f"{loc}.claim must be non-empty str.", location=loc)
                 elif ev_type == "finding_linked":
@@ -1028,6 +1033,7 @@ def _validate_ledger(
                             location=loc,
                         )
                 elif ev_type == "finding_reclassified":
+                    active_history_finding_refs.add(ref_id)
                     fsev = entry.get("from_severity")
                     tsev = entry.get("to_severity")
                     if fsev not in VALID_SEVERITIES or tsev not in VALID_SEVERITIES or fsev == tsev:
@@ -1037,6 +1043,18 @@ def _validate_ledger(
                             f"{loc} invalid reclassification '{fsev}' -> '{tsev}'.",
                             location=loc,
                         )
+                    elif ref_id in finding_severity_chain and finding_severity_chain[ref_id] != fsev:
+                        result.add(
+                            "INVALID_FINDING_RECLASSIFICATION",
+                            3,
+                            f"{loc} from_severity '{fsev}' conflicts with prior severity "
+                            f"'{finding_severity_chain[ref_id]}' for '{ref_id}'.",
+                            location=loc,
+                        )
+                    else:
+                        finding_severity_chain[ref_id] = tsev
+                elif ev_type == "finding_status_changed":
+                    active_history_finding_refs.add(ref_id)
         elif ev_type == "ruling_recorded":
             if not isinstance(ref_id, str) or not RULING_ID_RE.fullmatch(ref_id):
                 result.add(
@@ -1089,7 +1107,17 @@ def _validate_ledger(
                 location="findings",
             )
 
-    known_finding_ids = set(findings_by_id.keys()) | active_opened_refs | compacted_finding_refs
+    for fid, chain_severity in finding_severity_chain.items():
+        if fid in findings_by_id and findings_by_id[fid].get("severity") != chain_severity:
+            result.add(
+                "FINDING_SEVERITY_MISMATCH",
+                3,
+                f"Finding '{fid}' current severity '{findings_by_id[fid].get('severity')}' "
+                f"conflicts with ledger severity '{chain_severity}'.",
+                location="findings",
+            )
+
+    known_finding_ids = set(findings_by_id.keys()) | active_history_finding_refs | compacted_finding_refs
     known_ruling_ids = set(ruling_ids) | compacted_ruling_refs
     history_complete = (not segments) or all_segments_verified
     for idx, entry in enumerate(valid_entries):

@@ -68,7 +68,7 @@ bilateral_return:
       verified_by: null
   rulings: []
   ledger:
-    entries_count: 3
+    entries_count: 2
     compacted_segments: []
     entries:
       - entry_id: "LED-002"

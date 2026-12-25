@@ -440,13 +440,10 @@ class TestHistoricalLevel3AndSchema(unittest.TestCase):
         self.assertTrue(r_leg.legacy_read_only)
         self.assertIn("stream_id", r_leg.skipped_checks)
 
-        handoff_res = ve.validate_envelope((EXAMPLES_DIR / "chatgpt-to-gemini-handoff.md").read_text("utf-8"))
-        self.assertTrue(handoff_res.valid, handoff_res.to_dict())
-
-        # Standalone example declares entries_count=3 while carrying only LED-002..003 (2 entries)
-        return_res = ve.validate_envelope((EXAMPLES_DIR / "gemini-to-chatgpt-return.md").read_text("utf-8"))
-        self.assertFalse(return_res.valid)
-        self.assertEqual(return_res.error_codes, ["INVALID_LEDGER"])
+        for name in ("chatgpt-to-gemini-handoff.md", "gemini-to-chatgpt-return.md"):
+            text = (EXAMPLES_DIR / name).read_text(encoding="utf-8")
+            res = ve.validate_envelope(text)
+            self.assertTrue(res.valid, f"{name}: {res.to_dict()}")
 
 
 class TestAudit078Regressions(unittest.TestCase):
@@ -1007,6 +1004,108 @@ class TestAudit084Regressions(unittest.TestCase):
         self.assertIn("DANGLING_LEDGER_REF", res.error_codes)
         # max(seq)=3 must NOT override entries_count != len(entries)+compacted_total (2)
         self.assertIn("INVALID_LEDGER", res.error_codes)
+
+
+class TestAudit086Regressions(unittest.TestCase):
+    def test_reclassification_severity_chain_aud_086_001(self) -> None:
+        f_mat = (
+            "  findings:\n"
+            '    - id: "AUD-001"\n'
+            "      linked_from: null\n"
+            '      severity: "MATERIAL"\n'
+            '      classification: "CONFIRMED_DEFECT"\n'
+            '      claim: "Severity tracked"\n'
+            '      evidence: "a.py:1"\n'
+            '      impact: "Medium"\n'
+            '      status: "OPEN"\n'
+            '      authored_by: "GEMINI"\n'
+            "      implemented_by: null\n"
+            "      verified_by: null\n"
+        )
+        ledger_ok = (
+            "  ledger:\n"
+            "    entries_count: 2\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "finding_opened"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Open"\n'
+            '        ref_id: "AUD-001"\n'
+            '        severity: "MINOR"\n'
+            '        claim: "Severity tracked"\n'
+            '      - entry_id: "LED-002"\n'
+            "        seq: 2\n"
+            '        event_type: "finding_reclassified"\n'
+            '        actor: "CHATGPT"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Escalated"\n'
+            '        ref_id: "AUD-001"\n'
+            '        from_severity: "MINOR"\n'
+            '        to_severity: "MATERIAL"\n'
+        )
+        r_ok = ve.validate_envelope(_make_envelope(findings_block=f_mat, ledger_block=ledger_ok))
+        self.assertTrue(r_ok.valid)
+
+        ledger_bad_from = ledger_ok.replace('from_severity: "MINOR"', 'from_severity: "NIT"')
+        r_bad_from = ve.validate_envelope(_make_envelope(findings_block=f_mat, ledger_block=ledger_bad_from))
+        self.assertIn("INVALID_FINDING_RECLASSIFICATION", r_bad_from.error_codes)
+
+        f_wrong = f_mat.replace('severity: "MATERIAL"', 'severity: "BLOCKER"')
+        r_mismatch = ve.validate_envelope(_make_envelope(findings_block=f_wrong, ledger_block=ledger_ok))
+        self.assertIn("FINDING_SEVERITY_MISMATCH", r_mismatch.error_codes)
+
+    def test_active_lifecycle_establishes_historical_finding_aud_086_002(self) -> None:
+        f_new = (
+            "  findings:\n"
+            '    - id: "AUD-002"\n'
+            '      linked_from: "AUD-001"\n'
+            '      severity: "MINOR"\n'
+            '      classification: "IMPROVEMENT"\n'
+            '      claim: "Linked"\n'
+            '      evidence: "a.py:2"\n'
+            '      impact: "Low"\n'
+            '      status: "OPEN"\n'
+            '      authored_by: "GEMINI"\n'
+            "      implemented_by: null\n"
+            "      verified_by: null\n"
+        )
+        ledger = (
+            "  ledger:\n"
+            "    entries_count: 3\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "finding_status_changed"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Historical AUD-001 status"\n'
+            '        ref_id: "AUD-001"\n'
+            '        from_status: "OPEN"\n'
+            '        to_status: "RESOLVED"\n'
+            '      - entry_id: "LED-002"\n'
+            "        seq: 2\n"
+            '        event_type: "finding_opened"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Open AUD-002"\n'
+            '        ref_id: "AUD-002"\n'
+            '        severity: "MINOR"\n'
+            '        claim: "Linked"\n'
+            '      - entry_id: "LED-003"\n'
+            "        seq: 3\n"
+            '        event_type: "finding_linked"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Link to AUD-001"\n'
+            '        ref_id: "AUD-002"\n'
+            '        linked_from: "AUD-001"\n'
+        )
+        res = ve.validate_envelope(_make_envelope(findings_block=f_new, ledger_block=ledger))
+        self.assertTrue(res.valid, res.to_dict())
 
 
 if __name__ == "__main__":
