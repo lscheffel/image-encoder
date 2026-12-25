@@ -724,5 +724,200 @@ class TestAudit078Regressions(unittest.TestCase):
         self.assertIn("AMBIGUOUS_ENVELOPE_BLOCKS", ve.validate_envelope(two_blocks).error_codes)
 
 
+class TestAudit082Regressions(unittest.TestCase):
+    def test_wip_scope_without_op_and_op_without_scope_aud_082_001(self) -> None:
+        wt_prev = (
+            "    worktree_state:\n"
+            '      status: "DIRTY"\n'
+            '      staged: ["keep_staged.py"]\n'
+            '      unstaged: []\n'
+            '      untracked: ["n1.py"]\n'
+            "      preexisting_wip_preserved: true\n"
+        )
+        prev = _make_envelope("bilateral_handoff", "GIVER", worktree_block=wt_prev)
+        # scope has n1.py, but authorized_operations is empty -> WIP_PATH_MOVED
+        auth_scope_only = (
+            "  authorization:\n"
+            '    status: "OPERATOR_AUTHORIZED"\n'
+            "    required_for_next_action: false\n"
+            '    operator_declaration_ref: "op-ref"\n'
+            '    authorized_operations: ["read_only"]\n'
+            "    gated_operations: []\n"
+            '    scope: ["n1.py", "new.py"]\n'
+            "    prohibited: []\n"
+        )
+        wt_curr = (
+            "    worktree_state:\n"
+            '      status: "DIRTY"\n'
+            '      staged: ["n1.py"]\n'
+            '      unstaged: ["new.py"]\n'
+            "      untracked: []\n"
+            "      preexisting_wip_preserved: false\n"
+        )
+        curr = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            worktree_block=wt_curr,
+            auth_block=auth_scope_only,
+        )
+        codes = ve.validate_envelope(curr, previous_text=prev).error_codes
+        self.assertIn("WIP_PATH_LOST", codes)
+        self.assertIn("WIP_PATH_MOVED", codes)
+        self.assertIn("WIP_PATH_ADDED", codes)
+
+    def test_serial_gap_exact_date_and_duplicate_aud_082_002(self) -> None:
+        prev = _make_envelope("bilateral_handoff", "GIVER", serial="BILAT-20261224-010")
+        ledger_bad_date = (
+            "  ledger:\n"
+            "    entries_count: 1\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "serial_gap_declared"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261225-013"\n'
+            '        reason: "Wrong date"\n'
+            '        expected_serial: "BILAT-20261224-011"\n'
+            '        actual_serial: "BILAT-20261225-013"\n'
+        )
+        curr_bad_date = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261225-013",
+            in_response_to='"BILAT-20261224-010"',
+            ledger_block=ledger_bad_date,
+        )
+        self.assertIn(
+            "INVALID_SERIAL_GAP_DECLARATION",
+            ve.validate_envelope(curr_bad_date, previous_text=prev).error_codes,
+        )
+
+        ledger_dup = (
+            "  ledger:\n"
+            "    entries_count: 2\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "serial_gap_declared"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261225-013"\n'
+            '        reason: "Valid"\n'
+            '        expected_serial: "BILAT-20261225-011"\n'
+            '        actual_serial: "BILAT-20261225-013"\n'
+            '      - entry_id: "LED-002"\n'
+            "        seq: 2\n"
+            '        event_type: "serial_gap_declared"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261225-013"\n'
+            '        reason: "Extra stale"\n'
+            '        expected_serial: "BILAT-20261225-099"\n'
+            '        actual_serial: "BILAT-20261225-013"\n'
+        )
+        curr_dup = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261225-013",
+            in_response_to='"BILAT-20261224-010"',
+            ledger_block=ledger_dup,
+        )
+        self.assertIn(
+            "INVALID_SERIAL_GAP_DECLARATION",
+            ve.validate_envelope(curr_dup, previous_text=prev).error_codes,
+        )
+
+    def test_writer_transfer_stale_serial_and_actor_aud_082_003(self) -> None:
+        prev = _make_envelope("bilateral_handoff", "GIVER", current_writer="CHATGPT")
+        ledger_stale = (
+            "  ledger:\n"
+            "    entries_count: 1\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "writer_transferred"\n'
+            '        actor: "INTRUDER"\n'
+            '        serial: "BILAT-20261224-099"\n'
+            '        reason: "Stale"\n'
+            '        from_writer: "CHATGPT"\n'
+            '        to_writer: "GEMINI"\n'
+            "        previous_writer_stopped: true\n"
+        )
+        curr = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            current_writer="GEMINI",
+            transfer_requested=True,
+            previous_writer_stopped=True,
+            ledger_block=ledger_stale,
+        )
+        self.assertIn("WRITER_TRANSFER_MISMATCH", ve.validate_envelope(curr, previous_text=prev).error_codes)
+
+    def test_open_finding_requires_finding_opened_and_exact_count_aud_082_004_005(self) -> None:
+        f_open = (
+            "  findings:\n"
+            '    - id: "AUD-002"\n'
+            '      linked_from: "AUD-001"\n'
+            '      severity: "MINOR"\n'
+            '      classification: "IMPROVEMENT"\n'
+            '      claim: "Linked open"\n'
+            '      evidence: "a.py:1"\n'
+            '      impact: "Low"\n'
+            '      status: "OPEN"\n'
+            '      authored_by: "GEMINI"\n'
+            "      implemented_by: null\n"
+            "      verified_by: null\n"
+        )
+        digest = ve.compute_canonical_segment_digest([{"entry_id": "LED-001", "seq": 1}])
+        ledger = (
+            "  ledger:\n"
+            "    entries_count: 5\n"
+            "    compacted_segments:\n"
+            '      - segment_id: "SEG-001"\n'
+            '        first_entry_id: "LED-001"\n'
+            '        last_entry_id: "LED-001"\n'
+            "        entry_count: 1\n"
+            '        canonical_format: "json-utf8-sortkeys-compact-v1"\n'
+            f'        digest_sha256: "{digest}"\n'
+            "    entries:\n"
+            '      - entry_id: "LED-002"\n'
+            "        seq: 2\n"
+            '        event_type: "finding_linked"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Only link, missing opened"\n'
+            '        ref_id: "AUD-002"\n'
+            '        linked_from: "BAD"\n'
+            '      - entry_id: "LED-003"\n'
+            "        seq: 3\n"
+            '        event_type: "ruling_recorded"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Bad DEC ref"\n'
+            '        ref_id: "NOT-DEC"\n'
+            '        authority: "TECHNICAL_ADJUDICATION"\n'
+            '        decision: "APPROVED"\n'
+        )
+        res = ve.validate_envelope(_make_envelope(findings_block=f_open, ledger_block=ledger))
+        self.assertIn("OPEN_FINDING_COMPACTED", res.error_codes)
+        self.assertIn("INVALID_LEDGER_REF", res.error_codes)
+        self.assertIn("INVALID_LEDGER", res.error_codes)
+        self.assertIn("COMPACTION_UNVERIFIED", [d.code for d in res.diagnostics])
+
+    def test_un_fenced_trailing_envelope_rejected_aud_082_006(self) -> None:
+        md = (
+            "Intro prose\n\n```yaml\n"
+            + _make_envelope("bilateral_handoff", "GIVER")
+            + "```\n\n"
+            + _make_envelope("bilateral_return", "TAKER")
+        )
+        self.assertIn("AMBIGUOUS_ENVELOPE_BLOCKS", ve.validate_envelope(md).error_codes)
+
+
 if __name__ == "__main__":
     unittest.main()

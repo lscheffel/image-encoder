@@ -353,6 +353,7 @@ def _extract_yaml_block(text: str) -> str:
         return text
     lines = text.splitlines()
     blocks: list[str] = []
+    outside_lines: list[str] = []
     start: int | None = None
     for idx, line in enumerate(lines):
         stripped = line.strip()
@@ -361,10 +362,18 @@ def _extract_yaml_block(text: str) -> str:
         elif start is not None and stripped == "```":
             blocks.append("\n".join(lines[start:idx]))
             start = None
+        elif start is None:
+            outside_lines.append(line)
     if start is not None:
         raise ParseFailure("TRUNCATED", "Unclosed ```yaml fenced code block.")
     if not blocks:
         return text
+    for ln in outside_lines:
+        if any(re.match(rf"^{root}\s*:", ln) for root in ENVELOPE_ROOT_TO_ROLE):
+            raise ParseFailure(
+                "AMBIGUOUS_ENVELOPE_BLOCKS",
+                "Found un-fenced envelope root outside the fenced YAML block.",
+            )
     if len(blocks) == 1:
         return blocks[0]
     candidate_blocks: list[str] = []
@@ -834,6 +843,11 @@ def _validate_ledger(
             result.add("INVALID_LEDGER", 1, f"{loc} must be a mapping.", location=loc)
             continue
         seg_id = seg.get("segment_id")
+        if not isinstance(seg_id, str) or not seg_id.strip():
+            result.add("INVALID_LEDGER", 1, f"{loc}.segment_id must be a non-empty string.", location=loc)
+        for bkey in ("first_entry_id", "last_entry_id"):
+            if not isinstance(seg.get(bkey), str) or not seg.get(bkey).strip():
+                result.add("INVALID_LEDGER", 1, f"{loc}.{bkey} must be a non-empty string.", location=loc)
         cnt = seg.get("entry_count")
         if not isinstance(cnt, int) or isinstance(cnt, bool) or cnt < 1:
             result.add("INVALID_LEDGER", 1, f"{loc}.entry_count must be positive int.", location=loc)
@@ -915,9 +929,17 @@ def _validate_ledger(
                 severity="INFO",
                 location=loc,
             )
+            result.add(
+                "COMPACTION_UNVERIFIED",
+                3,
+                f"{loc} compaction integrity cannot be fully verified without canonical segment input.",
+                severity="INFO",
+                location=loc,
+            )
 
     valid_entries: list[OrderedMapping] = []
-    active_lifecycle_refs: set[str] = set()
+    active_opened_refs: set[str] = set()
+    active_linked_refs: set[str] = set()
     seen_entry_ids: set[str] = set()
     finding_status_chain: dict[str, str] = {}
     prev_seq = 0
@@ -978,9 +1000,45 @@ def _validate_ledger(
                     location=loc,
                 )
             else:
-                active_lifecycle_refs.add(ref_id)
                 if ev_type == "finding_opened":
+                    active_opened_refs.add(ref_id)
                     finding_status_chain[ref_id] = "OPEN"
+                    if entry.get("severity") not in VALID_SEVERITIES:
+                        result.add("INVALID_LEDGER", 1, f"{loc}.severity invalid.", location=loc)
+                    if not isinstance(entry.get("claim"), str) or not entry.get("claim").strip():
+                        result.add("INVALID_LEDGER", 1, f"{loc}.claim must be non-empty str.", location=loc)
+                elif ev_type == "finding_linked":
+                    active_linked_refs.add(ref_id)
+                    lf = entry.get("linked_from")
+                    if not isinstance(lf, str) or not FINDING_ID_RE.fullmatch(lf):
+                        result.add(
+                            "INVALID_LEDGER_REF",
+                            3,
+                            f"{loc}.linked_from '{lf}' must match {FINDING_ID_RE.pattern}.",
+                            location=loc,
+                        )
+                elif ev_type == "finding_reclassified":
+                    fsev = entry.get("from_severity")
+                    tsev = entry.get("to_severity")
+                    if fsev not in VALID_SEVERITIES or tsev not in VALID_SEVERITIES or fsev == tsev:
+                        result.add(
+                            "INVALID_LEDGER",
+                            3,
+                            f"{loc} invalid reclassification '{fsev}' -> '{tsev}'.",
+                            location=loc,
+                        )
+        elif ev_type == "ruling_recorded":
+            if not isinstance(ref_id, str) or not RULING_ID_RE.fullmatch(ref_id):
+                result.add(
+                    "INVALID_LEDGER_REF",
+                    3,
+                    f"{loc}.ref_id '{ref_id}' must match {RULING_ID_RE.pattern}.",
+                    location=loc,
+                )
+            if entry.get("authority") not in VALID_RULING_AUTHORITIES:
+                result.add("INVALID_LEDGER", 1, f"{loc}.authority invalid.", location=loc)
+            if entry.get("decision") not in VALID_RULING_DECISIONS:
+                result.add("INVALID_LEDGER", 1, f"{loc}.decision invalid.", location=loc)
         if ev_type == "finding_status_changed":
             fs = entry.get("from_status")
             ts = entry.get("to_status")
@@ -1023,25 +1081,38 @@ def _validate_ledger(
 
     if segments:
         for fid, fobj in findings_by_id.items():
-            if fobj.get("status") == "OPEN" and fid not in active_lifecycle_refs:
-                result.add(
-                    "OPEN_FINDING_COMPACTED",
-                    3,
-                    f"OPEN finding '{fid}' must retain an active lifecycle entry in ledger.entries.",
-                    location="ledger.entries",
-                )
+            if fobj.get("status") == "OPEN":
+                if fid not in active_opened_refs:
+                    result.add(
+                        "OPEN_FINDING_COMPACTED",
+                        3,
+                        f"OPEN finding '{fid}' must retain finding_opened in active ledger.entries.",
+                        location="ledger.entries",
+                    )
+                if fobj.get("linked_from") is not None and fid not in active_linked_refs:
+                    result.add(
+                        "OPEN_FINDING_COMPACTED",
+                        3,
+                        f"Linked OPEN finding '{fid}' must retain finding_linked in active ledger.entries.",
+                        location="ledger.entries",
+                    )
 
-    if (
-        isinstance(entries_count, int)
-        and not isinstance(entries_count, bool)
-        and entries_count < len(entries) + compacted_total
-    ):
-        result.add(
-            "INVALID_LEDGER",
-            3,
-            "ledger.entries_count is smaller than active entries plus compacted segments.",
-            location="ledger.entries_count",
-        )
+    if isinstance(entries_count, int) and not isinstance(entries_count, bool):
+        expected_local = len(entries) + compacted_total
+        seqs = [
+            e.get("seq")
+            for e in valid_entries
+            if isinstance(e.get("seq"), int) and not isinstance(e.get("seq"), bool)
+        ]
+        cumulative_match = bool(seqs) and min(seqs) > 1 and entries_count == max(seqs)
+        if entries_count < expected_local or (entries_count > expected_local and not cumulative_match):
+            result.add(
+                "INVALID_LEDGER",
+                3,
+                f"ledger.entries_count ({entries_count}) must equal active entries ({len(entries)}) "
+                f"plus compacted segments ({compacted_total}).",
+                location="ledger.entries_count",
+            )
     return valid_entries
 
 
@@ -1135,27 +1206,28 @@ def _validate_pairwise(
                     location="ledger.entries",
                 )
             else:
-                expected_nnn = prev_nnn + 1
-                matched = False
-                for ge in gap_events:
-                    exp_parsed = _parse_serial(ge.get("expected_serial"))
-                    act_parsed = _parse_serial(ge.get("actual_serial"))
-                    if (
-                        exp_parsed is not None
-                        and act_parsed is not None
-                        and exp_parsed[1] == expected_nnn
-                        and act_parsed[1] == curr_nnn
-                    ):
-                        matched = True
-                        break
-                if not matched:
+                expected_serial_str = f"BILAT-{curr_date}-{prev_nnn + 1:03d}"
+                curr_serial_raw = curr_env.get("serial")
+                if len(gap_events) > 1:
                     result.add(
                         "INVALID_SERIAL_GAP_DECLARATION",
                         2,
-                        f"serial_gap_declared does not match observed gap "
-                        f"(expected NNN {expected_nnn}, actual NNN {curr_nnn}).",
+                        f"Expected exactly 1 serial_gap_declared event for gap, found {len(gap_events)}.",
                         location="ledger.entries",
                     )
+                for ge in gap_events:
+                    if (
+                        ge.get("expected_serial") != expected_serial_str
+                        or ge.get("actual_serial") != curr_serial_raw
+                    ):
+                        result.add(
+                            "INVALID_SERIAL_GAP_DECLARATION",
+                            2,
+                            f"serial_gap_declared mismatch: expected '{expected_serial_str}' -> "
+                            f"'{curr_serial_raw}', got '{ge.get('expected_serial')}' -> "
+                            f"'{ge.get('actual_serial')}'.",
+                            location="ledger.entries",
+                        )
 
     prev_role = prev_env.get("role")
     curr_role = curr_env.get("role")
@@ -1197,6 +1269,9 @@ def _validate_pairwise(
                 location="writer_ownership",
             )
         wt_events = [e for e in curr_ledger_entries if e.get("event_type") == "writer_transferred"]
+        curr_serial = curr_env.get("serial")
+        curr_sender = curr_env.get("sender")
+        valid_actors = {a for a in (curr_sender, prev_writer, curr_writer) if isinstance(a, str) and a}
         if not wt_events:
             result.add(
                 "MISSING_WRITER_TRANSFER_EVENT",
@@ -1208,13 +1283,15 @@ def _validate_pairwise(
             e.get("from_writer") == prev_writer
             and e.get("to_writer") == curr_writer
             and e.get("previous_writer_stopped") is True
+            and e.get("serial") == curr_serial
+            and e.get("actor") in valid_actors
             for e in wt_events
         ):
             result.add(
                 "WRITER_TRANSFER_MISMATCH",
                 2,
-                f"writer_transferred event does not match '{prev_writer}' -> '{curr_writer}' "
-                "with previous_writer_stopped=true.",
+                f"writer_transferred event must match '{prev_writer}' -> '{curr_writer}', "
+                f"previous_writer_stopped=true, serial='{curr_serial}', and valid actor.",
                 location="ledger.entries",
             )
 
@@ -1260,6 +1337,10 @@ def _validate_pairwise(
             stage_authorized = any(
                 op in auth_ops for op in ("git_add", "stage", "edit_allowed_paths", "edit_files")
             )
+            edit_authorized = any(
+                op in auth_ops
+                for op in ("edit_allowed_paths", "edit_files", "write_files", "edit_validator_and_tests")
+            )
             commit_authorized = "commit" in auth_ops or "git_commit" in auth_ops
             prev_sets = {
                 name: set(prev_ws.get(name, [])) for name in ("staged", "unstaged", "untracked")
@@ -1271,12 +1352,13 @@ def _validate_pairwise(
             all_curr = curr_sets["staged"] | curr_sets["unstaged"] | curr_sets["untracked"]
             for set_name in ("staged", "unstaged", "untracked"):
                 for path in sorted(prev_sets[set_name] - curr_sets[set_name]):
-                    if set_name == "staged" and head_moved and (commit_authorized or path in auth_scope):
+                    if set_name == "staged" and head_moved and commit_authorized and path in auth_scope:
                         continue
                     if (
                         set_name in {"unstaged", "untracked"}
                         and path in curr_sets["staged"]
-                        and (stage_authorized or path in auth_scope)
+                        and stage_authorized
+                        and path in auth_scope
                     ):
                         continue
                     if path in all_curr:
@@ -1296,7 +1378,8 @@ def _validate_pairwise(
                 for path in sorted(curr_sets[set_name] - prev_sets[set_name]):
                     if path in all_prev:
                         continue
-                    if path not in auth_scope:
+                    op_ok = stage_authorized if set_name == "staged" else edit_authorized
+                    if not (op_ok and path in auth_scope):
                         result.add(
                             "WIP_PATH_ADDED",
                             2,
