@@ -1,53 +1,47 @@
----
-bilateral:
-  protocol: BILATERAL 2.5.0
-  schema: "2.1"
-  profile: chatgpt-gemini
-  mode: AUTO
-  role: GIVER
-  artifact: handoff
-  serial: "BILAT-YYYYMMDD-001"
-  sender: CHATGPT
-  recipient: GEMINI
+# Example — ChatGPT to Gemini Handoff (2.5.1)
+
+```yaml
+bilateral_handoff:
+  serial: "BILAT-20261223-101"
+  protocol: "BILATERAL 2.5.1"
+  mode: "AUTO -> TAKER"
   direction: "CHATGPT -> GEMINI"
-  status: awaiting-recipient
-  subject: "Illustrative bounded repository review"
-  objective: "Independently evaluate the proposal and return evidence-backed findings."
-  entry_state: "A proposal is supplied; repository writes are not authorized."
+  sender: "CHATGPT"
+  recipient: "GEMINI"
+  role: "GIVER"
+  status: "READY_FOR_TAKE"
+  in_response_to: "BILAT-20261223-100"
+  repository:
+    name: "lscheffel/image-encoder"
+    branch: "feat/example-objective"
+    base_sha: "FULL_BASE_SHA"
+    head_sha: "FULL_HEAD_SHA"
+    upstream: "origin/feat/example-objective"
+    ahead_behind: "0/0"
+    working_tree: "CLEAN"
+  objective: "Implement only the approved bounded change."
+  context:
+    - "Read AGENTS.md and GEMINI.md."
+    - "Confirm the current writer has stopped."
   scope:
-    included: ["Inspect named files", "Identify material risks", "Propose bounded alternatives"]
-    excluded: ["Modify repository", "Commit", "Push", "Merge", "Create worktree"]
-  preexisting_decisions: []
-  proposals: ["Evaluate option A against option B"]
-  unknowns: []
-  git:
-    repository: "owner/repository"
-    remote: "origin"
-    branch: "feature/example-objective"
-    base: "main"
-    head: "<full-sha>"
-    upstream: "origin/feature/example-objective"
-    upstream_head: "<full-sha>"
-    ahead: 0
-    behind: 0
-    working_tree: clean
-    changed_paths: []
-    writer: NONE
-    writer_released: true
+    allowed_paths: ["src/example.py", "tests/test_example.py"]
+    non_goals: ["Unrelated refactoring"]
+    prohibited_changes: ["No changes to public API"]
   authorization:
-    permitted: ["Read supplied material", "Inspect repository state", "Reason and report"]
-    prohibited: ["Write files", "Run side-effecting commands", "Commit", "Push", "Publish changes"]
-    stop_conditions: ["Missing source material", "Branch or HEAD mismatch", "Unexpected private data or external cost"]
-  expected_return:
-    required: ["Inspected sources", "Material findings with evidence", "Git state", "Unresolved items"]
-    format: markdown-yaml
----
-# Mission
-
-Review the supplied proposal independently. Separate facts from inferences and recommendations. Do not assume access to files, local working-tree changes, or tools not explicitly available.
-
-Before any repository write (not authorized in this example), verify the actual branch, full HEAD, upstream divergence, working-tree state, and writer ownership. Report access failures rather than guessing.
-
-## Required return
-
-Use the profile's bilateral_return envelope. Correlate through in_response_to. Report only evidence actually inspected and work actually performed. A return does not approve itself. Serial values are illustrative, not live sequence state.
+    status: "OPERATOR_AUTHORIZED"
+    allowed_operations: ["Edit scoped files", "Run final relevant tests"]
+    gated_operations: ["Commit", "Push", "Merge", "Release"]
+  acceptance_criteria:
+    - "Behavior matches the approved contract."
+    - "Relevant tests pass."
+    - "No unrelated paths change."
+  required_evidence:
+    - "Exact diff and final full HEAD."
+    - "Commands and test outcomes."
+  stop_conditions:
+    - "Unexpected dirty files or branch movement."
+    - "Requirement ambiguity or material architectural conflict."
+  next_action:
+    owner: "GEMINI"
+    description: "Implement, validate at the end of the coherent unit, and return evidence."
+```

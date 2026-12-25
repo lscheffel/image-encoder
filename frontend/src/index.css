@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+/* Semantic OKLCH Design Tokens — adapted from Darkroom Studio for image-encoder */
+:root,
+:root[data-theme="darkroom"],
+[data-theme="darkroom"] {
+  --surface-canvas: oklch(14.5% 0.006 255);
+  --surface-panel: oklch(18.5% 0.007 255);
+  --surface-elevated: oklch(23% 0.009 255);
+  --surface-hover: oklch(26.5% 0.01 255);
+  --border-subtle: oklch(27% 0.008 255);
+  --border-strong: oklch(38% 0.012 255);
+  --text-primary: oklch(93% 0.005 255);
+  --text-secondary: oklch(78% 0.007 255);
+  --text-muted: oklch(62% 0.008 255);
+  /* Precision Teal accent distinct from image-rotation amber */
+  --accent-primary: oklch(72% 0.115 205);
+  --accent-primary-hover: oklch(77% 0.125 205);
+  --accent-soft: oklch(27% 0.045 205);
+  --accent-on-primary: oklch(15% 0.02 205);
+  --focus-ring: oklch(76% 0.13 205);
+  /* Operational honesty status tokens */
+  --status-operational-bg: oklch(28% 0.075 155);
+  --status-operational-fg: oklch(86% 0.09 155);
+  --status-uncalibrated-bg: oklch(30% 0.085 65);
+  --status-uncalibrated-fg: oklch(87% 0.10 68);
+  --status-non-operational-bg: oklch(25% 0.01 255);
+  --status-non-operational-fg: oklch(78% 0.01 255);
+  --status-blocked-bg: oklch(29% 0.115 24);
+  --status-blocked-fg: oklch(89% 0.085 24);
+  --status-info-bg: oklch(28% 0.07 240);
+  --status-info-fg: oklch(86% 0.085 238);
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --shadow-overlay: 0 18px 42px oklch(0% 0 0 / 0.55);
+}
+
+:root[data-theme="midnight"],
+[data-theme="midnight"] {
+  --surface-canvas: oklch(8% 0.004 255);
+  --surface-panel: oklch(12% 0.005 255);
+  --surface-elevated: oklch(17% 0.007 255);
+  --surface-hover: oklch(21% 0.009 255);
+  --border-subtle: oklch(22% 0.007 255);
+  --border-strong: oklch(33% 0.011 255);
+  --text-primary: oklch(94% 0.004 255);
+  --text-secondary: oklch(76% 0.006 255);
+  --text-muted: oklch(58% 0.007 255);
+  --accent-primary: oklch(74% 0.12 205);
+  --accent-primary-hover: oklch(79% 0.13 205);
+  --accent-soft: oklch(23% 0.045 205);
+  --accent-on-primary: oklch(13% 0.02 205);
+  --focus-ring: oklch(78% 0.135 205);
+  --status-operational-bg: oklch(24% 0.075 155);
+  --status-operational-fg: oklch(86% 0.09 155);
+  --status-uncalibrated-bg: oklch(26% 0.085 65);
+  --status-uncalibrated-fg: oklch(87% 0.10 68);
+  --status-non-operational-bg: oklch(21% 0.01 255);
+  --status-non-operational-fg: oklch(78% 0.01 255);
+  --status-blocked-bg: oklch(25% 0.115 24);
+  --status-blocked-fg: oklch(89% 0.085 24);
+  --status-info-bg: oklch(24% 0.07 240);
+  --status-info-fg: oklch(86% 0.085 238);
+  --shadow-overlay: 0 22px 50px oklch(0% 0 0 / 0.72);
+}
+
+:root[data-theme="light"],
+[data-theme="light"] {
+  --surface-canvas: oklch(96.5% 0.004 255);
+  --surface-panel: oklch(99% 0.002 255);
+  --surface-elevated: oklch(93.5% 0.006 255);
+  --surface-hover: oklch(89.5% 0.008 255);
+  --border-subtle: oklch(86% 0.007 255);
+  --border-strong: oklch(74% 0.01 255);
+  --text-primary: oklch(20% 0.01 255);
+  --text-secondary: oklch(38% 0.01 255);
+  --text-muted: oklch(50% 0.01 255);
+  --accent-primary: oklch(48% 0.115 210);
+  --accent-primary-hover: oklch(42% 0.125 210);
+  --accent-soft: oklch(91% 0.035 205);
+  --accent-on-primary: oklch(98% 0.005 205);
+  --focus-ring: oklch(46% 0.13 210);
+  --status-operational-bg: oklch(91% 0.05 155);
+  --status-operational-fg: oklch(28% 0.11 155);
+  --status-uncalibrated-bg: oklch(92% 0.055 68);
+  --status-uncalibrated-fg: oklch(34% 0.12 58);
+  --status-non-operational-bg: oklch(90% 0.006 255);
+  --status-non-operational-fg: oklch(32% 0.01 255);
+  --status-blocked-bg: oklch(92% 0.06 24);
+  --status-blocked-fg: oklch(35% 0.15 24);
+  --status-info-bg: oklch(91% 0.05 240);
+  --status-info-fg: oklch(30% 0.11 242);
+  --shadow-overlay: 0 14px 32px oklch(20% 0.01 255 / 0.18);
+}
+
+:root {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+}

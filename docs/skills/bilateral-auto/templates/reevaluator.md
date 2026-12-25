@@ -1,52 +1,39 @@
----
-bilateral:
-  protocol: BILATERAL
-  version: "2.5.0"
-  schema: "2.1"
-  artifact: adjudication
-  mode: AUTO
-  role: REEVALUATOR
-  profile: null
-  serial: null
-  sender: null
-  recipient: null
-  direction: null
-  in_response_to: null
-  status: awaiting-operator-or-consolidation
-  subject: "<subject>"
-  decision: defer
-  retained: []
-  revised: []
-  replaced: []
-  rejected: []
-  deferred: []
-  unresolved: []
-  operator_decisions_required: []
----
-# REEVALUATOR — Evidence Adjudication
+# REEVALUATOR — Independent Audit Template 2.5.1
 
-## Object and state
-Reconstruct the objective, scope, actual state, evidence, and limitations. Verify that returns correlate to the intended handoff.
+```yaml
+bilateral_audit:
+  serial: "BILAT-YYYYMMDD-NNN"
+  protocol: "BILATERAL 2.5.1"
+  mode: "AUTO -> CONSOLIDATOR"
+  direction: "REEVALUATOR -> CONSOLIDATOR"
+  sender: "AGENT-A"
+  recipient: "..."
+  role: "REEVALUATOR"
+  in_response_to: "BILAT-..."
+  status: "AUDIT_COMPLETE | AUDIT_BLOCKED"
+  target:
+    repository: "owner/repository"
+    branch: "..."
+    base_sha: "..."
+    head_sha: "..."
+    diff_scope: []
+    worktree_state: "..."
+  independence:
+    read_only: true
+    files_modified: false
+  criteria: []
+  findings:
+    - id: "AUD-001"
+      severity: "BLOCKER | MATERIAL | MINOR | NIT"
+      evidence: "Exact path/line/command/result"
+      impact: "..."
+      disposition: "..."
+  verified_requirements: []
+  unverified_requirements: []
+  overall_assessment: "..."
+  next_action:
+    owner: "CONSOLIDATOR"
+    description: "..."
+```
 
-## Decision
-Choose retain, revise, replace, reject, or defer. Explain the basis, consequence, and confidence.
-
-## Divergence assessment
-For each material disagreement, state competing claims, source evidence, consequence, disposition, and residual uncertainty. Authorship is irrelevant.
-
-## Adjudicated position
-Present a self-contained result. Separate preserved prior decisions, decisions made by the authorized operator, unapproved proposals, recommendations, and open matters.
-
-## Repository and execution state
-When Git is involved, confirm current branch, full HEAD, remote/upstream relationship, working-tree status, and writer ownership before authorizing another write phase.
-
-## Residual risks and validation
-List only material risks, mitigation, required evidence/tests, and acceptance criteria.
-
-## Operator boundary
-Identify any choice reserved to the operator. Do not represent an AI recommendation as an operator decision.
-
-## Next step
-Recommend another round, consolidation, evidence gathering, operator decision, or closure. Do not presume authorization.
-
-**Close:** deliver adjudication and wait. CONSOLIDATOR is optional.
+Audit the exact immutable target. Do not modify the target. If the branch or commit changes during review, stop and establish a new target. Findings must be evidence-based and proportional.

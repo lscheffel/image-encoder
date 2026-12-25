@@ -1,6 +1,6 @@
 # `image-encoder` — Gestor Local do Ciclo de Vida de Acervos Multimídia
 
-![Versão](https://img.shields.io/badge/versão-0.1.0-blue)
+![Versão](https://img.shields.io/badge/versão-0.2.0-blue)
 ![Python](https://img.shields.io/badge/Python-3.12%20%7C%203.14-3776AB)
 ![Deps Runtime](https://img.shields.io/badge/runtime_deps-0_(stdlib)-brightgreen)
 ![SQLite](https://img.shields.io/badge/SQLite-WAL_%2B_v4-003B57)
@@ -8,7 +8,7 @@
 
 Sistema **local-first**, com **zero dependências Python obrigatórias em runtime**, para gestão do ciclo de vida de acervos multimídia pessoais: ingestão defensiva, identidade imutável (`Blob` / `Asset` / `Derivation` / `Location`), Ledger transacional (`SQLite WAL` + manifestos JSONL selados), deduplicação não-destrutiva em 3 níveis, empacotamento de *cold archive* em shards ZIP (`STORE`, ZIP64), **Quality Gate** independente do encoder, integração bilateral desacoplada com [`image-rotation`](../image-rotation) e conversão em lote declarativa **No-Worse-Off**.
 
-> **Estado atual (`M0` — Consolidação Canônica):** Fases **3A–3D**, **4A**, **4B / 4B.5 / 4B.6**, **4C**, **5A** e **5B (Rev. 1–4)** concluídas. **Perfis oficiais permanecem não calibrados** (`parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope="structural_only"`). API local / Web UI (Fase 4D) permanece postergada.
+> **Estado atual (`release/gui-mvp` → `v0.2.0`):** Fases **3A–3D**, **4A**, **4B / 4B.5 / 4B.6**, **4C**, **5A** e **5B (Rev. 1–4)** concluídas. **GUI Web Standalone MVP (`v0.2.0`, `TD-006` `IN_PROGRESS`):** `GUI-1`..`GUI-7.1` implementadas e adjudicadas; `GUI-7.2`..`GUI-7.5` encerradas como reconciliação documental; `GUI-MVP` encerrada como marco funcional. **`ADR-011` permanece `ACCEPTED — NOT ARCHIVED` (`16/19`, `EM_ANDAMENTO / IN_PROGRESS`)** porque o *Zero-Unchecked Invariant* ainda não foi satisfeito (`ProgressCallback` e `CancellationToken` em `ingest`/`dedup`/`archive`/`catalog` permanecem `OPEN`, sem ER gerado). **Perfis oficiais permanecem não calibrados** (`parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope="structural_only"`, `hdr_strict.operational=False`). `FastAPI + Uvicorn` ficam exclusivamente no extra opcional `[web]` (`dependencies = []` no core). Os 9 commits de evolução do protocolo `BILATERAL AUTO 4.0.1` (`docs/skills/bilateral-auto/`) foram excluídos deste release e preservados em `feat/gui-mvp`.
 
 ---
 
@@ -16,7 +16,7 @@ Sistema **local-first**, com **zero dependências Python obrigatórias em runtim
 
 - [USAGE.md](./USAGE.md) — guia operacional completo da CLI (`image-encoder`)
 - [CHANGELOG.md](./CHANGELOG.md) — histórico cronológico (Keep a Changelog)
-- [RELEASE-NOTES.md](./RELEASE-NOTES.md) — notas da baseline `0.1.0` / `M0`
+- [RELEASE-NOTES.md](./RELEASE-NOTES.md) — notas da release `v0.2.0` (GUI Web Standalone MVP)
 - [STATE.md](./STATE.md) — memória persistente, matriz de ADRs e débito técnico
 - [AGENTS.md](./AGENTS.md) / [GEMINI.md](./GEMINI.md) — invariantes e regras para agentes
 - [docs/DOCUMENTATION_MAP.md](./docs/DOCUMENTATION_MAP.md) — mapa canônico e disposição de documentos

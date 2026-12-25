@@ -1,46 +1,39 @@
-# Prontidão para o Próximo Marco (`M1` — Recomendado)
+# Prontidão para o Próximo Marco (`M1` e Preparação GUI Web)
 
-> **Data:** `2026-12-20`
-> **Baseline herdada:** `M0 — Canonical State Consolidation` (código funcional em `025e0134709e27b8843eb0a28b821a3e3c5a45b6`)
-> **Status:** Documento de preparação — **não** inicia execução do próximo marco.
+> **Data:** `2026-12-25`
+> **Release:** `v0.2.0` (`release/gui-mvp`, base `70122c8913033ff81076969ab0d2cfa6c03d6f21`; exclui 9 commits `docs/skills/bilateral-auto/` preservados em `feat/gui-mvp` @ `199a556`)
+> **Status:** `GUI-1`..`GUI-7.1` implementadas e adjudicadas; `GUI-7.2`..`GUI-7.5` encerradas (reconciliação documental); `GUI-MVP` marco funcional encerrado (`v0.2.0`). **`ADR-011` permanece `ACCEPTED — NOT ARCHIVED` (`16/19`, `ProgressCallback` e `CancellationToken` `OPEN`).** Calibração oficial segue não autorizada.
+> **Referências atuais:** [`docs/GUI-IMPLEMENTATION-ROADMAP.md`](./GUI-IMPLEMENTATION-ROADMAP.md) · [`docs/GUI-ARCHITECTURE-ADJUDICATION.md`](./GUI-ARCHITECTURE-ADJUDICATION.md) · [`docs/M1-A-3C-CORPUS-DISPOSITION.md`](./M1-A-3C-CORPUS-DISPOSITION.md)
 
 ---
 
 ## 1. Avaliação Comparativa de Candidatos
 
-| Candidato | Valor entregue | Desbloqueia | Bloqueios / Pré-requisitos | Recomendação |
+| Candidato | Valor entregue | Desbloqueia | Bloqueios / Pré-requisitos | Estado atual |
 | :--- | :--- | :--- | :--- | :---: |
-| **A. `M1 — Real-Corpus Calibration, Color Tagging & HDR Validation`** | Calibração real de `sdr_default`/`screenshot_ui`, emissão de tags `-colorspace`/`-color_range` no encoder (`TD-004`) e validação real de `hdr_strict` (`TD-002`) | `TD-001`, `TD-002`, `TD-004`, `ADR-008/DEC-014`, `ADR-009/DEC-011`, encerramento de `ADR-008` e `ADR-009` | Amostra real representativa (ou 1 shard ZIP baixado do TeraBox) | **Recomendado como `M1`** |
-| **B. `M2 — Operational Hardening & CI`** | Teste controlado em `G:\` (placeholders online-only, `TD-005`), reexecução limpa de calibração (`TD-009`) e CI automatizado | `TD-005`, `TD-009` | Acesso a pasta controlada em `G:\` | Secundário (`M2`) |
-| **C. Fase 4D (API local / Web UI)** | Interface visual para duplicatas e `Purge Queue` | `TD-006` | Demanda comprovada fora do `image-rotation` | **Manter postergado** |
+| **A. `M1-A` — Calibração SDR em Corpus Real** | Avaliação empírica de `sdr_default` e `screenshot_ui` em árvore limpa (`git_dirty=False`) | `TD-001`, `TD-009` | Fechamento `M1-A.3c` concluído (`21` utilizáveis, `2` excluídos para regressão, `GAP_420_SRGB` residual) | **Não autorizada** |
+| **B. `M1-B` — Validação HDR Real (`hdr_strict`)** | Validação ponta a ponta HEIC 10-bit HDR / Display P3 / GainMap / GPS (incluindo `image-rotation`) | `TD-002`, `ADR-009/DEC-011` | Amostras reais HEIC 10-bit HDR / Display P3 | **Bloqueada (aguarda corpus)** |
+| **C. Preparação GUI Web (`GUI-0` / `GUI-0.1`)** | Adjudicação `ADR-011`, `DEC-012` e roadmap faseado `GUI-1`..`GUI-7` | Desbloqueia implementação da GUI | Nenhum bloqueio de corpus | **Concluída (`ACCEPTED`)** |
+| **D. GUI Web Standalone MVP (`TD-006`)** | `GUI-1`..`GUI-7.1` implementadas e adjudicadas; `GUI-7.2`..`GUI-7.5` docs reconciliadas (`v0.2.0`) | `TD-006` (marco funcional encerrado; `ADR-011` aberta `16/19`) | `ProgressCallback` e `CancellationToken` em `ingest`/`dedup`/`archive`/`catalog` permanecem `OPEN` | **`IN_PROGRESS` (release `v0.2.0`; `ADR-011` não arquivada)** |
+| **E. `M2` — Operational Hardening & CI** | Teste em `G:\` (`TD-005`) e CI automatizado (`TD-011`) | `TD-005`, `TD-011` | Pasta controlada em `G:\` | Secundário (`M2`) |
+
+> **Correção material aplicada:** `TD-004` (emissão de tags explícitas `-colorspace`/`-color_range` em `FfmpegEncoderAdapter`) já está **`RESOLVED`** (`ADR-010` Rev. 5, `tech-debt-registry.json`) e foi removido do escopo e critérios de saída de `M1`.
 
 ---
 
-## 2. Ficha do Marco Recomendado: `M1 — Real-Corpus Calibration, Color Tagging & HDR Validation`
+## 2. Ficha da `M1` (`M1-A` SDR e `M1-B` HDR)
 
-1. **Baseline canônica atual:** Fases 3A–5B Rev. 4 concluídas, `ADR-007` arquivada (`ER`), `M0` consolidado, `assurance_scope="structural_only"`.
-2. **Capacidades concluídas herdadas:** Ledger SQLite `v4`, ingestão defensiva, dedup L1–L3, shards ZIP `STORE`, CLI operacional, Quality Gate + adaptadores reais, handoff bilateral `image-rotation` (Modelo B), motor declarativo `encode` *No-Worse-Off* e provedor perceptual fail-closed (`FFmpeg` + ICC via `ExifTool`).
-3. **Restrições arquiteturais vigentes:** zero deps Python obrigatórias, `shell=False`, *Core* isolado de subprocess/I/O externo, originais imutáveis, sem acoplamento SQLite com `image-rotation`.
-4. **Débito técnico alvo:** `TD-001`, `TD-002`, `TD-004` (e opcionalmente `TD-009`).
-5. **Dependências / Evidência externa exigida:**
-   - Amostra real representativa (fotos, screenshots UI, texturas, baixa luz, **HEIC 10-bit HDR / Display P3**, Live/Motion Photo);
-   - Decisão formal de revisão da `ADR-010` caso `FfmpegEncoderAdapter` passe a emitir `-colorspace`/`-color_range` explícitos.
-6. **Escopo explicitamente incluído:**
-   - Descongelar `ADR-001` sobre a amostra real;
-   - Revisar `FfmpegEncoderAdapter` (emissão de tags SDR explícitas) em ADR/revisão controlada;
-   - Executar sweep calibratório em corpus real e avaliar ativação de limiares via nova decisão arquitetural;
-   - Validar `hdr_strict` ponta a ponta e fechar `ADR-008/DEC-014` e `ADR-009/DEC-011`.
-7. **Escopo explicitamente excluído:**
-   - Fase 4D (API local / Web UI);
-   - Automação de upload TeraBox (`TD-010`);
-   - Mudanças de schema SQLite não motivadas por ADR;
-   - Novas dependências Python obrigatórias.
-8. **Critérios de entrada:**
-   - `M0` revisado e aprovado pelo arquiteto bilateral;
-   - Amostra real disponível localmente (fora de `G:\` ativo);
-   - `ffmpeg`, `ffprobe` e `exiftool` disponíveis nos ambientes alvo (WSL2 e Windows NTFS).
-9. **Critérios de saída:**
-   - `sdr_default` e `screenshot_ui` com decisão formal documentada (calibrados com evidência ou mantidos não calibrados com justificativa);
-   - `hdr_strict` validado com amostra real HEIC 10-bit HDR (ou bloqueio formal atualizado);
-   - `FfmpegEncoderAdapter` emitindo tags de cor compatíveis com validação perceptual fail-closed (eliminando `TD-004`);
-   - Testes verdes em WSL2 e Windows NTFS (`ruff`, `mypy --strict`, `pytest`).
+1. **Baseline canônica:** `ADR-001` `FROZEN_OK`; `ADR-002` a `ADR-010` `ARCHIVED_OK`; `TD-004` `RESOLVED`; `assurance_scope="structural_only"`, `parameters_calibrated=False`, `min_savings_pct=None`, `hdr_strict.operational=False`.
+2. **Débito técnico alvo:** `TD-001` (`OPEN`, `M1-A`), `TD-002` (`OPEN`, `M1-B`), `TD-009` (`OPEN`, proveniência limpa em `M1-A`) e `ADR-009/DEC-011` (`PENDING`/`OPEN`, `M1-B`).
+3. **Pré-requisitos externos exigidos:**
+   - **M1-A:** corpus real SDR representativo disponível localmente (fora de `G:\` ativo);
+   - **M1-B:** amostras reais HEIC 10-bit HDR (PQ/BT.2020, HLG se suportado), Display P3, GainMap e EXIF/GPS (Display P3 10-bit isolado **não** comprova HDR);
+   - `ffmpeg`, `ffprobe` e `exiftool` nos ambientes alvo.
+4. **Escopo explicitamente excluído neste estágio:**
+   - Calibração oficial SDR sem adjudicação dedicada;
+   - Validação/simulação HDR sem corpus real;
+   - Alteração de invariantes ou fechamento de `DEC-011`, `TD-001` ou `TD-002`;
+   - Autoaprovação ou arquivamento de `ADR-011` (aguarda adjudicação independente final de `GUI-7`/`GUI-7.1`/`GUI-7.2`).
+5. **Critérios de saída de `M1`:**
+   - `M1-A`: relatório de `scripts/calibrate_sdr.py` em corpus real com `git_dirty=False` + adjudicação formal via ADR sobre parâmetros e `min_savings_pct`;
+   - `M1-B`: validação ponta a ponta (incluindo `image-rotation`) com amostras reais HDR ou manutenção formal do bloqueio fail-closed.

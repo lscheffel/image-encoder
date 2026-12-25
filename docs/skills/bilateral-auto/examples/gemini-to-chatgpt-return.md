@@ -1,44 +1,41 @@
----
+# Example — Gemini to ChatGPT Return (2.5.1)
+
+```yaml
 bilateral_return:
-  serial: "BILAT-YYYYMMDD-002"
-  protocol: "BILATERAL 2.5.0"
-  schema: "2.1"
-  profile: "chatgpt-gemini"
-  mode: "AUTO"
-  role: "TAKER"
+  serial: "BILAT-20261223-102"
+  protocol: "BILATERAL 2.5.1"
+  mode: "AUTO -> CONSOLIDATOR"
   direction: "GEMINI -> CHATGPT"
   sender: "GEMINI"
   recipient: "CHATGPT"
-  status: "COMPLETE_WITH_RESERVATIONS"
-  in_response_to: "BILAT-YYYYMMDD-001"
-  summary: "Illustrative return; no repository files changed."
-  inspected: []
-  researched: []
-  executed: []
+  role: "TAKER"
+  in_response_to: "BILAT-20261223-101"
+  status: "IMPLEMENTATION_READY_FOR_AUDIT"
+  repository:
+    name: "lscheffel/image-encoder"
+    branch: "feat/example-objective"
+    base_sha: "FULL_BASE_SHA"
+    head_sha: "FULL_HEAD_SHA"
+    upstream: "origin/feat/example-objective"
+    ahead_behind: "0/0"
+    working_tree: "CLEAN"
+    status_short: []
+  authorization_observed:
+    - "Scoped file edits and final relevant tests."
+  actions_performed:
+    - "Implemented approved behavior."
+    - "Ran final scoped tests."
+  actions_not_performed:
+    - "No commit, push, merge, or release."
+  files_changed: ["src/example.py", "tests/test_example.py"]
+  commits: []
+  validation:
+    commands: ["uv run --extra dev pytest -q tests/test_example.py"]
+    results: ["PASS"]
   findings: []
-  retained_positions: []
-  changed_positions: []
-  rejected_positions: []
-  unresolved: ["Replace illustrative values with observed evidence."]
-  artifacts_changed: []
-  git:
-    repository: "owner/repository"
-    branch: "feature/example-objective"
-    base: "main"
-    head: "<full-sha>"
-    upstream: "origin/feature/example-objective"
-    upstream_head: "<full-sha>"
-    ahead: 0
-    behind: 0
-    working_tree: "clean"
-    changed_paths: []
-    writer_released: true
-    commit: false
-    push: false
-    merge: false
-  authorization_deviations: []
-  next_recommendation: "ChatGPT adjudicates findings and issues the next handoff if needed."
----
-# Return
-
-Structural example only. Replace placeholders with observed evidence. Distinguish inspected, researched, executed, and proposed work. Report exact Git state and whether write ownership was released. The receiver adjudicates; the return does not approve itself.
+  residual_risks: []
+  next_action:
+    owner: "CHATGPT"
+    description: "Independently audit the exact diff read-only."
+    authorization_required: false
+```

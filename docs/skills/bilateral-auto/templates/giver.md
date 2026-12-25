@@ -1,58 +1,47 @@
----
-bilateral:
-  protocol: BILATERAL
-  version: "2.5.0"
-  schema: "2.1"
-  artifact: handoff
-  mode: AUTO
-  role: GIVER
-  profile: null
-  serial: null
-  sender: null
-  recipient: null
-  direction: null
-  in_response_to: null
-  status: awaiting-recipient
-  subject: "<subject>"
-  objective: "<expected outcome>"
-  entry_state: "<observed state>"
+# GIVER — Handoff Template 2.5.1
+
+```yaml
+bilateral_handoff:
+  serial: "BILAT-YYYYMMDD-NNN"
+  protocol: "BILATERAL 2.5.1"
+  mode: "AUTO | EXPLICIT"
+  direction: "GIVER -> TAKER"
+  sender: "AGENT-A"
+  recipient: "..."
+  role: "GIVER"
+  status: "READY_FOR_TAKE"
+  in_response_to: "BILAT-..."
+  repository:
+    name: "owner/repository"
+    branch: "..."
+    base_sha: "..."
+    head_sha: "..."
+    upstream: "..."
+    ahead_behind: "..."
+    working_tree: "CLEAN | DIRTY"
+  objective: "One bounded outcome"
+  context: []
   scope:
-    included: []
-    excluded: []
-  constraints: []
-  acceptance_criteria: []
-  preexisting_decisions: []
-  proposals: []
-  unknowns: []
+    allowed_paths: []
+    non_goals: []
+    prohibited_changes: []
   authorization:
-    permitted: []
-    prohibited: []
-    stop_conditions: []
-  expected_return:
-    required: []
-    format: markdown-yaml
----
-# GIVER — Thesis / Mission Handoff
+    status: "OPERATOR_AUTHORIZED | NOT_AUTHORIZED"
+    allowed_operations: []
+    gated_operations: []
+  acceptance_criteria: []
+  required_evidence: []
+  synchronization_commands: |
+    git status --short
+    git branch --show-current
+    git rev-parse HEAD
+    git remote -v
+    git fetch origin
+    git status -sb
+  stop_conditions: []
+  next_action:
+    owner: "TAKER"
+    description: "..."
+```
 
-## State and context
-Reconstruct actual maturity, artifacts, prior decisions, constraints, and recipient access. Do not assume shared history, local files, branch, or credentials.
-
-## Problem and objective
-Separate operator intent, observed problem, and candidate solution. State measurable or inspectable acceptance criteria.
-
-## Scope
-List inclusions, exclusions, dependencies, and constraints. For Git tasks, use the normative repository state capsule and identify the active writer.
-
-## Thesis / contribution
-Present the proposal, diagnosis, options, or bounded mission appropriate to the stage.
-
-## Evidence and uncertainty
-Separate FACT, EVIDENCE, INFERENCE, HYPOTHESIS, ASSUMPTION, PROPOSAL, DECISION, RECOMMENDATION, and UNKNOWN. Cite exact paths, refs, hashes, and source provenance where relevant.
-
-## Authorization and stop conditions
-State exactly what may be inspected, changed, executed, committed, pushed, merged, or published. Do not infer permission from the role.
-
-## Request to recipient
-Specify requested work, expected return, write ownership transfer/release, and what must remain unchanged.
-
-**Close:** deliver the self-contained handoff. Do not assume the recipient has started or that the task is authorized beyond the stated scope.
+Include enough context for the recipient to act without relying on unstated chat history. Do not authorize beyond the operator's actual instruction.

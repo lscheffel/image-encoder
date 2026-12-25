@@ -282,3 +282,41 @@ uv run --locked --extra dev python scripts/calibrate_sdr.py --out-dir docs/repor
 - **`perceptual_icc:unavailable_exiftool`:** `exiftool` não encontrado no `PATH`; instale-o para habilitar métricas perceptuais com verificação ICC fail-closed.
 - **`missing_color_space_one_side`:** uma das imagens YUV não possui tag `color_space` (ver `TD-004` em `docs/governance/tech-debt-registry.json`).
 - **`review_required` em `encode run`:** comportamento esperado quando `--allow-uncalibrated-perceptual` não foi declarado ou quando uma propriedade obrigatória do Gate ficou `unknown`.
+
+---
+
+## Desenvolvimento Unificado (GUI + API Loopback — `GUI-3.1`)
+
+### Pré-requisitos
+- Python `>=3.12,<3.15` com `.venv` e extra opcional `[web]` (`uv pip install -e ".[web,dev]"`).
+- Node.js / npm e dependências do frontend instaladas (`cd frontend && npm install`).
+- GNU Make (`make help`).
+
+### Comandos
+
+| Comando | Função |
+| :--- | :--- |
+| `make help` | Lista alvos, variáveis e pré-requisitos |
+| `make dev` | Inicia backend (`127.0.0.1:8765`) e frontend Vite (`127.0.0.1:5173`) juntos usando o catálogo dev fixo |
+| `make dev-backend` | Inicia somente o backend loopback com `--dev-origin` opt-in usando o mesmo catálogo dev fixo |
+| `make dev-frontend` | Inicia somente o Vite dev server com proxy `/api` → backend |
+
+### Variáveis configuráveis
+- `CATALOG` (opcional para `dev` e `dev-backend`) — override do catálogo SQLite dev fixo resolvido automaticamente por `scripts/dev_config.py`:
+  - **Linux/POSIX:** `$XDG_DATA_HOME/image-encoder/dev/catalog.sqlite` (fallback: `~/.local/share/image-encoder/dev/catalog.sqlite`)
+  - **macOS:** `~/Library/Application Support/image-encoder/dev/catalog.sqlite`
+  - **Windows:** `%LOCALAPPDATA%\image-encoder\dev\catalog.sqlite`
+  - Nunca utiliza o diretório de corpus (`$HOME/corpora/image-encoder-corpus`) e nunca cria um banco novo por execução. A CLI `image-encoder serve --catalog <path>` continua exigindo `--catalog` explicitamente.
+- `ROOT` (opcional para `dev` e `dev-backend`) — diretório inicial permitido para `PathGuard`; raízes também podem ser adicionadas pela GUI em `Acervo`.
+- `BACKEND_PORT` (padrão `8765`) e `FRONTEND_PORT` (padrão `5173`).
+
+### Topologia de segurança em desenvolvimento vs produção
+- **Desenvolvimento (`make dev`):** navegador acessa `http://127.0.0.1:5173`; requisições `/api` passam pelo proxy Vite (`changeOrigin: true`, validação de `Host`/`Origin` na borda do proxy, remoção de `X-Forwarded-*`/`Forwarded`). O backend aceita a origem do Vite **apenas** via flag opt-in `--dev-origin` (restrita a `http://127.0.0.1:<port>` ou `http://localhost:<port>`, sem CORS wildcard).
+- **Produção standalone (`image-encoder serve --static-dir frontend/dist`):** compile o frontend (`cd frontend && npm run build`) e passe `--static-dir frontend/dist` ao `image-encoder serve --catalog <path> [--root <path>] --port 0`. O próprio servidor loopback serve HTML/JS/CSS e **apenas** a allowlist explícita de rotas internas SPA (`/`, `/acervo`, `/operacoes`, `/inspecao`, `/sistema`) sob a **mesma origem**, sem `--dev-origin`, sem CDN e sem mascarar rotas `/api/*`, `/assets/*` ou rotas desconhecidas (que retornam JSON `404`). No frontend, a URL é sincronizada via History API e `popstate` (reload direto e Voltar/Avançar restauram o workspace; rotas desconhecidas exibem painel `404`). Se `--static-dir` estiver ausente ou sem `index.html`, o comando falha fechado com erro operacional explícito.
+- **Encerramento:** `Ctrl+C` (`SIGINT`/`SIGTERM`) encerra ambos os processos e seus grupos sem deixar órfãos; falha inesperada em um processo encerra imediatamente o outro. No servidor standalone, `shutdown` aguarda operações com `promotion_active`.
+
+### Solução de problemas
+- **`CATALOG`/`ROOT` ausente:** informe ambos explicitamente na linha de comando.
+- **`frontend/node_modules` ausente:** execute `cd frontend && npm install`.
+- **Extra `[web]` ausente:** execute `uv pip install -e ".[web]"`.
+- **Porta em uso:** defina `BACKEND_PORT` e/ou `FRONTEND_PORT` alternativos.
