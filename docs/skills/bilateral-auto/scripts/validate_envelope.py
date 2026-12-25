@@ -747,10 +747,10 @@ def _validate_findings(findings: Any, profile: Any, result: ValidationResult) ->
     return by_id
 
 
-def _validate_rulings(rulings: Any, result: ValidationResult) -> None:
+def _validate_rulings(rulings: Any, result: ValidationResult) -> set[str]:
     if not isinstance(rulings, list):
         result.add("INVALID_RULINGS", 1, "rulings must be a list.", location="rulings")
-        return
+        return set()
     seen_ids: set[str] = set()
     for idx, item in enumerate(rulings):
         loc = f"rulings[{idx}]"
@@ -793,12 +793,14 @@ def _validate_rulings(rulings: Any, result: ValidationResult) -> None:
                         f"{loc}.linked_findings entry '{ref}' must match {FINDING_ID_RE.pattern}.",
                         location=loc,
                     )
+    return seen_ids
 
 
 def _validate_ledger(
     ledger: Any,
     profile: Any,
     findings_by_id: dict[str, OrderedMapping],
+    ruling_ids: set[str],
     result: ValidationResult,
     canonical_segments_data: dict[str, list[dict[str, Any]]] | None = None,
 ) -> list[OrderedMapping]:
@@ -837,6 +839,9 @@ def _validate_ledger(
         entries = []
 
     compacted_total = 0
+    compacted_finding_refs: set[str] = set()
+    compacted_ruling_refs: set[str] = set()
+    all_segments_verified = True
     for idx, seg in enumerate(segments):
         loc = f"ledger.compacted_segments[{idx}]"
         if not isinstance(seg, OrderedMapping):
@@ -893,6 +898,10 @@ def _validate_ledger(
                     )
             for se in seg_entries:
                 se_ref = se.get("ref_id")
+                if se.get("event_type") in FINDING_LIFECYCLE_EVENTS and isinstance(se_ref, str):
+                    compacted_finding_refs.add(se_ref)
+                elif se.get("event_type") == "ruling_recorded" and isinstance(se_ref, str):
+                    compacted_ruling_refs.add(se_ref)
                 if (
                     se.get("event_type") in FINDING_LIFECYCLE_EVENTS
                     and isinstance(se_ref, str)
@@ -922,6 +931,7 @@ def _validate_ledger(
                     location=loc,
                 )
         else:
+            all_segments_verified = False
             result.add(
                 "DIGEST_UNVERIFIED",
                 3,
@@ -1079,33 +1089,70 @@ def _validate_ledger(
                 location="findings",
             )
 
-    if segments:
-        for fid, fobj in findings_by_id.items():
-            if fobj.get("status") == "OPEN":
-                if fid not in active_opened_refs:
+    known_finding_ids = set(findings_by_id.keys()) | active_opened_refs | compacted_finding_refs
+    known_ruling_ids = set(ruling_ids) | compacted_ruling_refs
+    history_complete = (not segments) or all_segments_verified
+    for idx, entry in enumerate(valid_entries):
+        loc = f"ledger.entries[{idx}]"
+        ev_type = entry.get("event_type")
+        if ev_type == "finding_linked":
+            for lkey in ("ref_id", "linked_from"):
+                lval = entry.get(lkey)
+                if isinstance(lval, str) and FINDING_ID_RE.fullmatch(lval) and lval not in known_finding_ids:
+                    if history_complete:
+                        result.add(
+                            "DANGLING_LEDGER_REF",
+                            3,
+                            f"{loc}.{lkey} '{lval}' does not match any known current or historical finding.",
+                            location=loc,
+                        )
+                    else:
+                        result.add(
+                            "HISTORICAL_REF_UNVERIFIED",
+                            3,
+                            f"{loc}.{lkey} '{lval}' cannot be verified without canonical segment input.",
+                            severity="INFO",
+                            location=loc,
+                        )
+        elif ev_type == "ruling_recorded":
+            rval = entry.get("ref_id")
+            if isinstance(rval, str) and RULING_ID_RE.fullmatch(rval) and rval not in known_ruling_ids:
+                if history_complete:
                     result.add(
-                        "OPEN_FINDING_COMPACTED",
+                        "DANGLING_LEDGER_REF",
                         3,
-                        f"OPEN finding '{fid}' must retain finding_opened in active ledger.entries.",
-                        location="ledger.entries",
+                        f"{loc}.ref_id '{rval}' does not match any known current or historical ruling.",
+                        location=loc,
                     )
-                if fobj.get("linked_from") is not None and fid not in active_linked_refs:
+                else:
                     result.add(
-                        "OPEN_FINDING_COMPACTED",
+                        "HISTORICAL_REF_UNVERIFIED",
                         3,
-                        f"Linked OPEN finding '{fid}' must retain finding_linked in active ledger.entries.",
-                        location="ledger.entries",
+                        f"{loc}.ref_id '{rval}' cannot be verified without canonical segment input.",
+                        severity="INFO",
+                        location=loc,
                     )
 
+    for fid, fobj in findings_by_id.items():
+        if fobj.get("status") == "OPEN":
+            if fid not in active_opened_refs:
+                result.add(
+                    "OPEN_FINDING_COMPACTED",
+                    3,
+                    f"OPEN finding '{fid}' must retain finding_opened in active ledger.entries.",
+                    location="ledger.entries",
+                )
+            if fobj.get("linked_from") is not None and fid not in active_linked_refs:
+                result.add(
+                    "OPEN_FINDING_COMPACTED",
+                    3,
+                    f"Linked OPEN finding '{fid}' must retain finding_linked in active ledger.entries.",
+                    location="ledger.entries",
+                )
+
     if isinstance(entries_count, int) and not isinstance(entries_count, bool):
-        expected_local = len(entries) + compacted_total
-        seqs = [
-            e.get("seq")
-            for e in valid_entries
-            if isinstance(e.get("seq"), int) and not isinstance(e.get("seq"), bool)
-        ]
-        cumulative_match = bool(seqs) and min(seqs) > 1 and entries_count == max(seqs)
-        if entries_count < expected_local or (entries_count > expected_local and not cumulative_match):
+        expected_total = len(entries) + compacted_total
+        if entries_count != expected_total:
             result.add(
                 "INVALID_LEDGER",
                 3,
@@ -1334,9 +1381,7 @@ def _validate_pairwise(
                 and isinstance(curr_auth.get("authorized_operations"), list)
                 else set()
             )
-            stage_authorized = any(
-                op in auth_ops for op in ("git_add", "stage", "edit_allowed_paths", "edit_files")
-            )
+            stage_authorized = any(op in auth_ops for op in ("git_add", "stage"))
             edit_authorized = any(
                 op in auth_ops
                 for op in ("edit_allowed_paths", "edit_files", "write_files", "edit_validator_and_tests")
@@ -1668,9 +1713,9 @@ def validate_envelope(
 
     _validate_authorization(env.get("authorization"), result)
     findings_by_id = _validate_findings(env.get("findings"), profile, result)
-    _validate_rulings(env.get("rulings"), result)
+    ruling_ids = _validate_rulings(env.get("rulings"), result)
     ledger_entries = _validate_ledger(
-        env.get("ledger"), profile, findings_by_id, result, canonical_segments_data
+        env.get("ledger"), profile, findings_by_id, ruling_ids, result, canonical_segments_data
     )
 
     if previous_text is not None:

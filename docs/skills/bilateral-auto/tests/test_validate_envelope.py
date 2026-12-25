@@ -440,10 +440,13 @@ class TestHistoricalLevel3AndSchema(unittest.TestCase):
         self.assertTrue(r_leg.legacy_read_only)
         self.assertIn("stream_id", r_leg.skipped_checks)
 
-        for name in ("chatgpt-to-gemini-handoff.md", "gemini-to-chatgpt-return.md"):
-            text = (EXAMPLES_DIR / name).read_text(encoding="utf-8")
-            res = ve.validate_envelope(text)
-            self.assertTrue(res.valid, f"{name}: {res.to_dict()}")
+        handoff_res = ve.validate_envelope((EXAMPLES_DIR / "chatgpt-to-gemini-handoff.md").read_text("utf-8"))
+        self.assertTrue(handoff_res.valid, handoff_res.to_dict())
+
+        # Standalone example declares entries_count=3 while carrying only LED-002..003 (2 entries)
+        return_res = ve.validate_envelope((EXAMPLES_DIR / "gemini-to-chatgpt-return.md").read_text("utf-8"))
+        self.assertFalse(return_res.valid)
+        self.assertEqual(return_res.error_codes, ["INVALID_LEDGER"])
 
 
 class TestAudit078Regressions(unittest.TestCase):
@@ -917,6 +920,93 @@ class TestAudit082Regressions(unittest.TestCase):
             + _make_envelope("bilateral_return", "TAKER")
         )
         self.assertIn("AMBIGUOUS_ENVELOPE_BLOCKS", ve.validate_envelope(md).error_codes)
+
+
+class TestAudit084Regressions(unittest.TestCase):
+    def test_edit_does_not_authorize_staging_aud_084_001(self) -> None:
+        wt_prev = (
+            "    worktree_state:\n"
+            '      status: "DIRTY"\n'
+            '      staged: []\n'
+            '      unstaged: ["a.py"]\n'
+            "      untracked: []\n"
+            "      preexisting_wip_preserved: true\n"
+        )
+        wt_curr = (
+            "    worktree_state:\n"
+            '      status: "DIRTY"\n'
+            '      staged: ["a.py"]\n'
+            "      unstaged: []\n"
+            "      untracked: []\n"
+            "      preexisting_wip_preserved: true\n"
+        )
+        auth_edit_only = (
+            "  authorization:\n"
+            '    status: "OPERATOR_AUTHORIZED"\n'
+            "    required_for_next_action: false\n"
+            '    operator_declaration_ref: "op-ref"\n'
+            '    authorized_operations: ["edit_files", "edit_allowed_paths"]\n'
+            "    gated_operations: []\n"
+            '    scope: ["a.py"]\n'
+            "    prohibited: []\n"
+        )
+        prev = _make_envelope("bilateral_handoff", "GIVER", worktree_block=wt_prev)
+        curr = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            worktree_block=wt_curr,
+            auth_block=auth_edit_only,
+        )
+        self.assertIn("WIP_PATH_MOVED", ve.validate_envelope(curr, previous_text=prev).error_codes)
+
+    def test_open_finding_requires_opened_without_segments_aud_084_002(self) -> None:
+        f_open = (
+            "  findings:\n"
+            '    - id: "AUD-001"\n'
+            "      linked_from: null\n"
+            '      severity: "MINOR"\n'
+            '      classification: "IMPROVEMENT"\n'
+            '      claim: "Open"\n'
+            '      evidence: "a.py:1"\n'
+            '      impact: "Low"\n'
+            '      status: "OPEN"\n'
+            '      authored_by: "GEMINI"\n'
+            "      implemented_by: null\n"
+            "      verified_by: null\n"
+        )
+        res = ve.validate_envelope(_make_envelope(findings_block=f_open))
+        self.assertIn("OPEN_FINDING_COMPACTED", res.error_codes)
+
+    def test_dangling_historical_refs_and_exact_count_aud_084_003_004(self) -> None:
+        ledger = (
+            "  ledger:\n"
+            "    entries_count: 3\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-002"\n'
+            "        seq: 2\n"
+            '        event_type: "finding_linked"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Dangling"\n'
+            '        ref_id: "AUD-002"\n'
+            '        linked_from: "AUD-001"\n'
+            '      - entry_id: "LED-003"\n'
+            "        seq: 3\n"
+            '        event_type: "ruling_recorded"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Dangling ruling"\n'
+            '        ref_id: "DEC-099"\n'
+            '        authority: "TECHNICAL_ADJUDICATION"\n'
+            '        decision: "APPROVED"\n'
+        )
+        res = ve.validate_envelope(_make_envelope(ledger_block=ledger))
+        self.assertIn("DANGLING_LEDGER_REF", res.error_codes)
+        # max(seq)=3 must NOT override entries_count != len(entries)+compacted_total (2)
+        self.assertIn("INVALID_LEDGER", res.error_codes)
 
 
 if __name__ == "__main__":
