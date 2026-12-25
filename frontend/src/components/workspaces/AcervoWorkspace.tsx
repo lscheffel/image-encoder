@@ -473,20 +473,24 @@ export function AcervoWorkspace({
         ) : catalogStatus ? (
           <div className="flex flex-col gap-3 text-xs">
             {counts && Object.keys(counts).length > 0 && (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {Object.entries(counts).map(([key, value]) => (
-                  <div
-                    key={key}
-                    className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
-                  >
-                    <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                      {key}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="catalog-detail-counts">
+                {Object.entries(counts).map(([key, value]) => {
+                  const displayValue =
+                    typeof value === "number" && Number.isFinite(value) ? value : "Indisponível";
+                  return (
+                    <div
+                      key={key}
+                      className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
+                    >
+                      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                        {key}
+                      </div>
+                      <div className="font-mono text-sm font-semibold text-[var(--text-primary)]">
+                        {displayValue}
+                      </div>
                     </div>
-                    <div className="font-mono text-sm font-semibold text-[var(--text-primary)]">
-                      {value}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
             <details className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2">

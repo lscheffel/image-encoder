@@ -367,8 +367,14 @@ describe("GUI-4 Acervo and System workspaces", () => {
     expect(screen.getByTestId("slot-workspace-viewport")).toHaveTextContent("99");
   });
 
-  it("shows Indisponível when counts.assets is null, non-numeric, or non-finite", async () => {
-    const cases: Array<unknown> = [null, "12", Number.NaN, Number.POSITIVE_INFINITY];
+  it("shows Indisponível when counts.assets is null, non-numeric, or non-finite and sanitizes detail values", async () => {
+    const cases: Array<unknown> = [
+      null,
+      "12",
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+    ];
     for (const invalidValue of cases) {
       const fetchMock = makeMockFetch({
         roots: [],
@@ -384,7 +390,7 @@ describe("GUI-4 Acervo and System workspaces", () => {
             warnings: [],
             errors: [],
           });
-          // Inject non-JSON-serializable values (NaN/Infinity) as runtime objects.
+          // Inject non-JSON-serializable values (NaN/Infinity/-Infinity) as runtime objects.
           Object.defineProperty(resp, "json", {
             value: async () => ({
               schema_version: "1.0",
@@ -409,6 +415,12 @@ describe("GUI-4 Acervo and System workspaces", () => {
 
       await screen.findByTestId("acervo-empty-roots");
       expect(screen.getByTestId("kpi-catalog-value")).toHaveTextContent("Indisponível");
+      const details = screen.getByTestId("catalog-detail-counts");
+      expect(details).toHaveTextContent("assets");
+      expect(details).toHaveTextContent("Indisponível");
+      expect(details).toHaveTextContent("blobs");
+      expect(details).toHaveTextContent("7");
+      expect(details.textContent).not.toMatch(/NaN|Infinity/);
       unmount();
     }
   });
