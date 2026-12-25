@@ -341,4 +341,75 @@ describe("GUI-4 Acervo and System workspaces", () => {
     expect(screen.getByTestId("kpi-review-value")).toHaveTextContent("5");
     expect(screen.getByTestId("acervo-overview-kpis")).toHaveTextContent("estimativa");
   });
+
+  it("shows Indisponível when counts.assets is absent while preserving other counts in detail panel", async () => {
+    const fetchMock = makeMockFetch({
+      roots: [],
+      catalogStatus: () =>
+        jsonResponse({
+          schema_version: "1.0",
+          command: "catalog.status",
+          ok: true,
+          exit_code: 0,
+          dry_run: false,
+          summary: {},
+          data: { catalog_path: "/tmp/catalog.sqlite", schema_version: 4, counts: { blobs: 99 } },
+          warnings: [],
+          errors: [],
+        }),
+    });
+    const client = new LoopbackApiClient({ fetchImpl: fetchMock as unknown as typeof fetch });
+    render(<App apiClient={client} />);
+
+    await screen.findByTestId("acervo-empty-roots");
+    expect(screen.getByTestId("kpi-catalog-value")).toHaveTextContent("Indisponível");
+    expect(screen.getByTestId("slot-workspace-viewport")).toHaveTextContent("blobs");
+    expect(screen.getByTestId("slot-workspace-viewport")).toHaveTextContent("99");
+  });
+
+  it("shows Indisponível when counts.assets is null, non-numeric, or non-finite", async () => {
+    const cases: Array<unknown> = [null, "12", Number.NaN, Number.POSITIVE_INFINITY];
+    for (const invalidValue of cases) {
+      const fetchMock = makeMockFetch({
+        roots: [],
+        catalogStatus: () => {
+          const resp = jsonResponse({
+            schema_version: "1.0",
+            command: "catalog.status",
+            ok: true,
+            exit_code: 0,
+            dry_run: false,
+            summary: {},
+            data: { catalog_path: "/tmp/catalog.sqlite", counts: { blobs: 7 } },
+            warnings: [],
+            errors: [],
+          });
+          // Inject non-JSON-serializable values (NaN/Infinity) as runtime objects.
+          Object.defineProperty(resp, "json", {
+            value: async () => ({
+              schema_version: "1.0",
+              command: "catalog.status",
+              ok: true,
+              exit_code: 0,
+              dry_run: false,
+              summary: {},
+              data: {
+                catalog_path: "/tmp/catalog.sqlite",
+                counts: { assets: invalidValue, blobs: 7 },
+              },
+              warnings: [],
+              errors: [],
+            }),
+          });
+          return resp;
+        },
+      });
+      const client = new LoopbackApiClient({ fetchImpl: fetchMock as unknown as typeof fetch });
+      const { unmount } = render(<App apiClient={client} />);
+
+      await screen.findByTestId("acervo-empty-roots");
+      expect(screen.getByTestId("kpi-catalog-value")).toHaveTextContent("Indisponível");
+      unmount();
+    }
+  });
 });

@@ -228,12 +228,11 @@ export function AcervoWorkspace({
   const counts = catalogStatus?.counts;
   const accessibleRootsCount = roots.filter((r) => r.accessible).length;
   const inaccessibleRootsCount = roots.length - accessibleRootsCount;
-  const primaryCountEntry =
-    counts && typeof counts.assets === "number"
-      ? { label: "Ativos no catálogo", value: counts.assets }
-      : counts && Object.keys(counts).length > 0
-        ? { label: Object.keys(counts)[0]!, value: Object.values(counts)[0]! }
-        : null;
+  const rawAssetsCount: unknown = counts?.assets;
+  const validAssetsCount =
+    typeof rawAssetsCount === "number" && Number.isFinite(rawAssetsCount)
+      ? rawAssetsCount
+      : null;
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
@@ -264,14 +263,26 @@ export function AcervoWorkspace({
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[var(--text-secondary)]">
-              {primaryCountEntry ? primaryCountEntry.label : "Catálogo"}
+              Ativos no catálogo
             </span>
             <StatusBadge
               tone={
-                catalogError ? "non_operational" : loading && !catalogStatus ? "info" : "operational"
+                catalogError
+                  ? "non_operational"
+                  : loading && !catalogStatus
+                    ? "info"
+                    : validAssetsCount !== null
+                      ? "operational"
+                      : "non_operational"
               }
               label={
-                catalogError ? "indisponível" : loading && !catalogStatus ? "consultando" : "ativo"
+                catalogError
+                  ? "indisponível"
+                  : loading && !catalogStatus
+                    ? "consultando"
+                    : validAssetsCount !== null
+                      ? "ativo"
+                      : "indisponível"
               }
             />
           </div>
@@ -284,8 +295,8 @@ export function AcervoWorkspace({
               ? "—"
               : loading && !catalogStatus
                 ? "…"
-                : primaryCountEntry
-                  ? primaryCountEntry.value
+                : validAssetsCount !== null
+                  ? validAssetsCount
                   : "Indisponível"}
           </div>
           <p className="mt-1 text-[11px] text-[var(--text-muted)]">
