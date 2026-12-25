@@ -18,6 +18,8 @@ function makeMockFetch(handlers: {
   removeRoot?: (rootId: string) => Response;
   doctor?: () => Response;
   profiles?: () => Response;
+  reviewQueue?: () => Response;
+  catalogStatus?: () => Response;
 }) {
   let currentRoots = [...(handlers.roots ?? [])];
   const fn = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -65,6 +67,7 @@ function makeMockFetch(handlers: {
       return jsonResponse({ removed: true, root_id: rid });
     }
     if (url.endsWith("/api/v1/catalog/status")) {
+      if (handlers.catalogStatus) return handlers.catalogStatus();
       return jsonResponse({
         schema_version: "1.0",
         command: "catalog.status",
@@ -72,7 +75,29 @@ function makeMockFetch(handlers: {
         exit_code: 0,
         dry_run: false,
         summary: {},
-        data: { catalog_path: "/tmp/catalog.sqlite", counts: { assets: 12 } },
+        data: { catalog_path: "/tmp/catalog.sqlite", schema_version: 4, counts: { assets: 12 } },
+        warnings: [],
+        errors: [],
+      });
+    }
+    if (url.includes("/api/v1/inspection/review-queue")) {
+      if (handlers.reviewQueue) return handlers.reviewQueue();
+      return jsonResponse({
+        schema_version: "1.0",
+        command: "gate.review_queue",
+        ok: true,
+        exit_code: 0,
+        dry_run: false,
+        summary: {},
+        data: {
+          items: [],
+          next_cursor: null,
+          total_estimate: 5,
+          snapshot_ts: "2026-12-25T00:00:00Z",
+          consistency: "per_page_read_snapshot",
+          query_fingerprint_sha256: "abc",
+          assurance_scope: "structural_only",
+        },
         warnings: [],
         errors: [],
       });
@@ -120,6 +145,7 @@ function makeMockFetch(handlers: {
 
 describe("GUI-4 Acervo and System workspaces", () => {
   beforeEach(() => {
+    window.history.replaceState(null, "", "/");
     localStorage.clear();
     sessionStorage.clear();
   });
@@ -236,5 +262,83 @@ describe("GUI-4 Acervo and System workspaces", () => {
     expect(screen.getByText("exiftool")).toBeInTheDocument();
     expect(screen.getByTestId("slot-workspace-viewport")).toHaveTextContent("structural_only");
     expect(screen.getByTestId("slot-workspace-viewport")).toHaveTextContent("non_operational");
+    expect(screen.getByTestId("slot-workspace-viewport")).toHaveTextContent("parameters_calibrated = false");
+  });
+
+  it("renders Acervo overview KPIs with explicit estimate label, null handling, and accessible/inaccessible roots", async () => {
+    const roots: RootEntry[] = [
+      {
+        root_id: "r-ok",
+        path: "/home/u/ok",
+        label: "OK",
+        source: "gui",
+        accessible: true,
+        removable: true,
+        active_leases: 0,
+        resolved_from_symlink: false,
+        redundant_under: null,
+      },
+      {
+        root_id: "r-bad",
+        path: "/home/u/offline",
+        label: "Offline",
+        source: "cli",
+        accessible: false,
+        removable: false,
+        active_leases: 0,
+        resolved_from_symlink: false,
+        redundant_under: null,
+      },
+    ];
+    const fetchMock = makeMockFetch({
+      roots,
+      reviewQueue: () =>
+        jsonResponse({
+          schema_version: "1.0",
+          command: "gate.review_queue",
+          ok: true,
+          exit_code: 0,
+          dry_run: false,
+          summary: {},
+          data: {
+            items: [],
+            next_cursor: null,
+            total_estimate: null,
+            snapshot_ts: "2026-12-25T00:00:00Z",
+            consistency: "per_page_read_snapshot",
+            query_fingerprint_sha256: "abc",
+            assurance_scope: "structural_only",
+          },
+          warnings: [],
+          errors: [],
+        }),
+    });
+    const client = new LoopbackApiClient({ fetchImpl: fetchMock as unknown as typeof fetch });
+    render(<App apiClient={client} />);
+
+    expect(await screen.findByTestId("kpi-catalog-value")).toHaveTextContent("12");
+    expect(screen.getByTestId("kpi-roots-value")).toHaveTextContent("2");
+    expect(screen.getByTestId("acervo-overview-kpis")).toHaveTextContent("1 acessível(is) · 1 inacessível(is)");
+    expect(screen.getByTestId("kpi-review-value")).toHaveTextContent("Indisponível");
+
+    // Navigation-only next steps do not submit operations.
+    const opsButtons = screen.getAllByRole("button", { name: /Ir para Operações/i });
+    fireEvent.click(opsButtons[0]!);
+    expect(screen.getByRole("heading", { name: "Operações" })).toBeInTheDocument();
+  });
+
+  it("handles partial catalog error honestly without showing zero", async () => {
+    const fetchMock = makeMockFetch({
+      roots: [],
+      catalogStatus: () =>
+        jsonResponse({ errors: [{ code: "catalog_unavailable", message: "offline" }] }, 503),
+    });
+    const client = new LoopbackApiClient({ fetchImpl: fetchMock as unknown as typeof fetch });
+    render(<App apiClient={client} />);
+
+    await screen.findByTestId("acervo-empty-roots");
+    expect(screen.getByTestId("kpi-catalog-value")).toHaveTextContent("—");
+    expect(screen.getByTestId("kpi-review-value")).toHaveTextContent("5");
+    expect(screen.getByTestId("acervo-overview-kpis")).toHaveTextContent("estimativa");
   });
 });

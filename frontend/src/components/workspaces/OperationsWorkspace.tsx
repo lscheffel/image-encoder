@@ -526,17 +526,19 @@ export function OperationsWorkspace({ apiClient }: { apiClient: LoopbackApiClien
           <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
             <span>Raízes autorizadas:</span>
             {roots.map((r) => (
-              <button
+              <Button
                 key={r.root_id}
                 type="button"
+                variant="secondary"
+                size="sm"
+                className="h-6 px-1.5 font-mono text-[10px]"
                 onClick={() => {
                   if (kind === "scan") setScanRootDir(r.path);
                   else if (kind === "archive") setArchiveDir(r.path);
                 }}
-                className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 {r.path}
-              </button>
+              </Button>
             ))}
           </div>
         )}

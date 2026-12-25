@@ -28,28 +28,28 @@ export const WORKSPACE_ITEMS: WorkspaceNavItem[] = [
     id: "acervo",
     label: "Acervo",
     shortcut: "1",
-    description: "Catálogo local, ativos e linhagem (GUI-4)",
+    description: "Visão geral do catálogo e pastas autorizadas",
     icon: FolderArchive,
   },
   {
     id: "operacoes",
     label: "Operações",
     shortcut: "2",
-    description: "Execução, SSE e cancelamento cooperativo (GUI-5)",
+    description: "Executar varreduras, ingestão, dedup e conversão",
     icon: Activity,
   },
   {
     id: "inspecao",
     label: "Inspeção",
     shortcut: "3",
-    description: "Fila review_required, avisos e handoff (GUI-6)",
+    description: "Revisar alertas de qualidade, derivações e handoffs",
     icon: SearchCheck,
   },
   {
     id: "sistema",
     label: "Sistema",
     shortcut: "4",
-    description: "Doctor, ferramentas, perfis e invariantes (GUI-4)",
+    description: "Diagnóstico local, ferramentas e perfis",
     icon: MonitorCog,
   },
 ];
@@ -130,7 +130,14 @@ export function AppShell({
           <span className="truncate text-sm font-medium text-[var(--text-primary)]">
             {currentMeta.label}
           </span>
-          <StatusBadge tone="uncalibrated" label={CURRENT_GOVERNANCE_SNAPSHOT.assurance_scope} />
+          <StatusBadge
+            tone="uncalibrated"
+            label="Garantia estrutural"
+            className="whitespace-nowrap"
+          />
+          <span className="sr-only">
+            Escopo {CURRENT_GOVERNANCE_SNAPSHOT.assurance_scope}, perfis não calibrados, HDR não operacional
+          </span>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -185,6 +192,8 @@ export function AppShell({
           const active = item.id === activeWorkspace;
           return (
             <Tooltip key={item.id} content={`${item.label} (${item.shortcut})`}>
+              {/* Justified native button exception: icon-only ActivityRail slot requiring
+                  aria-current="page" and Radix TooltipPrimitive.Trigger asChild forwarding. */}
               <button
                 type="button"
                 aria-label={item.label}
@@ -227,16 +236,13 @@ export function AppShell({
       {/* Slot 5: StatusFooter */}
       <footer
         data-testid="slot-status-footer"
-        className="col-span-full flex items-center justify-between gap-4 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)] px-3 font-mono text-[11px] text-[var(--text-muted)]"
+        className="col-span-full flex items-center justify-between gap-4 border-t border-[var(--border-subtle)] bg-[var(--surface-panel)] px-3 text-[11px] text-[var(--text-muted)]"
       >
         <div className="flex items-center gap-3 overflow-hidden">
-          <span className="truncate">scope: {CURRENT_GOVERNANCE_SNAPSHOT.assurance_scope}</span>
-          <span className="hidden sm:inline">calibrated: false</span>
-          <span className="hidden md:inline">hdr_strict: non_operational</span>
+          <span className="truncate">Sessão local isolada (sem persistência em navegador)</span>
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <span>theme: {theme}</span>
-          <span>loopback: standalone</span>
+          <span>Tema: {THEME_META[theme].label}</span>
         </div>
       </footer>
     </div>
