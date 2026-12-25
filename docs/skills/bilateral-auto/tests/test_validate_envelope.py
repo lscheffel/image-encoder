@@ -1108,5 +1108,119 @@ class TestAudit086Regressions(unittest.TestCase):
         self.assertTrue(res.valid, res.to_dict())
 
 
+class TestAudit088Regressions(unittest.TestCase):
+    def test_reclassification_without_prior_severity_aud_088_002(self) -> None:
+        f_mat = (
+            "  findings:\n"
+            '    - id: "AUD-001"\n'
+            "      linked_from: null\n"
+            '      severity: "MATERIAL"\n'
+            '      classification: "CONFIRMED_DEFECT"\n'
+            '      claim: "Severity tracked"\n'
+            '      evidence: "a.py:1"\n'
+            '      impact: "Medium"\n'
+            '      status: "RESOLVED"\n'
+            '      authored_by: "GEMINI"\n'
+            "      implemented_by: null\n"
+            "      verified_by: null\n"
+        )
+        ledger_no_open = (
+            "  ledger:\n"
+            "    entries_count: 1\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "finding_reclassified"\n'
+            '        actor: "CHATGPT"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Missing opening"\n'
+            '        ref_id: "AUD-001"\n'
+            '        from_severity: "MINOR"\n'
+            '        to_severity: "MATERIAL"\n'
+        )
+        res = ve.validate_envelope(_make_envelope(findings_block=f_mat, ledger_block=ledger_no_open))
+        self.assertIn("MISSING_PRIOR_SEVERITY", res.error_codes)
+
+        # With verified compacted prefix carrying finding_opened -> passes
+        seg_entries = [
+            {
+                "entry_id": "LED-001",
+                "seq": 1,
+                "event_type": "finding_opened",
+                "ref_id": "AUD-001",
+                "severity": "MINOR",
+            }
+        ]
+        digest = ve.compute_canonical_segment_digest(seg_entries)
+        ledger_compacted = (
+            "  ledger:\n"
+            "    entries_count: 2\n"
+            "    compacted_segments:\n"
+            '      - segment_id: "SEG-001"\n'
+            '        first_entry_id: "LED-001"\n'
+            '        last_entry_id: "LED-001"\n'
+            "        entry_count: 1\n"
+            '        canonical_format: "json-utf8-sortkeys-compact-v1"\n'
+            f'        digest_sha256: "{digest}"\n'
+            "    entries:\n"
+            '      - entry_id: "LED-002"\n'
+            "        seq: 2\n"
+            '        event_type: "finding_reclassified"\n'
+            '        actor: "CHATGPT"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Escalated"\n'
+            '        ref_id: "AUD-001"\n'
+            '        from_severity: "MINOR"\n'
+            '        to_severity: "MATERIAL"\n'
+        )
+        r_ver = ve.validate_envelope(
+            _make_envelope(findings_block=f_mat, ledger_block=ledger_compacted),
+            canonical_segments_data={"SEG-001": seg_entries},
+        )
+        self.assertTrue(r_ver.valid, r_ver.to_dict())
+
+        # Without canonical input -> explicit SEVERITY_HISTORY_UNVERIFIED INFO
+        r_unv = ve.validate_envelope(_make_envelope(findings_block=f_mat, ledger_block=ledger_compacted))
+        self.assertIn("SEVERITY_HISTORY_UNVERIFIED", [d.code for d in r_unv.diagnostics])
+
+    def test_active_ruling_recorded_identity_aud_088_001(self) -> None:
+        r_block = (
+            "  rulings:\n"
+            '    - id: "DEC-001"\n'
+            '      authority: "TECHNICAL_ADJUDICATION"\n'
+            '      subject: "Topic"\n'
+            '      decision: "APPROVED"\n'
+            '      rationale: "Basis"\n'
+            "      linked_findings: []\n"
+        )
+        ledger = (
+            "  ledger:\n"
+            "    entries_count: 2\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "ruling_recorded"\n'
+            '        actor: "CHATGPT"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Initial"\n'
+            '        ref_id: "DEC-001"\n'
+            '        authority: "TECHNICAL_ADJUDICATION"\n'
+            '        decision: "APPROVED"\n'
+            '      - entry_id: "LED-002"\n'
+            "        seq: 2\n"
+            '        event_type: "ruling_recorded"\n'
+            '        actor: "CHATGPT"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Follow-up"\n'
+            '        ref_id: "DEC-001"\n'
+            '        authority: "TECHNICAL_ADJUDICATION"\n'
+            '        decision: "APPROVED"\n'
+        )
+        r_ok = ve.validate_envelope(_make_envelope(rulings_block=r_block, ledger_block=ledger))
+        self.assertTrue(r_ok.valid)
+
+
 if __name__ == "__main__":
     unittest.main()
