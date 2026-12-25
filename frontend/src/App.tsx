@@ -135,7 +135,7 @@ export function App({ apiClient }: { apiClient?: LoopbackApiClient }) {
         contextOpen={contextOpen}
         onToggleContext={() => setContextOpen((prev) => !prev)}
         onOpenPalette={() => setPaletteOpen(true)}
-        contextPanel={<ContextSummaryPanel workspace={shellWorkspace} />}
+        contextPanel={<ContextSummaryPanel workspace={shellWorkspace} onNavigate={navigateTo} />}
       >
         {route === "not_found" ? (
           <div className="mx-auto max-w-2xl" data-testid="route-not-found">
@@ -155,7 +155,7 @@ export function App({ apiClient }: { apiClient?: LoopbackApiClient }) {
             </Panel>
           </div>
         ) : (
-          <WorkspaceView workspace={route} apiClient={client} />
+          <WorkspaceView workspace={route} apiClient={client} onNavigate={navigateTo} />
         )}
       </AppShell>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} actions={actions} />

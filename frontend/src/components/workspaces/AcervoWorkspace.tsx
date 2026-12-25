@@ -1,8 +1,14 @@
-import { FolderOpen, FolderPlus, RefreshCw, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  FolderOpen,
+  FolderPlus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ApiClientError, type LoopbackApiClient } from "../../api/client";
-import type { CatalogStatusData, RootEntry } from "../../api/contracts";
-import { Panel, StatusBadge } from "../ui/primitives";
+import type { CatalogStatusData, RootEntry, WorkspaceId } from "../../api/contracts";
+import { Button, Input, Panel, StatusBadge } from "../ui/primitives";
 
 interface FeedbackState {
   tone: "operational" | "uncalibrated" | "non_operational" | "info";
@@ -73,10 +79,21 @@ function describeApiError(err: unknown, fallback: string): FeedbackState {
   };
 }
 
-export function AcervoWorkspace({ apiClient }: { apiClient: LoopbackApiClient }) {
+export function AcervoWorkspace({
+  apiClient,
+  onNavigate,
+}: {
+  apiClient: LoopbackApiClient;
+  onNavigate?: (workspace: WorkspaceId) => void;
+}) {
   const [roots, setRoots] = useState<RootEntry[]>([]);
+  const [rootsError, setRootsError] = useState<string | null>(null);
   const [catalogStatus, setCatalogStatus] = useState<CatalogStatusData | null>(null);
   const [catalogError, setCatalogError] = useState<string | null>(null);
+  const [reviewEstimate, setReviewEstimate] = useState<number | null>(null);
+  const [reviewEstimateState, setReviewEstimateState] = useState<
+    "loading" | "ready" | "unavailable"
+  >("loading");
   const [loading, setLoading] = useState(true);
   const [picking, setPicking] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -87,15 +104,23 @@ export function AcervoWorkspace({ apiClient }: { apiClient: LoopbackApiClient })
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setRootsError(null);
     setCatalogError(null);
-    const [rootsRes, statusRes] = await Promise.allSettled([
+    setReviewEstimateState("loading");
+    const [rootsRes, statusRes, reviewRes] = await Promise.allSettled([
       apiClient.listRoots(),
       apiClient.getCatalogStatus(),
+      apiClient.getReviewQueue({ limit: 1 }),
     ]);
 
     if (rootsRes.status === "fulfilled") {
       setRoots(rootsRes.value.roots);
     } else {
+      const msg =
+        rootsRes.reason instanceof Error
+          ? rootsRes.reason.message
+          : "Falha ao carregar raízes autorizadas.";
+      setRootsError(msg);
       setFeedback(describeApiError(rootsRes.reason, "Falha ao carregar raízes autorizadas"));
     }
 
@@ -104,6 +129,20 @@ export function AcervoWorkspace({ apiClient }: { apiClient: LoopbackApiClient })
     } else {
       const err = statusRes.reason;
       setCatalogError(err instanceof Error ? err.message : "Falha ao consultar o catálogo.");
+    }
+
+    if (reviewRes.status === "fulfilled") {
+      const estimate = reviewRes.value.data?.total_estimate;
+      if (typeof estimate === "number" && Number.isFinite(estimate)) {
+        setReviewEstimate(estimate);
+        setReviewEstimateState("ready");
+      } else {
+        setReviewEstimate(null);
+        setReviewEstimateState("unavailable");
+      }
+    } else {
+      setReviewEstimate(null);
+      setReviewEstimateState("unavailable");
     }
     setLoading(false);
   }, [apiClient]);
@@ -187,6 +226,13 @@ export function AcervoWorkspace({ apiClient }: { apiClient: LoopbackApiClient })
   };
 
   const counts = catalogStatus?.counts;
+  const accessibleRootsCount = roots.filter((r) => r.accessible).length;
+  const inaccessibleRootsCount = roots.length - accessibleRootsCount;
+  const rawAssetsCount: unknown = counts?.assets;
+  const validAssetsCount =
+    typeof rawAssetsCount === "number" && Number.isFinite(rawAssetsCount)
+      ? rawAssetsCount
+      : null;
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-4">
@@ -196,17 +242,205 @@ export function AcervoWorkspace({ apiClient }: { apiClient: LoopbackApiClient })
             Acervo
           </h1>
           <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-            Catálogo fixo local e gerenciamento de raízes de imagens autorizadas pelo backend.
+            Visão geral do catálogo local, fila de revisão e pastas autorizadas na sessão.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-        >
+        <Button type="button" variant="secondary" size="sm" onClick={() => void loadData()}>
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           Atualizar
-        </button>
+        </Button>
+      </div>
+
+      {/* Visão Geral — resumo conciso sem duplicar os detalhes dos painéis */}
+      <div
+        className="grid gap-3 sm:grid-cols-3"
+        data-testid="acervo-overview-kpis"
+        aria-label="Resumo operacional do acervo"
+      >
+        <div
+          className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-panel)]"
+          style={{ padding: "var(--space-card)" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
+              Ativos no catálogo
+            </span>
+            <StatusBadge
+              tone={
+                catalogError
+                  ? "non_operational"
+                  : loading && !catalogStatus
+                    ? "info"
+                    : validAssetsCount !== null
+                      ? "operational"
+                      : "non_operational"
+              }
+              label={
+                catalogError
+                  ? "indisponível"
+                  : loading && !catalogStatus
+                    ? "consultando"
+                    : validAssetsCount !== null
+                      ? "ativo"
+                      : "indisponível"
+              }
+            />
+          </div>
+          <div
+            className="mt-2 font-mono font-semibold text-[var(--text-primary)]"
+            style={{ fontSize: "var(--text-kpi)" }}
+            data-testid="kpi-catalog-value"
+          >
+            {catalogError
+              ? "—"
+              : loading && !catalogStatus
+                ? "…"
+                : validAssetsCount !== null
+                  ? validAssetsCount
+                  : "Indisponível"}
+          </div>
+          <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+            {catalogError
+              ? "Não foi possível ler o catálogo local."
+              : catalogStatus?.schema_version != null
+                ? `Esquema v${String(catalogStatus.schema_version)} · somente leitura`
+                : "Estado atual retornado pelo catálogo fixo"}
+          </p>
+        </div>
+
+        <div
+          className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-panel)]"
+          style={{ padding: "var(--space-card)" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
+              Raízes autorizadas
+            </span>
+            <StatusBadge
+              tone={
+                rootsError
+                  ? "non_operational"
+                  : inaccessibleRootsCount > 0
+                    ? "uncalibrated"
+                    : roots.length > 0
+                      ? "operational"
+                      : "info"
+              }
+              label={
+                rootsError
+                  ? "indisponível"
+                  : inaccessibleRootsCount > 0
+                    ? `${inaccessibleRootsCount} inacessível`
+                    : roots.length > 0
+                      ? "acessíveis"
+                      : "nenhuma"
+              }
+            />
+          </div>
+          <div
+            className="mt-2 font-mono font-semibold text-[var(--text-primary)]"
+            style={{ fontSize: "var(--text-kpi)" }}
+            data-testid="kpi-roots-value"
+          >
+            {rootsError ? "—" : loading && roots.length === 0 ? "…" : roots.length}
+          </div>
+          <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+            {rootsError
+              ? "Falha ao consultar as raízes da sessão."
+              : roots.length === 0
+                ? "Autorize uma pasta para varrer, ingerir ou converter."
+                : `${accessibleRootsCount} acessível(is) · ${inaccessibleRootsCount} inacessível(is)`}
+          </p>
+        </div>
+
+        <div
+          className="rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-panel)]"
+          style={{ padding: "var(--space-card)" }}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
+              Fila de revisão
+            </span>
+            <StatusBadge
+              tone={
+                reviewEstimateState === "unavailable"
+                  ? "non_operational"
+                  : reviewEstimate !== null && reviewEstimate > 0
+                    ? "uncalibrated"
+                    : reviewEstimateState === "loading"
+                      ? "info"
+                      : "operational"
+              }
+              label={
+                reviewEstimateState === "unavailable"
+                  ? "indisponível"
+                  : reviewEstimateState === "loading"
+                    ? "estimando"
+                    : "estimativa"
+              }
+            />
+          </div>
+          <div
+            className="mt-2 font-mono font-semibold text-[var(--text-primary)]"
+            style={{ fontSize: "var(--text-kpi)" }}
+            data-testid="kpi-review-value"
+          >
+            {reviewEstimateState === "loading"
+              ? "…"
+              : reviewEstimateState === "ready" && reviewEstimate !== null
+                ? reviewEstimate
+                : "Indisponível"}
+          </div>
+          <p className="mt-1 text-[11px] text-[var(--text-muted)]">
+            {reviewEstimateState === "ready" && reviewEstimate !== null
+              ? "Estimativa (total_estimate), não contagem exata."
+              : "Contagem estimada não retornada ou indisponível."}
+          </p>
+        </div>
+      </div>
+
+      {/* Próximos passos (somente navegação, zero efeitos colaterais) */}
+      <div
+        className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-3.5 py-2.5 text-xs"
+        data-testid="acervo-next-steps"
+      >
+        <span className="font-medium text-[var(--text-secondary)]">Próximos passos</span>
+        <div className="flex flex-wrap items-center gap-2">
+          {roots.length === 0 && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => document.getElementById("acervo-manual-path")?.focus()}
+            >
+              Autorizar primeira pasta
+            </Button>
+          )}
+          {onNavigate && (
+            <Button
+              type="button"
+              variant={roots.length > 0 ? "primary" : "secondary"}
+              size="sm"
+              onClick={() => onNavigate("operacoes")}
+            >
+              Ir para Operações (varredura)
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          )}
+          {onNavigate && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => onNavigate("inspecao")}
+            >
+              {reviewEstimate !== null && reviewEstimate > 0
+                ? "Revisar alertas estimados"
+                : "Abrir Inspeção"}
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          )}
+        </div>
       </div>
 
       {feedback && (
@@ -223,39 +457,53 @@ export function AcervoWorkspace({ apiClient }: { apiClient: LoopbackApiClient })
       )}
 
       <Panel
-        title="Catálogo Local Fixo"
-        subtitle="GET /api/v1/catalog/status"
-        actions={<StatusBadge tone={catalogError ? "non_operational" : "operational"} label={catalogError ? "indisponível" : "somente leitura"} />}
+        title="Detalhamento do Catálogo"
+        subtitle="Contagens adicionais e detalhes técnicos do SQLite local"
+        actions={
+          <StatusBadge
+            tone={catalogError ? "non_operational" : "operational"}
+            label={catalogError ? "indisponível" : "somente leitura"}
+          />
+        }
       >
         {catalogError ? (
           <p className="text-xs text-[var(--text-secondary)]">{catalogError}</p>
         ) : loading && !catalogStatus ? (
           <p className="text-xs text-[var(--text-muted)]">Consultando catálogo…</p>
         ) : catalogStatus ? (
-          <div className="flex flex-col gap-2 text-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[var(--text-muted)]">Arquivo SQLite</span>
-              <span className="font-mono text-[var(--text-primary)]">
-                {String(catalogStatus.catalog_path ?? "configurado na inicialização")}
-              </span>
-            </div>
+          <div className="flex flex-col gap-3 text-xs">
             {counts && Object.keys(counts).length > 0 && (
-              <div className="grid grid-cols-2 gap-2 pt-1 sm:grid-cols-4">
-                {Object.entries(counts).map(([key, value]) => (
-                  <div
-                    key={key}
-                    className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
-                  >
-                    <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
-                      {key}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-testid="catalog-detail-counts">
+                {Object.entries(counts).map(([key, value]) => {
+                  const displayValue =
+                    typeof value === "number" && Number.isFinite(value) ? value : "Indisponível";
+                  return (
+                    <div
+                      key={key}
+                      className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5"
+                    >
+                      <div className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">
+                        {key}
+                      </div>
+                      <div className="font-mono text-sm font-semibold text-[var(--text-primary)]">
+                        {displayValue}
+                      </div>
                     </div>
-                    <div className="font-mono text-sm font-semibold text-[var(--text-primary)]">
-                      {value}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
+            <details className="rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2">
+              <summary className="cursor-pointer select-none font-medium text-[var(--text-secondary)]">
+                Detalhes técnicos do catálogo
+              </summary>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border-subtle)] pt-2">
+                <span className="text-[var(--text-muted)]">Arquivo SQLite</span>
+                <span className="font-mono text-[var(--text-primary)]">
+                  {String(catalogStatus.catalog_path ?? "configurado na inicialização")}
+                </span>
+              </div>
+            </details>
           </div>
         ) : (
           <p className="text-xs text-[var(--text-muted)]">Sem dados de catálogo disponíveis.</p>
@@ -264,17 +512,18 @@ export function AcervoWorkspace({ apiClient }: { apiClient: LoopbackApiClient })
 
       <Panel
         title="Raízes de Imagens Autorizadas"
-        subtitle="GET /api/v1/roots · Autorização em memória (sessão atual)"
+        subtitle="Autorização temporária em memória para a sessão atual"
         actions={
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
             onClick={() => void handlePickNative()}
             disabled={picking}
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--accent-primary)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-on-accent)] disabled:opacity-60"
           >
             <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
             {picking ? "Abrindo seletor…" : "Selecionar pasta nativa"}
-          </button>
+          </Button>
         }
       >
         {loading && roots.length === 0 ? (
@@ -329,16 +578,17 @@ export function AcervoWorkspace({ apiClient }: { apiClient: LoopbackApiClient })
                   </div>
                 </div>
                 {root.removable ? (
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="sm"
                     aria-label={`Remover raiz ${root.label}`}
                     onClick={() => void handleRemove(root)}
                     disabled={removingId === root.root_id}
-                    className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
                   >
                     <Trash2 className="h-3 w-3" aria-hidden="true" />
                     Remover
-                  </button>
+                  </Button>
                 ) : (
                   <span className="font-mono text-[10px] text-[var(--text-muted)]">
                     definida na inicialização
@@ -357,30 +607,27 @@ export function AcervoWorkspace({ apiClient }: { apiClient: LoopbackApiClient })
             Alternativa manual (caminho absoluto validado no backend)
           </div>
           <div className="flex flex-wrap gap-2">
-            <input
+            <Input
+              id="acervo-manual-path"
               type="text"
               aria-label="Caminho absoluto da raiz"
               value={manualPath}
               onChange={(e) => setManualPath(e.target.value)}
               placeholder="/caminho/absoluto/para/fotos"
-              className="min-w-[220px] flex-1 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5 font-mono text-xs text-[var(--text-primary)]"
+              className="min-w-[220px] flex-1 font-mono text-xs"
             />
-            <input
+            <Input
               type="text"
               aria-label="Rótulo opcional da raiz"
               value={manualLabel}
               onChange={(e) => setManualLabel(e.target.value)}
               placeholder="Rótulo (opcional)"
-              className="w-40 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-1.5 text-xs text-[var(--text-primary)]"
+              className="w-40 text-xs"
             />
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-hover)] disabled:opacity-60"
-            >
+            <Button type="submit" variant="secondary" size="sm" disabled={submitting}>
               <FolderPlus className="h-3.5 w-3.5" aria-hidden="true" />
               {submitting ? "Adicionando…" : "Adicionar caminho"}
-            </button>
+            </Button>
           </div>
         </form>
       </Panel>

@@ -6,7 +6,7 @@ import {
   type DoctorData,
   type InspectionProfile,
 } from "../../api/contracts";
-import { Panel, StatusBadge } from "../ui/primitives";
+import { Button, Panel, StatusBadge } from "../ui/primitives";
 
 export function SystemWorkspace({ apiClient }: { apiClient: LoopbackApiClient }) {
   const [doctor, setDoctor] = useState<DoctorData | null>(null);
@@ -63,46 +63,59 @@ export function SystemWorkspace({ apiClient }: { apiClient: LoopbackApiClient })
             Sistema
           </h1>
           <p className="mt-0.5 text-sm text-[var(--text-secondary)]">
-            Diagnóstico local (doctor), perfis declarativos e invariantes de governança.
+            Diagnóstico do ambiente local, ferramentas externas, perfis e governança técnica.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-panel)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] hover:bg-[var(--surface-hover)]"
-        >
+        <Button type="button" variant="secondary" size="sm" onClick={() => void loadData()}>
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           Atualizar diagnóstico
-        </button>
+        </Button>
       </div>
 
       <div className="grid gap-3 md:grid-cols-2">
         <Panel
           title="Escopo de Garantia"
-          subtitle={`assurance_scope = "${CURRENT_GOVERNANCE_SNAPSHOT.assurance_scope}"`}
+          subtitle="Perfis oficiais ainda não calibrados"
           actions={<StatusBadge tone="uncalibrated" label="structural_only" />}
         >
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            <code>parameters_calibrated = false</code> e <code>min_savings_pct = null</code>.
-            Nenhuma promoção automática de limiares ou calibração oficial está ativa.
+            As verificações atuais asseguram integridade estrutural, sem equivalência perceptual
+            calibrada automaticamente.
           </p>
+          <details className="mt-2.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2 text-xs">
+            <summary className="cursor-pointer select-none font-medium text-[var(--text-secondary)]">
+              Detalhes técnicos de governança
+            </summary>
+            <div className="mt-2 space-y-1 border-t border-[var(--border-subtle)] pt-2 font-mono text-[11px] text-[var(--text-secondary)]">
+              <div>assurance_scope = "{CURRENT_GOVERNANCE_SNAPSHOT.assurance_scope}"</div>
+              <div>parameters_calibrated = false</div>
+              <div>min_savings_pct = null</div>
+            </div>
+          </details>
         </Panel>
 
         <Panel
-          title="Perfil hdr_strict"
+          title="Perfil HDR (hdr_strict)"
           subtitle="HEIC 10-bit PQ/HLG / Display P3"
           actions={<StatusBadge tone="non_operational" label="non_operational" />}
         >
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Permanece bloqueado fail-closed até validação empírica com corpus real (
-            <code>TD-002</code> / <code>DEC-011</code> abertos).
+            Permanece bloqueado de forma segura até validação empírica com corpus real.
           </p>
+          <details className="mt-2.5 rounded-[var(--radius-sm)] border border-[var(--border-subtle)] bg-[var(--surface-canvas)] px-2.5 py-2 text-xs">
+            <summary className="cursor-pointer select-none font-medium text-[var(--text-secondary)]">
+              Referências técnicas
+            </summary>
+            <div className="mt-2 border-t border-[var(--border-subtle)] pt-2 font-mono text-[11px] text-[var(--text-secondary)]">
+              TD-002 (OPEN) · ADR-009/DEC-011 (OPEN) · fail-closed
+            </div>
+          </details>
         </Panel>
       </div>
 
       <Panel
         title="Diagnóstico do Ambiente"
-        subtitle="GET /api/v1/system/doctor"
+        subtitle="Ferramentas externas e capacidades detectadas nesta máquina"
         actions={
           <StatusBadge
             tone={doctorError ? "non_operational" : loading ? "info" : "operational"}
@@ -173,7 +186,7 @@ export function SystemWorkspace({ apiClient }: { apiClient: LoopbackApiClient })
 
       <Panel
         title="Perfis de Inspeção"
-        subtitle="GET /api/v1/inspection/profiles"
+        subtitle="Configurações declarativas disponíveis no backend"
         actions={
           <StatusBadge
             tone={profilesError ? "non_operational" : "info"}

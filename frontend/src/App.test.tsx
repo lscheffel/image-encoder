@@ -14,9 +14,12 @@ describe("GUI-3 AppShell, workspaces, themes, and CommandPalette", () => {
     expect(screen.getByTestId("slot-contextual-panel")).toBeInTheDocument();
     expect(screen.getByTestId("slot-status-footer")).toBeInTheDocument();
 
-    expect(screen.getByTestId("slot-status-footer")).toHaveTextContent("structural_only");
-    expect(screen.getByTestId("slot-status-footer")).toHaveTextContent("calibrated: false");
-    expect(screen.getByTestId("slot-status-footer")).toHaveTextContent("hdr_strict: non_operational");
+    expect(screen.getByTestId("slot-global-header")).toHaveTextContent("Garantia estrutural");
+    expect(screen.getByTestId("slot-status-footer")).toHaveTextContent("Sessão local isolada");
+    expect(screen.getByTestId("slot-status-footer")).not.toHaveTextContent("calibrated: false");
+    expect(screen.getByTestId("slot-status-footer")).not.toHaveTextContent("hdr_strict: non_operational");
+    expect(screen.getByTestId("context-guidance")).toHaveTextContent("Acervo e pastas");
+    expect(screen.getByTestId("context-guidance")).not.toHaveTextContent("structural_only");
   });
 
   it("navigates across all four workspaces via ActivityRail and keyboard shortcuts", () => {
@@ -26,15 +29,19 @@ describe("GUI-3 AppShell, workspaces, themes, and CommandPalette", () => {
     fireEvent.click(screen.getByRole("button", { name: "Operações" }));
     expect(screen.getByRole("heading", { name: "Operações" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Operações" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByTestId("context-guidance")).toHaveTextContent("Execução e progresso");
 
     fireEvent.keyDown(window, { key: "3" });
     expect(screen.getByRole("heading", { name: "Inspeção" })).toBeInTheDocument();
+    expect(screen.getByTestId("context-guidance")).toHaveTextContent("Revisão e handoffs");
 
     fireEvent.keyDown(window, { key: "4" });
     expect(screen.getByRole("heading", { name: "Sistema" })).toBeInTheDocument();
+    expect(screen.getByTestId("context-guidance")).toHaveTextContent("Diagnóstico e governança");
 
     fireEvent.keyDown(window, { key: "1" });
     expect(screen.getByRole("heading", { name: "Acervo" })).toBeInTheDocument();
+    expect(screen.getByTestId("context-guidance")).toHaveTextContent("Acervo e pastas");
   });
 
   it("cycles through darkroom, midnight, and light themes", () => {
