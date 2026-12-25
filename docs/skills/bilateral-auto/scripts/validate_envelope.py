@@ -903,11 +903,42 @@ def _validate_ledger(
                     compacted_finding_refs.add(se_ref)
                     if se.get("event_type") == "finding_opened" and se.get("severity") in VALID_SEVERITIES:
                         finding_severity_chain[se_ref] = se["severity"]
-                    elif (
-                        se.get("event_type") == "finding_reclassified"
-                        and se.get("to_severity") in VALID_SEVERITIES
-                    ):
-                        finding_severity_chain[se_ref] = se["to_severity"]
+                    elif se.get("event_type") == "finding_reclassified":
+                        fsev = se.get("from_severity")
+                        tsev = se.get("to_severity")
+                        if fsev not in VALID_SEVERITIES or tsev not in VALID_SEVERITIES or fsev == tsev:
+                            result.add(
+                                "INVALID_LEDGER",
+                                3,
+                                f"{loc} invalid compacted reclassification '{fsev}' -> '{tsev}'.",
+                                location=loc,
+                            )
+                        elif se_ref not in finding_severity_chain:
+                            if all_segments_verified:
+                                result.add(
+                                    "MISSING_PRIOR_SEVERITY",
+                                    3,
+                                    f"{loc} reclassifies '{se_ref}' without prior severity.",
+                                    location=loc,
+                                )
+                            else:
+                                result.add(
+                                    "SEVERITY_HISTORY_UNVERIFIED",
+                                    3,
+                                    f"{loc} prior severity for '{se_ref}' unverified.",
+                                    severity="INFO",
+                                    location=loc,
+                                )
+                        elif finding_severity_chain[se_ref] != fsev:
+                            result.add(
+                                "INVALID_FINDING_RECLASSIFICATION",
+                                3,
+                                f"{loc} from_severity '{fsev}' conflicts with prior severity "
+                                f"'{finding_severity_chain[se_ref]}' for '{se_ref}'.",
+                                location=loc,
+                            )
+                        else:
+                            finding_severity_chain[se_ref] = tsev
                 elif se.get("event_type") == "ruling_recorded" and isinstance(se_ref, str):
                     compacted_ruling_refs.add(se_ref)
                 if (
@@ -1148,7 +1179,7 @@ def _validate_ledger(
             )
 
     known_finding_ids = set(findings_by_id.keys()) | active_history_finding_refs | compacted_finding_refs
-    known_ruling_ids = set(ruling_ids) | compacted_ruling_refs
+    known_ruling_ids = set(ruling_ids) | active_ruling_refs | compacted_ruling_refs
     for idx, entry in enumerate(valid_entries):
         loc = f"ledger.entries[{idx}]"
         ev_type = entry.get("event_type")
@@ -1173,30 +1204,22 @@ def _validate_ledger(
                         )
         elif ev_type == "ruling_recorded":
             rval = entry.get("ref_id")
-            if isinstance(rval, str) and RULING_ID_RE.fullmatch(rval):
-                prior_rulings = known_ruling_ids | {
-                    e.get("ref_id")
-                    for e in valid_entries[:idx]
-                    if e.get("event_type") == "ruling_recorded"
-                    and isinstance(e.get("ref_id"), str)
-                    and e.get("ref_id") in active_ruling_refs
-                }
-                if rval not in prior_rulings:
-                    if history_complete:
-                        result.add(
-                            "DANGLING_LEDGER_REF",
-                            3,
-                            f"{loc}.ref_id '{rval}' does not match any known current or historical ruling.",
-                            location=loc,
-                        )
-                    else:
-                        result.add(
-                            "HISTORICAL_REF_UNVERIFIED",
-                            3,
-                            f"{loc}.ref_id '{rval}' cannot be verified without canonical segment input.",
-                            severity="INFO",
-                            location=loc,
-                        )
+            if isinstance(rval, str) and RULING_ID_RE.fullmatch(rval) and rval not in known_ruling_ids:
+                if history_complete:
+                    result.add(
+                        "DANGLING_LEDGER_REF",
+                        3,
+                        f"{loc}.ref_id '{rval}' does not match any known current or historical ruling.",
+                        location=loc,
+                    )
+                else:
+                    result.add(
+                        "HISTORICAL_REF_UNVERIFIED",
+                        3,
+                        f"{loc}.ref_id '{rval}' cannot be verified without canonical segment input.",
+                        severity="INFO",
+                        location=loc,
+                    )
 
     for fid, fobj in findings_by_id.items():
         if fobj.get("status") == "OPEN":

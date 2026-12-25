@@ -1222,5 +1222,102 @@ class TestAudit088Regressions(unittest.TestCase):
         self.assertTrue(r_ok.valid)
 
 
+class TestAudit090Regressions(unittest.TestCase):
+    def test_first_valid_ruling_recorded_establishes_identity_aud_090_001(self) -> None:
+        ledger = (
+            "  ledger:\n"
+            "    entries_count: 1\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "ruling_recorded"\n'
+            '        actor: "CHATGPT"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Historical ruling recorded"\n'
+            '        ref_id: "DEC-007"\n'
+            '        authority: "TECHNICAL_ADJUDICATION"\n'
+            '        decision: "APPROVED"\n'
+        )
+        res = ve.validate_envelope(_make_envelope(ledger_block=ledger))
+        self.assertTrue(res.valid, res.to_dict())
+
+        bad_auth = ledger.replace("TECHNICAL_ADJUDICATION", "INVALID_AUTH")
+        r_bad = ve.validate_envelope(_make_envelope(ledger_block=bad_auth))
+        self.assertFalse(r_bad.valid)
+        self.assertIn("INVALID_LEDGER", r_bad.error_codes)
+
+    def test_compacted_severity_chain_validated_aud_090_002(self) -> None:
+        f_mat = (
+            "  findings:\n"
+            '    - id: "AUD-001"\n'
+            "      linked_from: null\n"
+            '      severity: "MATERIAL"\n'
+            '      classification: "CONFIRMED_DEFECT"\n'
+            '      claim: "Severity tracked"\n'
+            '      evidence: "a.py:1"\n'
+            '      impact: "Medium"\n'
+            '      status: "RESOLVED"\n'
+            '      authored_by: "GEMINI"\n'
+            "      implemented_by: null\n"
+            "      verified_by: null\n"
+        )
+        seg1_ok = [
+            {
+                "entry_id": "LED-001",
+                "seq": 1,
+                "event_type": "finding_opened",
+                "ref_id": "AUD-001",
+                "severity": "MINOR",
+            },
+            {
+                "entry_id": "LED-002",
+                "seq": 2,
+                "event_type": "finding_reclassified",
+                "ref_id": "AUD-001",
+                "from_severity": "MINOR",
+                "to_severity": "MATERIAL",
+            },
+        ]
+        d_ok = ve.compute_canonical_segment_digest(seg1_ok)
+        ledger_ok = (
+            "  ledger:\n"
+            "    entries_count: 2\n"
+            "    compacted_segments:\n"
+            '      - segment_id: "SEG-001"\n'
+            '        first_entry_id: "LED-001"\n'
+            '        last_entry_id: "LED-002"\n'
+            "        entry_count: 2\n"
+            '        canonical_format: "json-utf8-sortkeys-compact-v1"\n'
+            f'        digest_sha256: "{d_ok}"\n'
+            "    entries: []\n"
+        )
+        r_ok = ve.validate_envelope(
+            _make_envelope(findings_block=f_mat, ledger_block=ledger_ok),
+            canonical_segments_data={"SEG-001": seg1_ok},
+        )
+        self.assertTrue(r_ok.valid, r_ok.to_dict())
+
+        # Contradictory from_severity inside compacted segment must fail even with valid digest
+        seg1_bad = [
+            seg1_ok[0],
+            {
+                "entry_id": "LED-002",
+                "seq": 2,
+                "event_type": "finding_reclassified",
+                "ref_id": "AUD-001",
+                "from_severity": "BLOCKER",
+                "to_severity": "MATERIAL",
+            },
+        ]
+        d_bad = ve.compute_canonical_segment_digest(seg1_bad)
+        ledger_bad = ledger_ok.replace(d_ok, d_bad)
+        r_bad = ve.validate_envelope(
+            _make_envelope(findings_block=f_mat, ledger_block=ledger_bad),
+            canonical_segments_data={"SEG-001": seg1_bad},
+        )
+        self.assertIn("INVALID_FINDING_RECLASSIFICATION", r_bad.error_codes)
+
+
 if __name__ == "__main__":
     unittest.main()
