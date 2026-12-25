@@ -5,7 +5,7 @@
 This workspace (`image-encoder`) is a **local-first multimedia archive lifecycle manager** governed by the **SynPraxis AgentOps Platform**.
 All canonical architecture invariants, engineering rules, testing commands, and documentation conventions are anchored in this document.
 
-> **Current canonical state (`M0`):** see [STATE.md](./STATE.md), [docs/DOCUMENTATION_MAP.md](./docs/DOCUMENTATION_MAP.md), and [docs/adr/ADR-INDEX.md](./docs/adr/ADR-INDEX.md).
+> **Current canonical state (`M0`):** see [docs/governance/STATE.md](./docs/governance/STATE.md), [docs/DOCUMENTATION_MAP.md](./docs/DOCUMENTATION_MAP.md), and [docs/adr/ADR-INDEX.md](./docs/adr/ADR-INDEX.md).
 
 ---
 
@@ -61,5 +61,5 @@ Validation is performed at the end of a **coherent implementation unit**, not au
 
 ## 5. Reference Links
 
-- [README.md](./README.md) · [USAGE.md](./USAGE.md) · [CHANGELOG.md](./CHANGELOG.md) · [RELEASE-NOTES.md](./RELEASE-NOTES.md) · [STATE.md](./STATE.md)
+- [README.md](./README.md) · [USAGE.md](./USAGE.md) · [CHANGELOG.md](./CHANGELOG.md) · [docs/releases/v0.2.0.md](./docs/releases/v0.2.0.md) · [docs/governance/STATE.md](./docs/governance/STATE.md)
 - [docs/DOCUMENTATION_MAP.md](./docs/DOCUMENTATION_MAP.md) · [docs/governance/tech-debt-registry.json](./docs/governance/tech-debt-registry.json)

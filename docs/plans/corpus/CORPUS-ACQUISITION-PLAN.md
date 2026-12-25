@@ -2,7 +2,7 @@
 
 > **Status:** `PROPOSAL` (preparação documental — **nenhum arquivo foi baixado nesta rodada**).  
 > **Escopo:** `M1-A` (SDR), `M1-B` (HDR), Conformance, Functional & Robustness e Bilateral Integration.  
-> **Referência:** [`docs/M1-CORPUS-GUI-ROADMAP.md`](./M1-CORPUS-GUI-ROADMAP.md) · [`docs/NEXT_MILESTONE_READINESS.md`](./NEXT_MILESTONE_READINESS.md)  
+> **Referência:** [`docs/plans/M1-CORPUS-GUI-ROADMAP.md`](../M1-CORPUS-GUI-ROADMAP.md) · [`docs/.coldstorage/planning/m1/NEXT_MILESTONE_READINESS.md`](../../.coldstorage/planning/m1/NEXT_MILESTONE_READINESS.md)
 > **Invariantes:** `parameters_calibrated=False`, `min_savings_pct=None`, `assurance_scope="structural_only"`, `hdr_strict.operational=False`.
 
 ---

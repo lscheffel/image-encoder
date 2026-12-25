@@ -16,14 +16,14 @@ Sistema **local-first**, com **zero dependências Python obrigatórias em runtim
 
 - [USAGE.md](./USAGE.md) — guia operacional completo da CLI (`image-encoder`)
 - [CHANGELOG.md](./CHANGELOG.md) — histórico cronológico (Keep a Changelog)
-- [RELEASE-NOTES.md](./RELEASE-NOTES.md) — notas da release `v0.2.0` (GUI Web Standalone MVP)
-- [STATE.md](./STATE.md) — memória persistente, matriz de ADRs e débito técnico
+- [docs/releases/v0.2.0.md](./docs/releases/v0.2.0.md) — notas da release `v0.2.0` (GUI Web Standalone MVP)
+- [docs/governance/STATE.md](./docs/governance/STATE.md) — memória persistente, matriz de ADRs e débito técnico
 - [AGENTS.md](./AGENTS.md) / [GEMINI.md](./GEMINI.md) — invariantes e regras para agentes
 - [docs/DOCUMENTATION_MAP.md](./docs/DOCUMENTATION_MAP.md) — mapa canônico e disposição de documentos
 - [docs/adr/ADR-INDEX.md](./docs/adr/ADR-INDEX.md) — índice oficial de ADRs
 - [docs/governance/tech-debt-registry.json](./docs/governance/tech-debt-registry.json) — registro estruturado de débito técnico
-- [docs/PLANO-ACAO-BILATERAL-GARIMPO.md](./docs/PLANO-ACAO-BILATERAL-GARIMPO.md) — roadmap reconciliado
-- [docs/NEXT_MILESTONE_READINESS.md](./docs/NEXT_MILESTONE_READINESS.md) — prontidão para o próximo marco
+- [docs/plans/M1-CORPUS-GUI-ROADMAP.md](./docs/plans/M1-CORPUS-GUI-ROADMAP.md) — roadmap consolidado `M1` + Corpus + GUI Web
+- [docs/specifications/APPLICATION-CONTRACTS-GUI.md](./docs/specifications/APPLICATION-CONTRACTS-GUI.md) — contratos de aplicação da GUI Web
 
 ---
 
@@ -65,8 +65,9 @@ src/image_encoder/
 scripts/
 ├── benchmark_oracle.py    # Harness de benchmark nos 6 casos-oráculo (ADR-001 FROZEN)
 ├── calibrate_sdr.py       # Sweep exploratório SDR com proveniência completa (Fase 5B Rev. 3)
-└── quality_gate.sh        # Gate local de qualidade
-docs/                      # ADRs, ERs, mapa, relatório de auditoria, débito técnico e calibração
+├── quality_gate.sh        # Gate local de qualidade
+└── legacy/                # Scripts PowerShell legados preservados para referência histórica
+docs/                      # Documentação canônica (adr/, governance/, plans/, reference/, releases/, reports/, specifications/, skills/, .coldstorage/)
 tests/                     # 11 arquivos de teste (Fases 3A–5B Rev. 4)
 ```
 
@@ -110,7 +111,7 @@ Consulte [USAGE.md](./USAGE.md#1-instalação-dependências-e-diagnóstico) para
 
 ## Scripts Legados Preservados (Referência Histórica)
 
-- `inventario-acervo-2026-12-17.ps1`
-- `converter-lote-resumivel-v2-2026-12-17.ps1`
+- `scripts/legacy/inventario-acervo-2026-12-17.ps1`
+- `scripts/legacy/converter-lote-resumivel-v2-2026-12-17.ps1`
 
 Mantidos apenas como referência experimental da concepção original; **não** fazem parte do runtime atual.
