@@ -446,5 +446,283 @@ class TestHistoricalLevel3AndSchema(unittest.TestCase):
             self.assertTrue(res.valid, f"{name}: {res.to_dict()}")
 
 
+class TestAudit078Regressions(unittest.TestCase):
+    def test_wip_added_lost_and_moved_aud_078_001(self) -> None:
+        wt_prev = (
+            "    worktree_state:\n"
+            '      status: "DIRTY"\n'
+            '      staged: ["s1.py"]\n'
+            '      unstaged: ["u1.py"]\n'
+            '      untracked: ["n1.py"]\n'
+            "      preexisting_wip_preserved: true\n"
+        )
+        # Undeclared move n1.py -> staged + unexpected addition x.py in unstaged + lost s1.py
+        wt_curr = (
+            "    worktree_state:\n"
+            '      status: "DIRTY"\n'
+            '      staged: ["n1.py"]\n'
+            '      unstaged: ["u1.py", "x.py"]\n'
+            "      untracked: []\n"
+            "      preexisting_wip_preserved: false\n"
+        )
+        prev = _make_envelope("bilateral_handoff", "GIVER", worktree_block=wt_prev)
+        curr = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            worktree_block=wt_curr,
+        )
+        codes = ve.validate_envelope(curr, previous_text=prev).error_codes
+        self.assertIn("WIP_PATH_LOST", codes)
+        self.assertIn("WIP_PATH_MOVED", codes)
+        self.assertIn("WIP_PATH_ADDED", codes)
+
+        # Authorized staging move n1.py -> staged is accepted when scoped & authorized
+        auth_ok = (
+            "  authorization:\n"
+            '    status: "OPERATOR_AUTHORIZED"\n'
+            "    required_for_next_action: false\n"
+            '    operator_declaration_ref: "op-ref"\n'
+            '    authorized_operations: ["git_add"]\n'
+            "    gated_operations: []\n"
+            '    scope: ["n1.py"]\n'
+            "    prohibited: []\n"
+        )
+        wt_ok = (
+            "    worktree_state:\n"
+            '      status: "DIRTY"\n'
+            '      staged: ["s1.py", "n1.py"]\n'
+            '      unstaged: ["u1.py"]\n'
+            "      untracked: []\n"
+            "      preexisting_wip_preserved: true\n"
+        )
+        curr_ok = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            worktree_block=wt_ok,
+            auth_block=auth_ok,
+        )
+        res_ok = ve.validate_envelope(curr_ok, previous_text=prev)
+        self.assertTrue(res_ok.valid, res_ok.to_dict())
+
+    def test_serial_gap_reconciliation_aud_078_002(self) -> None:
+        prev = _make_envelope("bilateral_handoff", "GIVER", serial="BILAT-20261224-010")
+        ledger_ok = (
+            "  ledger:\n"
+            "    entries_count: 1\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "serial_gap_declared"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261225-013"\n'
+            '        reason: "Skipped 011-012"\n'
+            '        expected_serial: "BILAT-20261225-011"\n'
+            '        actual_serial: "BILAT-20261225-013"\n'
+        )
+        curr_ok = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261225-013",
+            in_response_to='"BILAT-20261224-010"',
+            ledger_block=ledger_ok,
+        )
+        self.assertTrue(ve.validate_envelope(curr_ok, previous_text=prev).valid)
+
+        ledger_wrong = ledger_ok.replace("BILAT-20261225-011", "BILAT-20261225-099")
+        curr_bad = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261225-013",
+            in_response_to='"BILAT-20261224-010"',
+            ledger_block=ledger_wrong,
+        )
+        self.assertIn(
+            "INVALID_SERIAL_GAP_DECLARATION",
+            ve.validate_envelope(curr_bad, previous_text=prev).error_codes,
+        )
+
+    def test_writer_transfer_ledger_reconciliation_aud_078_003(self) -> None:
+        prev = _make_envelope("bilateral_handoff", "GIVER", current_writer="CHATGPT")
+        curr_missing = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            current_writer="GEMINI",
+            transfer_requested=True,
+            previous_writer_stopped=True,
+        )
+        self.assertIn(
+            "MISSING_WRITER_TRANSFER_EVENT",
+            ve.validate_envelope(curr_missing, previous_text=prev).error_codes,
+        )
+
+        ledger_ok = (
+            "  ledger:\n"
+            "    entries_count: 1\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "writer_transferred"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-102"\n'
+            '        reason: "Accepted ownership"\n'
+            '        from_writer: "CHATGPT"\n'
+            '        to_writer: "GEMINI"\n'
+            "        previous_writer_stopped: true\n"
+        )
+        curr_ok = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            current_writer="GEMINI",
+            transfer_requested=True,
+            previous_writer_stopped=True,
+            ledger_block=ledger_ok,
+        )
+        self.assertTrue(ve.validate_envelope(curr_ok, previous_text=prev).valid)
+
+        ledger_bad = ledger_ok.replace('to_writer: "GEMINI"', 'to_writer: "OTHER"')
+        curr_bad = _make_envelope(
+            "bilateral_return",
+            "TAKER",
+            serial="BILAT-20261224-102",
+            in_response_to='"BILAT-20261224-101"',
+            current_writer="GEMINI",
+            transfer_requested=True,
+            previous_writer_stopped=True,
+            ledger_block=ledger_bad,
+        )
+        self.assertIn(
+            "WRITER_TRANSFER_MISMATCH",
+            ve.validate_envelope(curr_bad, previous_text=prev).error_codes,
+        )
+
+    def test_compaction_boundaries_and_status_chain_aud_078_004_005(self) -> None:
+        seg_entries = [
+            {"entry_id": "LED-001", "seq": 1, "event_type": "finding_opened", "ref_id": "AUD-001"}
+        ]
+        digest = ve.compute_canonical_segment_digest(seg_entries)
+        f_open = (
+            "  findings:\n"
+            '    - id: "AUD-001"\n'
+            "      linked_from: null\n"
+            '      severity: "MINOR"\n'
+            '      classification: "IMPROVEMENT"\n'
+            '      claim: "Open finding"\n'
+            '      evidence: "a.py:1"\n'
+            '      impact: "Low"\n'
+            '      status: "OPEN"\n'
+            '      authored_by: "GEMINI"\n'
+            "      implemented_by: null\n"
+            "      verified_by: null\n"
+        )
+        # Unrelated event with same ref_id must NOT satisfy OPEN preservation
+        ledger_fake = (
+            "  ledger:\n"
+            "    entries_count: 2\n"
+            "    compacted_segments:\n"
+            '      - segment_id: "SEG-001"\n'
+            '        first_entry_id: "LED-999"\n'
+            '        last_entry_id: "LED-999"\n'
+            "        entry_count: 2\n"
+            '        canonical_format: "json-utf8-sortkeys-compact-v1"\n'
+            f'        digest_sha256: "{digest}"\n'
+            "    entries:\n"
+            '      - entry_id: "LED-002"\n'
+            "        seq: 2\n"
+            '        event_type: "ruling_recorded"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Unrelated"\n'
+            '        ref_id: "AUD-001"\n'
+            '        authority: "TECHNICAL_ADJUDICATION"\n'
+            '        decision: "APPROVED"\n'
+        )
+        res = ve.validate_envelope(
+            _make_envelope(findings_block=f_open, ledger_block=ledger_fake),
+            canonical_segments_data={"SEG-001": seg_entries},
+        )
+        codes = res.error_codes
+        self.assertIn("OPEN_FINDING_COMPACTED", codes)
+        self.assertIn("SEGMENT_BOUNDARY_MISMATCH", codes)
+        self.assertIn("NONTERMINAL_ENTRY_COMPACTED", codes)
+
+        # Duplicate entry_id + inconsistent status chain
+        ledger_chain = (
+            "  ledger:\n"
+            "    entries_count: 2\n"
+            "    compacted_segments: []\n"
+            "    entries:\n"
+            '      - entry_id: "LED-001"\n'
+            "        seq: 1\n"
+            '        event_type: "finding_opened"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Open"\n'
+            '        ref_id: "AUD-001"\n'
+            '        severity: "MINOR"\n'
+            '        claim: "Open finding"\n'
+            '      - entry_id: "LED-001"\n'
+            "        seq: 2\n"
+            '        event_type: "finding_status_changed"\n'
+            '        actor: "GEMINI"\n'
+            '        serial: "BILAT-20261224-101"\n'
+            '        reason: "Bad chain"\n'
+            '        ref_id: "AUD-001"\n'
+            '        from_status: "DEFERRED"\n'
+            '        to_status: "RESOLVED"\n'
+        )
+        r_chain = ve.validate_envelope(_make_envelope(findings_block=f_open, ledger_block=ledger_chain))
+        self.assertIn("DUPLICATE_LEDGER_ENTRY_ID", r_chain.error_codes)
+        self.assertIn("INVALID_FINDING_TRANSITION", r_chain.error_codes)
+        self.assertIn("FINDING_STATUS_MISMATCH", r_chain.error_codes)
+
+    def test_id_formats_and_ambiguous_markdown_blocks_aud_078_006_007(self) -> None:
+        bad_f = (
+            "  findings:\n"
+            '    - id: "NOT-AUD"\n'
+            '      linked_from: "BAD-LINK"\n'
+            '      severity: "MINOR"\n'
+            '      classification: "IMPROVEMENT"\n'
+            '      claim: "x"\n'
+            '      evidence: "a.py:1"\n'
+            '      impact: "Low"\n'
+            '      status: "OPEN"\n'
+            '      authored_by: "GEMINI"\n'
+            "      implemented_by: null\n"
+            "      verified_by: null\n"
+        )
+        bad_r = (
+            "  rulings:\n"
+            '    - id: "NOT-DEC"\n'
+            '      authority: "TECHNICAL_ADJUDICATION"\n'
+            '      subject: "s"\n'
+            '      decision: "APPROVED"\n'
+            '      rationale: "r"\n'
+            "      linked_findings: []\n"
+        )
+        codes = ve.validate_envelope(_make_envelope(findings_block=bad_f, rulings_block=bad_r)).error_codes
+        self.assertIn("INVALID_FINDING_ID", codes)
+        self.assertIn("INVALID_FINDING_LINK", codes)
+        self.assertIn("INVALID_RULING_ID", codes)
+
+        two_blocks = (
+            "```yaml\n"
+            + _make_envelope("bilateral_handoff", "GIVER")
+            + "```\n\nProse\n\n```yaml\n"
+            + _make_envelope("bilateral_return", "TAKER")
+            + "```\n"
+        )
+        self.assertIn("AMBIGUOUS_ENVELOPE_BLOCKS", ve.validate_envelope(two_blocks).error_codes)
+
+
 if __name__ == "__main__":
     unittest.main()

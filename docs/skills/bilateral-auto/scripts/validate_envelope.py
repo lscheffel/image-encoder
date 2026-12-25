@@ -106,6 +106,16 @@ LEDGER_EVENT_REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
 STREAM_ID_RE = re.compile(r"^[a-z0-9][a-z0-9._-]{2,63}$")
 SERIAL_RE = re.compile(r"^BILAT-(\d{8})-(\d{3,})$")
 FINDING_ID_RE = re.compile(r"^AUD-\d{3,}$")
+RULING_ID_RE = re.compile(r"^DEC-\d{3,}$")
+FINDING_LIFECYCLE_EVENTS = frozenset(
+    {
+        "finding_opened",
+        "finding_status_changed",
+        "finding_reclassified",
+        "finding_linked",
+    }
+)
+LEGACY_DOC_SNIPPET_MARKER = "read-only historical record"
 SHA40_RE = re.compile(r"^[0-9a-f]{40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 KEY_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_.-]*)\s*:(.*)$")
@@ -342,14 +352,42 @@ def _extract_yaml_block(text: str) -> str:
     if "```yaml" not in text:
         return text
     lines = text.splitlines()
+    blocks: list[str] = []
     start: int | None = None
     for idx, line in enumerate(lines):
         stripped = line.strip()
         if start is None and stripped == "```yaml":
             start = idx + 1
         elif start is not None and stripped == "```":
-            return "\n".join(lines[start:idx])
-    raise ParseFailure("TRUNCATED", "Unclosed ```yaml fenced code block.")
+            blocks.append("\n".join(lines[start:idx]))
+            start = None
+    if start is not None:
+        raise ParseFailure("TRUNCATED", "Unclosed ```yaml fenced code block.")
+    if not blocks:
+        return text
+    if len(blocks) == 1:
+        return blocks[0]
+    candidate_blocks: list[str] = []
+    for block in blocks:
+        is_envelope_like = any(
+            re.match(rf"^{root}\s*:", ln)
+            for ln in block.splitlines()
+            for root in ENVELOPE_ROOT_TO_ROLE
+        )
+        if not is_envelope_like:
+            continue
+        is_legacy_doc = (
+            LEGACY_DOC_SNIPPET_MARKER in block.lower()
+            and ('protocol: "BILATERAL 2.5.1"' in block or 'protocol: "BILATERAL 2.5.0"' in block)
+        )
+        if not is_legacy_doc:
+            candidate_blocks.append(block)
+    if len(candidate_blocks) > 1:
+        raise ParseFailure(
+            "AMBIGUOUS_ENVELOPE_BLOCKS",
+            f"Found {len(candidate_blocks)} fenced YAML envelope blocks; exactly one is allowed.",
+        )
+    return candidate_blocks[0] if candidate_blocks else blocks[0]
 
 
 def parse_yaml_subset(raw_text: str) -> OrderedMapping:
@@ -630,8 +668,13 @@ def _validate_findings(findings: Any, profile: Any, result: ValidationResult) ->
             result.add("INVALID_FINDINGS", 1, f"{loc} must be a mapping.", location=loc)
             continue
         fid = item.get("id")
-        if not isinstance(fid, str) or not fid.strip():
-            result.add("INVALID_FINDINGS", 1, f"{loc}.id must be a non-empty string.", location=loc)
+        if not isinstance(fid, str) or not FINDING_ID_RE.fullmatch(fid):
+            result.add(
+                "INVALID_FINDING_ID",
+                1,
+                f"{loc}.id '{fid}' must match {FINDING_ID_RE.pattern}.",
+                location=loc,
+            )
         elif fid in by_id:
             result.add("DUPLICATE_FINDING_ID", 3, f"Duplicate finding id '{fid}'.", location=loc)
         else:
@@ -649,6 +692,17 @@ def _validate_findings(findings: Any, profile: Any, result: ValidationResult) ->
                     "INVALID_FINDINGS",
                     1,
                     f"{loc}.{nullable_key} must be string or null.",
+                    location=loc,
+                )
+            elif (
+                nullable_key == "linked_from"
+                and isinstance(item.get(nullable_key), str)
+                and not FINDING_ID_RE.fullmatch(item.get(nullable_key))
+            ):
+                result.add(
+                    "INVALID_FINDING_LINK",
+                    1,
+                    f"{loc}.linked_from '{item.get(nullable_key)}' must match {FINDING_ID_RE.pattern}.",
                     location=loc,
                 )
         sev = item.get("severity")
@@ -695,8 +749,13 @@ def _validate_rulings(rulings: Any, result: ValidationResult) -> None:
             result.add("INVALID_RULINGS", 1, f"{loc} must be a mapping.", location=loc)
             continue
         rid = item.get("id")
-        if not isinstance(rid, str) or not rid.strip():
-            result.add("INVALID_RULINGS", 1, f"{loc}.id must be a non-empty string.", location=loc)
+        if not isinstance(rid, str) or not RULING_ID_RE.fullmatch(rid):
+            result.add(
+                "INVALID_RULING_ID",
+                1,
+                f"{loc}.id '{rid}' must match {RULING_ID_RE.pattern}.",
+                location=loc,
+            )
         elif rid in seen_ids:
             result.add("DUPLICATE_RULING_ID", 3, f"Duplicate ruling id '{rid}'.", location=loc)
         else:
@@ -800,7 +859,39 @@ def _validate_ledger(
             and isinstance(seg_id, str)
             and seg_id in canonical_segments_data
         ):
-            computed = compute_canonical_segment_digest(canonical_segments_data[seg_id])
+            seg_entries = canonical_segments_data[seg_id]
+            if isinstance(cnt, int) and not isinstance(cnt, bool) and len(seg_entries) != cnt:
+                result.add(
+                    "SEGMENT_BOUNDARY_MISMATCH",
+                    3,
+                    f"{loc} entry_count={cnt} does not match canonical input length {len(seg_entries)}.",
+                    location=loc,
+                )
+            if seg_entries:
+                first_id = seg_entries[0].get("entry_id")
+                last_id = seg_entries[-1].get("entry_id")
+                if first_id != seg.get("first_entry_id") or last_id != seg.get("last_entry_id"):
+                    result.add(
+                        "SEGMENT_BOUNDARY_MISMATCH",
+                        3,
+                        f"{loc} first/last entry_id do not match canonical segment boundaries.",
+                        location=loc,
+                    )
+            for se in seg_entries:
+                se_ref = se.get("ref_id")
+                if (
+                    se.get("event_type") in FINDING_LIFECYCLE_EVENTS
+                    and isinstance(se_ref, str)
+                    and se_ref in findings_by_id
+                    and findings_by_id[se_ref].get("status") == "OPEN"
+                ):
+                    result.add(
+                        "NONTERMINAL_ENTRY_COMPACTED",
+                        3,
+                        f"{loc} contains lifecycle entry for non-terminal OPEN finding '{se_ref}'.",
+                        location=loc,
+                    )
+            computed = compute_canonical_segment_digest(seg_entries)
             if computed != digest:
                 result.add(
                     "DIGEST_MISMATCH",
@@ -826,7 +917,9 @@ def _validate_ledger(
             )
 
     valid_entries: list[OrderedMapping] = []
-    active_ref_ids: set[str] = set()
+    active_lifecycle_refs: set[str] = set()
+    seen_entry_ids: set[str] = set()
+    finding_status_chain: dict[str, str] = {}
     prev_seq = 0
     for idx, entry in enumerate(entries):
         loc = f"ledger.entries[{idx}]"
@@ -837,6 +930,17 @@ def _validate_ledger(
         for req in ("entry_id", "seq", "event_type", "actor", "serial", "reason"):
             if req not in entry:
                 result.add("INVALID_LEDGER", 1, f"{loc}.{req} is required.", location=loc)
+        eid = entry.get("entry_id")
+        if isinstance(eid, str) and eid:
+            if eid in seen_entry_ids:
+                result.add(
+                    "DUPLICATE_LEDGER_ENTRY_ID",
+                    3,
+                    f"{loc}.entry_id '{eid}' is duplicated.",
+                    location=loc,
+                )
+            else:
+                seen_entry_ids.add(eid)
         seq = entry.get("seq")
         if isinstance(seq, int) and not isinstance(seq, bool):
             if seq <= prev_seq:
@@ -865,8 +969,18 @@ def _validate_ledger(
                         location=loc,
                     )
         ref_id = entry.get("ref_id")
-        if isinstance(ref_id, str):
-            active_ref_ids.add(ref_id)
+        if ev_type in FINDING_LIFECYCLE_EVENTS:
+            if not isinstance(ref_id, str) or not FINDING_ID_RE.fullmatch(ref_id):
+                result.add(
+                    "INVALID_LEDGER_REF",
+                    3,
+                    f"{loc}.ref_id '{ref_id}' must match {FINDING_ID_RE.pattern}.",
+                    location=loc,
+                )
+            else:
+                active_lifecycle_refs.add(ref_id)
+                if ev_type == "finding_opened":
+                    finding_status_chain[ref_id] = "OPEN"
         if ev_type == "finding_status_changed":
             fs = entry.get("from_status")
             ts = entry.get("to_status")
@@ -884,14 +998,36 @@ def _validate_ledger(
                     f"{loc} has no-op finding status transition '{fs}' -> '{ts}'.",
                     location=loc,
                 )
+            elif isinstance(ref_id, str) and ref_id in finding_status_chain:
+                if finding_status_chain[ref_id] != fs:
+                    result.add(
+                        "INVALID_FINDING_TRANSITION",
+                        3,
+                        f"{loc} from_status '{fs}' conflicts with prior state "
+                        f"'{finding_status_chain[ref_id]}' for '{ref_id}'.",
+                        location=loc,
+                    )
+                finding_status_chain[ref_id] = ts
+            elif isinstance(ref_id, str):
+                finding_status_chain[ref_id] = ts
+
+    for fid, chain_status in finding_status_chain.items():
+        if fid in findings_by_id and findings_by_id[fid].get("status") != chain_status:
+            result.add(
+                "FINDING_STATUS_MISMATCH",
+                3,
+                f"Finding '{fid}' current status '{findings_by_id[fid].get('status')}' "
+                f"conflicts with ledger state '{chain_status}'.",
+                location="findings",
+            )
 
     if segments:
         for fid, fobj in findings_by_id.items():
-            if fobj.get("status") == "OPEN" and fid not in active_ref_ids:
+            if fobj.get("status") == "OPEN" and fid not in active_lifecycle_refs:
                 result.add(
                     "OPEN_FINDING_COMPACTED",
                     3,
-                    f"OPEN finding '{fid}' must retain an active entry in ledger.entries.",
+                    f"OPEN finding '{fid}' must retain an active lifecycle entry in ledger.entries.",
                     location="ledger.entries",
                 )
 
@@ -990,14 +1126,36 @@ def _validate_pairwise(
                 location="serial",
             )
         elif curr_nnn > prev_nnn + 1:
-            has_gap = any(e.get("event_type") == "serial_gap_declared" for e in curr_ledger_entries)
-            if not has_gap:
+            gap_events = [e for e in curr_ledger_entries if e.get("event_type") == "serial_gap_declared"]
+            if not gap_events:
                 result.add(
                     "UNDECLARED_SERIAL_GAP",
                     2,
                     f"Serial jumped from {prev_nnn} to {curr_nnn} without serial_gap_declared event.",
                     location="ledger.entries",
                 )
+            else:
+                expected_nnn = prev_nnn + 1
+                matched = False
+                for ge in gap_events:
+                    exp_parsed = _parse_serial(ge.get("expected_serial"))
+                    act_parsed = _parse_serial(ge.get("actual_serial"))
+                    if (
+                        exp_parsed is not None
+                        and act_parsed is not None
+                        and exp_parsed[1] == expected_nnn
+                        and act_parsed[1] == curr_nnn
+                    ):
+                        matched = True
+                        break
+                if not matched:
+                    result.add(
+                        "INVALID_SERIAL_GAP_DECLARATION",
+                        2,
+                        f"serial_gap_declared does not match observed gap "
+                        f"(expected NNN {expected_nnn}, actual NNN {curr_nnn}).",
+                        location="ledger.entries",
+                    )
 
     prev_role = prev_env.get("role")
     curr_role = curr_env.get("role")
@@ -1025,17 +1183,40 @@ def _validate_pairwise(
         isinstance(prev_wo, OrderedMapping)
         and isinstance(curr_wo, OrderedMapping)
         and prev_wo.get("current_writer") != curr_wo.get("current_writer")
-        and (
+    ):
+        prev_writer = prev_wo.get("current_writer")
+        curr_writer = curr_wo.get("current_writer")
+        if (
             curr_wo.get("transfer_requested") is not True
             or curr_wo.get("previous_writer_stopped") is not True
-        )
-    ):
-        result.add(
-            "INVALID_WRITER_TRANSFER",
-            2,
-            "Writer change requires transfer_requested=true and previous_writer_stopped=true.",
-            location="writer_ownership",
-        )
+        ):
+            result.add(
+                "INVALID_WRITER_TRANSFER",
+                2,
+                "Writer change requires transfer_requested=true and previous_writer_stopped=true.",
+                location="writer_ownership",
+            )
+        wt_events = [e for e in curr_ledger_entries if e.get("event_type") == "writer_transferred"]
+        if not wt_events:
+            result.add(
+                "MISSING_WRITER_TRANSFER_EVENT",
+                2,
+                "Writer ownership change requires a matching writer_transferred ledger event.",
+                location="ledger.entries",
+            )
+        elif not any(
+            e.get("from_writer") == prev_writer
+            and e.get("to_writer") == curr_writer
+            and e.get("previous_writer_stopped") is True
+            for e in wt_events
+        ):
+            result.add(
+                "WRITER_TRANSFER_MISMATCH",
+                2,
+                f"writer_transferred event does not match '{prev_writer}' -> '{curr_writer}' "
+                "with previous_writer_stopped=true.",
+                location="ledger.entries",
+            )
 
     prev_repo = prev_env.get("repository")
     curr_repo = curr_env.get("repository")
@@ -1063,26 +1244,63 @@ def _validate_pairwise(
             and prev_ws.get("status") != "NOT_CHECKED"
             and curr_ws.get("status") != "NOT_CHECKED"
         ):
-            all_curr = (
-                set(curr_ws.get("staged", []))
-                | set(curr_ws.get("unstaged", []))
-                | set(curr_ws.get("untracked", []))
+            curr_auth = curr_env.get("authorization")
+            auth_scope = (
+                set(curr_auth.get("scope", []))
+                if isinstance(curr_auth, OrderedMapping)
+                and isinstance(curr_auth.get("scope"), list)
+                else set()
             )
+            auth_ops = (
+                set(curr_auth.get("authorized_operations", []))
+                if isinstance(curr_auth, OrderedMapping)
+                and isinstance(curr_auth.get("authorized_operations"), list)
+                else set()
+            )
+            stage_authorized = any(
+                op in auth_ops for op in ("git_add", "stage", "edit_allowed_paths", "edit_files")
+            )
+            commit_authorized = "commit" in auth_ops or "git_commit" in auth_ops
+            prev_sets = {
+                name: set(prev_ws.get(name, [])) for name in ("staged", "unstaged", "untracked")
+            }
+            curr_sets = {
+                name: set(curr_ws.get(name, [])) for name in ("staged", "unstaged", "untracked")
+            }
+            all_prev = prev_sets["staged"] | prev_sets["unstaged"] | prev_sets["untracked"]
+            all_curr = curr_sets["staged"] | curr_sets["unstaged"] | curr_sets["untracked"]
             for set_name in ("staged", "unstaged", "untracked"):
-                prev_set = set(prev_ws.get(set_name, []))
-                curr_set = set(curr_ws.get(set_name, []))
-                missing = sorted(prev_set - curr_set)
-                for path in missing:
-                    # Authorized staging moves unstaged/untracked -> staged; commit clears staged.
-                    if set_name == "staged" and head_moved:
+                for path in sorted(prev_sets[set_name] - curr_sets[set_name]):
+                    if set_name == "staged" and head_moved and (commit_authorized or path in auth_scope):
                         continue
-                    if set_name in {"unstaged", "untracked"} and path in set(curr_ws.get("staged", [])):
+                    if (
+                        set_name in {"unstaged", "untracked"}
+                        and path in curr_sets["staged"]
+                        and (stage_authorized or path in auth_scope)
+                    ):
                         continue
-                    if path not in all_curr:
+                    if path in all_curr:
+                        result.add(
+                            "WIP_PATH_MOVED",
+                            2,
+                            f"Undeclared move of '{path}' out of worktree_state.{set_name}.",
+                            location=f"repository.worktree_state.{set_name}",
+                        )
+                    else:
                         result.add(
                             "WIP_PATH_LOST",
                             2,
                             f"Preexisting path '{path}' disappeared from worktree_state.{set_name}.",
+                            location=f"repository.worktree_state.{set_name}",
+                        )
+                for path in sorted(curr_sets[set_name] - prev_sets[set_name]):
+                    if path in all_prev:
+                        continue
+                    if path not in auth_scope:
+                        result.add(
+                            "WIP_PATH_ADDED",
+                            2,
+                            f"Unexpected path '{path}' added to worktree_state.{set_name}.",
                             location=f"repository.worktree_state.{set_name}",
                         )
 
@@ -1262,6 +1480,21 @@ def validate_envelope(
     if not isinstance(repo, OrderedMapping):
         result.add("INVALID_REPOSITORY", 1, "repository must be a mapping.", location="repository")
     else:
+        for req_str in ("name", "branch", "upstream", "ahead_behind"):
+            if not isinstance(repo.get(req_str), str) or not repo.get(req_str).strip():
+                result.add(
+                    "INVALID_REPOSITORY",
+                    1,
+                    f"repository.{req_str} must be a non-empty string.",
+                    location=f"repository.{req_str}",
+                )
+        if not isinstance(repo.get("head_changed"), bool):
+            result.add(
+                "INVALID_REPOSITORY",
+                1,
+                "repository.head_changed must be boolean.",
+                location="repository.head_changed",
+            )
         _validate_worktree_state(repo.get("worktree_state"), result, "repository.worktree_state")
         for sha_key in ("base_sha", "head_sha"):
             sha_val = repo.get(sha_key)
@@ -1270,6 +1503,14 @@ def validate_envelope(
                 result.add("INVALID_SHA", 1, msg, location=f"repository.{sha_key}")
             if result.cycle_closed and profile in {"STANDARD", "CRITICAL"} and sha_val == "UNKNOWN":
                 msg = f"repository.{sha_key} cannot be UNKNOWN when closing '{profile}'."
+                result.add("UNKNOWN_SHA_FORBIDDEN", 1, msg, location=f"repository.{sha_key}")
+            if (
+                env.get("role") == "TAKER"
+                and isinstance(env.get("commits"), list)
+                and bool(env.get("commits"))
+                and sha_val == "UNKNOWN"
+            ):
+                msg = f"repository.{sha_key} cannot be UNKNOWN when reporting verified commits."
                 result.add("UNKNOWN_SHA_FORBIDDEN", 1, msg, location=f"repository.{sha_key}")
 
     if env.get("role") == "REEVALUATOR" and profile in {"STANDARD", "CRITICAL"}:
@@ -1282,6 +1523,21 @@ def validate_envelope(
                 location="target",
             )
         else:
+            for req_str in ("repository", "branch"):
+                if not isinstance(target.get(req_str), str) or not target.get(req_str).strip():
+                    result.add(
+                        "INVALID_TARGET",
+                        1,
+                        f"target.{req_str} must be a non-empty string.",
+                        location=f"target.{req_str}",
+                    )
+            if not isinstance(target.get("diff_scope"), list):
+                result.add(
+                    "INVALID_TARGET",
+                    1,
+                    "target.diff_scope must be a list.",
+                    location="target.diff_scope",
+                )
             _validate_worktree_state(target.get("worktree_state"), result, "target.worktree_state")
             if env.get("status") == "AUDIT_COMPLETE":
                 for sha_key in ("base_sha", "head_sha"):
@@ -1298,6 +1554,20 @@ def validate_envelope(
                     location="target.blind_first_pass",
                 )
             else:
+                if not isinstance(bfp.get("required"), bool):
+                    result.add(
+                        "INVALID_BLIND_FIRST_PASS",
+                        1,
+                        "target.blind_first_pass.required must be boolean.",
+                        location="target.blind_first_pass.required",
+                    )
+                if not isinstance(bfp.get("rationale_withheld_until_verdict"), bool):
+                    result.add(
+                        "INVALID_BLIND_FIRST_PASS",
+                        1,
+                        "target.blind_first_pass.rationale_withheld_until_verdict must be boolean.",
+                        location="target.blind_first_pass.rationale_withheld_until_verdict",
+                    )
                 if bfp.get("stage") not in VALID_BLIND_STAGES:
                     result.add(
                         "INVALID_BLIND_FIRST_PASS",
