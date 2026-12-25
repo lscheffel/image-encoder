@@ -35,7 +35,7 @@
 | `ADR-003` | Persistência SQLite (WAL) + Manifestos Selados | `ACCEPTED` | `CONSOLIDADA` | `archive/` + `ADR-003-ER.md` | `ADR-002` | `ARCHIVED_OK` |
 | `ADR-004` | Quality Gate em Duas Camadas | `ACCEPTED` | `CONSOLIDADA` | **`archive/` + `ADR-004-ER.md` (fundacional)** | `ADR-002` | **`ARCHIVED_OK`** (`realized_via: 008, 010`) |
 | `ADR-005` | Topologias Configuráveis, Staging e Shards ZIP | `ACCEPTED` | `CONSOLIDADA` | `archive/` + `ADR-005-ER.md` | `ADR-002`, `ADR-003` | `ARCHIVED_OK` |
-| `ADR-006` | Core Headless e Contrato `image-rotation` | `ACCEPTED` | `CONSOLIDADA` | **`archive/` + `ADR-006-ER.md` (fundacional)** | `ADR-002`, `ADR-003` | **`ARCHIVED_OK`** (`realized_via: 007, 009`; 4D `DEFERRED`) |
+| `ADR-006` | Core Headless e Contrato `image-rotation` | `ACCEPTED` | `CONSOLIDADA` | **`archive/` + `ADR-006-ER.md` (fundacional)** | `ADR-002`, `ADR-003` | **`ARCHIVED_OK`** (`realized_via: 007, 009`; 4D originalmente `DEFERRED` sob `ADR-006`, Standalone GUI MVP entregue posteriormente via `ADR-011`) |
 | `ADR-007` | Application Services e CLI Operacional | `ACCEPTED` | `CONSOLIDADA` | `archive/` + `ADR-007-ER.md` | `ADR-002`, `ADR-003`, `ADR-005` | `ARCHIVED_OK` |
 | `ADR-008` | Quality Gate Operacional Independente (MVP) | `ACCEPTED` | `CONSOLIDADA` (`34/34` MVP) | **`archive/` + `ADR-008-ER.md`** | `ADR-002`, `003`, `004`, `007` | **`ARCHIVED_OK`** (`hdr_strict` fail-closed; `TD-001`/`TD-002` `OPEN` em `M1`) |
 | `ADR-009` | Handoff e Integração `image-rotation` | `ACCEPTED` | `CONSOLIDADA` (`25/25`, 4C `COMPLETE`) | **`archive/` + `ADR-009-ER.md`** | `ADR-002`, `003`, `006`, `008` | **`ARCHIVED_OK`** (`DEC-011` permanece `PENDING`/`OPEN` em `M1-B`) |
