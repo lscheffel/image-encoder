@@ -14,3 +14,4 @@
 | ADR-008 | Quality Gate Operacional Independente do Encoder | Sim | 34/34 | CONSOLIDADA | ADR-002, ADR-003, ADR-004, ADR-007 | ARCHIVED_OK |
 | ADR-009 | Contrato de Handoff e Integração Desacoplada com image-rotation | Sim | 25/25 | CONSOLIDADA | ADR-002, ADR-003, ADR-006, ADR-008 | ARCHIVED_OK |
 | ADR-010 | Motor de Conversão em Lote Declarativo e Política No-Worse-Off | Sim | N/A | CONSOLIDADA | ADR-002, ADR-003, ADR-004, ADR-007, ADR-008 | ARCHIVED_OK |
+| ADR-011 | API HTTP Loopback Mínima para GUI Web Standalone do image-encoder | Não | 16/19 | EM_ANDAMENTO | ADR-002, ADR-003, ADR-006, ADR-007, ADR-008, ADR-009 | IN_PROGRESS |
