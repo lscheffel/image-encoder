@@ -73,6 +73,8 @@ out/
 *.db-shm
 *.db-wal
 .coldstorage/
+!docs/.coldstorage/
+!docs/.coldstorage/**
 .chroma/
 
 # Local Runtime Media, Handoffs, Manifests & Archive Shards
