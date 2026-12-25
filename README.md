@@ -16,8 +16,8 @@ Sistema **local-first**, com **zero dependências Python obrigatórias em runtim
 
 - [USAGE.md](./USAGE.md) — guia operacional completo da CLI (`image-encoder`)
 - [CHANGELOG.md](./CHANGELOG.md) — histórico cronológico (Keep a Changelog)
-- [docs/releases/v0.2.0.md](./docs/releases/v0.2.0.md) — notas da release `v0.2.0` (GUI Web Standalone MVP)
-- [docs/governance/STATE.md](./docs/governance/STATE.md) — memória persistente, matriz de ADRs e débito técnico
+- [RELEASE-NOTES.md](./RELEASE-NOTES.md) — notas da release `v0.2.0` (GUI Web Standalone MVP)
+- [STATE.md](./STATE.md) — memória persistente, matriz de ADRs e débito técnico
 - [AGENTS.md](./AGENTS.md) / [GEMINI.md](./GEMINI.md) — invariantes e regras para agentes
 - [docs/DOCUMENTATION_MAP.md](./docs/DOCUMENTATION_MAP.md) — mapa canônico e disposição de documentos
 - [docs/adr/ADR-INDEX.md](./docs/adr/ADR-INDEX.md) — índice oficial de ADRs
@@ -67,7 +67,7 @@ scripts/
 ├── calibrate_sdr.py       # Sweep exploratório SDR com proveniência completa (Fase 5B Rev. 3)
 ├── quality_gate.sh        # Gate local de qualidade
 └── legacy/                # Scripts PowerShell legados preservados para referência histórica
-docs/                      # Documentação canônica (adr/, governance/, plans/, reference/, releases/, reports/, specifications/, skills/, .coldstorage/)
+docs/                      # Documentação canônica (DOCUMENTATION_MAP.md, DOCUMENTATION_AUDIT_REPORT.md, adr/, governance/, plans/, reference/, reports/, specifications/, skills/, .coldstorage/)
 tests/                     # 11 arquivos de teste (Fases 3A–5B Rev. 4)
 ```
 

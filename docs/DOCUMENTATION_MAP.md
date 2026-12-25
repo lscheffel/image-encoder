@@ -13,6 +13,8 @@
 ├── AGENTS.md                                  # SSOT de invariantes para agentes (vivo)
 ├── GEMINI.md                                  # Proxy de runtime para agentes (vivo)
 ├── CHANGELOG.md                               # Histórico de mudanças — Keep a Changelog (vivo)
+├── RELEASE-NOTES.md                           # Notas de release v0.2.0 + histórico v0.1.0 (vivo)
+├── STATE.md                                   # Memória persistente e estado atual (vivo)
 ├── USAGE.md                                   # Guia operacional da CLI (vivo)
 ├── scripts/
 │   ├── benchmark_oracle.py                    # Ferramental operacional (ADR-001 FROZEN)
@@ -24,13 +26,11 @@
 │       ├── converter-lote-resumivel-v2-2026-12-17.ps1
 │       └── inventario-acervo-2026-12-17.ps1
 └── docs/
-    ├── DOCUMENTATION_MAP.md                   # Este mapa canônico (único arquivo na raiz de docs/)
+    ├── DOCUMENTATION_MAP.md                   # Este mapa canônico
+    ├── DOCUMENTATION_AUDIT_REPORT.md          # Relatório de conformidade technical-documentation
     ├── adr/                                   # Autoridade arquitetural (ADRs, índice, ERs, archive/, frozen/)
-    ├── governance/                            # Estado persistente e registro de débito técnico
-    │   ├── STATE.md
+    ├── governance/                            # Registro estruturado de débito técnico
     │   └── tech-debt-registry.json
-    ├── releases/                              # Notas de release versionadas
-    │   └── v0.2.0.md
     ├── specifications/                        # Contratos técnicos ativos
     │   └── APPLICATION-CONTRACTS-GUI.md
     ├── reference/                             # Protocolos e referências técnicas
@@ -40,8 +40,6 @@
     │   └── corpus/
     │       └── CORPUS-ACQUISITION-PLAN.md
     ├── reports/                               # Relatórios vivos e evidências atuais
-    │   ├── audits/
-    │   │   └── DOCUMENTATION_AUDIT_REPORT.md
     │   ├── calibration/                       # Evidência exploratória Rev. 3 (JSON + MD)
     │   └── corpus/
     │       ├── M1-A-3C-CORPUS-DISPOSITION.md
@@ -70,16 +68,16 @@
 | **Changelog** | [`CHANGELOG.md`](../CHANGELOG.md) | Histórico cronológico Keep a Changelog | Canônico (raiz) | `LIVE` |
 | **SSOT de Agentes** | [`AGENTS.md`](../AGENTS.md) | Invariantes de engenharia, comandos e cadência de validação | Canônico (raiz) | `LIVE` |
 | **Proxy Gemini** | [`GEMINI.md`](../GEMINI.md) | Diretrizes de runtime ancoradas em `AGENTS.md` | Canônico (raiz) | `LIVE` |
-| **Estado Atual** | [`docs/governance/STATE.md`](./governance/STATE.md) | Memória persistente, matriz de marcos/ADRs e débito técnico | Governança | `LIVE` |
+| **Estado Atual** | [`STATE.md`](../STATE.md) | Memória persistente, matriz de marcos/ADRs e débito técnico | Canônico (raiz) | `LIVE` |
 | **Débito Técnico** | [`docs/governance/tech-debt-registry.json`](./governance/tech-debt-registry.json) | Fonte única estruturada de débitos (`TD-001`..`TD-011`) | Governança (SSOT) | `LIVE` |
-| **Release Notes v0.2.0** | [`docs/releases/v0.2.0.md`](./releases/v0.2.0.md) | Notas da release `v0.2.0` (Standalone GUI MVP) + histórico `v0.1.0` | Release | `LIVE` |
+| **Release Notes v0.2.0** | [`RELEASE-NOTES.md`](../RELEASE-NOTES.md) | Notas da release `v0.2.0` (Standalone GUI MVP) + histórico `v0.1.0` | Canônico (raiz) | `LIVE` |
 | **Índice de ADRs** | [`docs/adr/ADR-INDEX.md`](./adr/ADR-INDEX.md) | Índice oficial e status de todas as ADRs | Arquitetura (SSOT) | `LIVE` |
 | **ADR-011 (Ativa)** | [`docs/adr/ADR-011.md`](./adr/ADR-011.md) (`BP`, `TODO`, `PI`) | API HTTP Loopback para GUI Web Standalone | Arquitetura | **`ACCEPTED — NOT ARCHIVED`** (`16/19`) |
 | **Contratos GUI** | [`docs/specifications/APPLICATION-CONTRACTS-GUI.md`](./specifications/APPLICATION-CONTRACTS-GUI.md) | Especificação de `ProgressEvent`, `CancellationToken` e paginação read-only | Especificação | `LIVE` |
 | **Protocolo de Benchmark** | [`docs/reference/BENCHMARK-PROTOCOL.md`](./reference/BENCHMARK-PROTOCOL.md) | Protocolo pronto para eventual reativação de `ADR-001` | Referência | `LIVE` |
 | **Roadmap M1 + Corpus + GUI** | [`docs/plans/M1-CORPUS-GUI-ROADMAP.md`](./plans/M1-CORPUS-GUI-ROADMAP.md) | Roadmap consolidado para adjudicação `M1` | Planejamento | `LIVE` |
 | **Aquisição de Corpus** | [`docs/plans/corpus/CORPUS-ACQUISITION-PLAN.md`](./plans/corpus/CORPUS-ACQUISITION-PLAN.md) | Matriz de licenças e plano de aquisição do corpus | Planejamento | `LIVE` |
-| **Auditoria de Docs** | [`docs/reports/audits/DOCUMENTATION_AUDIT_REPORT.md`](./reports/audits/DOCUMENTATION_AUDIT_REPORT.md) | Relatório de conformidade `technical-documentation` (Fase 7) | Relatório | `LIVE` |
+| **Auditoria de Docs** | [`docs/DOCUMENTATION_AUDIT_REPORT.md`](./DOCUMENTATION_AUDIT_REPORT.md) | Relatório de conformidade `technical-documentation` (Fase 7) | Relatório | `LIVE` |
 | **Disposição Corpus M1-A** | [`docs/reports/corpus/M1-A-3C-CORPUS-DISPOSITION.md`](./reports/corpus/M1-A-3C-CORPUS-DISPOSITION.md) | Disposição técnica do corpus `M1-A-3C` | Evidência viva | `LIVE` |
 | **Achados SDR M1-A** | [`docs/reports/corpus/M1-A-SDR-EXPLORATORY-FINDINGS.md`](./reports/corpus/M1-A-SDR-EXPLORATORY-FINDINGS.md) | Achados exploratórios SDR (não calibram perfis oficiais) | Evidência viva | `LIVE` |
 | **Calibração Exploratória** | [`docs/reports/calibration/sdr-calibration-report.md`](./reports/calibration/sdr-calibration-report.md) (`.json`) | Evidência exploratória sintética Rev. 3 (`TD-001`, `TD-009`) | Evidência gerada | `LIVE` |
@@ -120,8 +118,8 @@
 
 ## 5. Critérios de Arquivamento e Regras de Atualização
 
-1. **Raiz enxuta:** manter na raiz do repositório apenas `README.md`, `AGENTS.md`, `GEMINI.md`, `CHANGELOG.md` e `USAGE.md` (além de arquivos de configuração/build/código).
-2. **Raiz de `docs/` enxuta:** manter diretamente em `docs/` apenas `DOCUMENTATION_MAP.md`; todos os demais documentos residem nos subdiretórios temáticos.
+1. **Raiz enxuta (compatível com skills):** manter na raiz do repositório apenas `README.md`, `AGENTS.md`, `GEMINI.md`, `CHANGELOG.md`, `RELEASE-NOTES.md`, `STATE.md` e `USAGE.md` (além de arquivos de configuração/build/código).
+2. **Raiz de `docs/` enxuta (compatível com skills):** manter diretamente em `docs/` apenas `DOCUMENTATION_MAP.md` e `DOCUMENTATION_AUDIT_REPORT.md`; todos os demais documentos residem nos subdiretórios temáticos.
 3. **Promoção para Cold Storage:** documentos substituídos, planejamentos de fases encerradas ou logs antigos devem ser movidos com `git mv` para a pasta temática em `docs/.coldstorage/` — **nunca deletados**.
 4. **Links em documentos vivos vs arquivados:**
    - Todos os documentos **vivos** devem manter links relativos válidos e verificáveis.

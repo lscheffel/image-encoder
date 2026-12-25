@@ -39,7 +39,7 @@ Um artefato é movido para `docs/.coldstorage/` quando:
 ## 5. Proibição de Uso como Decisão Ativa
 
 - Agentes de IA e mantenedores **não devem** tratar qualquer arquivo dentro de `docs/.coldstorage/` como decisão arquitetural vigente, contrato ativo ou especificação corrente.
-- A autoridade ativa reside exclusivamente em [`docs/DOCUMENTATION_MAP.md`](../DOCUMENTATION_MAP.md), [`docs/adr/ADR-INDEX.md`](../adr/ADR-INDEX.md), [`docs/governance/STATE.md`](../governance/STATE.md) e [`docs/governance/tech-debt-registry.json`](../governance/tech-debt-registry.json).
+- A autoridade ativa reside exclusivamente em [`docs/DOCUMENTATION_MAP.md`](../DOCUMENTATION_MAP.md), [`docs/adr/ADR-INDEX.md`](../adr/ADR-INDEX.md), [`STATE.md`](../../STATE.md) e [`docs/governance/tech-debt-registry.json`](../governance/tech-debt-registry.json).
 
 ---
 
